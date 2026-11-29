@@ -535,16 +535,18 @@ object OpenFluxKernel : Kernel {
         // arrived - its WebSocket connects in the background right after the synchronous auth in
         // Start() - so it only moves to Connecting here if it isn't Connected yet. avito is the same:
         // its Start() only launches the room sockets, whose own ready lines (point 9) can come first.
+        // telemost too: with the exit already in the conference, our lanes pair (point 8) before the
+        // Session handshake's 3 s wait is over and this line comes (WireTurn#53).
         // Stream mode prints its own "Running as CLIENT (stream mux over <transport>, SOCKS5 on
         // ...)" once streamproxy.Start (the carrier's Start() included) has returned - the same
-        // point in its startup, over the same two carriers' own signals.
+        // point in its startup, over the same carriers' own signals.
         if (lower.contains("running as client (socks5 on") || lower.contains("running as client (stream mux over")) {
             state.startupEmitted = true
-            if (transport == "boards" || transport == "avito") {
+            if (transport == "boards" || transport == "avito" || transport == "telemost") {
                 if (CoreServiceState.status.value !is CoreStatus.Connected && canUpdateConnectingStatus()) {
                     markConnecting()
                 }
-            } else if (transport != "oneme" && transport != "cupsonline" && transport != "telemost" &&
+            } else if (transport != "oneme" && transport != "cupsonline" &&
                 CoreServiceState.status.value !is CoreStatus.Suppressed
             ) {
                 CoreServiceState.setStatus(CoreStatus.Connected)
