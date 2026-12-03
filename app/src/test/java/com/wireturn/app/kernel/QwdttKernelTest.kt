@@ -1,5 +1,6 @@
 package com.wireturn.app.kernel
 
+import com.wireturn.app.VkApiJoin
 import com.wireturn.app.VkCallJoin
 import com.wireturn.app.VkTurnCreds
 import com.wireturn.app.data.ClientConfig
@@ -88,6 +89,25 @@ class QwdttKernelTest {
         assertEquals(VkTurnCreds("u", "c", listOf("turn:a:3478?transport=udp")), creds)
         assertEquals(listOf("turn:b"), VkCallJoin.parseTurnServer("""{"username":"u","credential":"c","urls":"turn:b"}""")!!.urls)
         assertNull(VkCallJoin.parseTurnServer("""{"username":"u","urls":["turn:a"]}"""))
+    }
+
+    @Test
+    fun apiJoin_readsOksAnswersSafely() {
+        assertEquals("https://calls.okcdn.ru/fb.do", VkApiJoin.okEndpoint("https://calls.okcdn.ru/"))
+        assertEquals("https://api.ok.ru/fb.do", VkApiJoin.okEndpoint("https://api.ok.ru"))
+        // Anything else VK's answer might point at goes to the default host.
+        assertEquals("https://calls.okcdn.ru/fb.do", VkApiJoin.okEndpoint("https://evil.example/"))
+        assertEquals("https://calls.okcdn.ru/fb.do", VkApiJoin.okEndpoint("http://calls.okcdn.ru/"))
+
+        val creds = VkApiJoin.parseTurn(JSONObject("""{"username":"u","password":"p","url":"turn:a:3478"}"""))
+        assertEquals(VkTurnCreds("u", "p", listOf("turn:a:3478")), creds)
+        assertNull(VkApiJoin.parseTurn(JSONObject("""{"username":"u","urls":["turn:a"]}""")))
+
+        val token = "a".repeat(40)
+        val error = VkApiJoin.apiError(JSONObject("""{"error_code":102,"error_msg":"bad session_data $token"}"""))!!
+        assertEquals("102 bad session_data <…>", error)
+        assertEquals("5 User authorization failed", VkApiJoin.apiError(JSONObject("""{"error":{"error_code":5,"error_msg":"User authorization failed"}}""")))
+        assertNull(VkApiJoin.apiError(JSONObject("""{"response":{}}""")))
     }
 
     @Test

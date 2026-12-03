@@ -44,12 +44,12 @@ sealed interface VkCallJoinResult {
 }
 
 /**
- * Joins a VK call in a WebView that's never shown, signed in with the VK session the app's
- * WebViews share (VkLoginActivity), and takes the TURN server VK gives the account for it - qWDTT's
- * account mode, where the core asks for these per call link instead of joining anonymously. The
- * official qWDTT app's own way (VkAuthWebViewManager's silent join): VK's call page does the
- * joining, a script in it reads "turn_server" out of VK's API responses. Owned by CoreService, so
- * it works with the app in the background.
+ * Joins a VK call as the account the app's WebViews are signed in to (VkLoginActivity) and takes
+ * the TURN server VK gives it there - qWDTT's account mode, where the core asks for these per call
+ * link instead of joining anonymously. First through VK's API (VkApiJoin); failing that, in a
+ * WebView that's never shown - the official qWDTT app's silent join (VkAuthWebViewManager): VK's
+ * call page does the joining, a script in it reads "turn_server" out of VK's API responses. Owned
+ * by CoreService, so it works with the app in the background.
  */
 internal class VkCallJoin(private val context: Context) {
 
@@ -84,6 +84,18 @@ internal class VkCallJoin(private val context: Context) {
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     private suspend fun joinOnce(link: String): VkCallJoinResult {
         val hash = callHash(link) ?: return VkCallJoinResult.Failed("not a VK call link")
+
+        // The quick way first: VK's API, about a second; the call page is the fallback.
+        VkApiJoin.join(context, hash).fold(
+            onSuccess = {
+                AppLogsState.addLog("VK: joined the call through the API")
+                return VkCallJoinResult.Joined(it)
+            },
+            onFailure = {
+                AppLogsState.addLog("VK: the API didn't let the account into the call (${it.message}) - trying the call page")
+            }
+        )
+
         val pages = JOIN_PAGES.map { it + hash }
         var page = 0
         val result = CompletableDeferred<VkCallJoinResult>()
