@@ -460,6 +460,7 @@
     <string name="log_xray_invalid_config">* [Xray] Некорректный или отсутствующий конфиг, запуск отменен</string>
     <string name="error_update_url_not_found">URL обновления не найден</string>
     <string name="error_update_file_not_found">Файл обновления не найден</string>
+    <string name="error_installer_not_found">Не найден установщик приложений</string>
     <string name="error_no_connection">Нет соединения с сервером</string>
     <string name="error_apk_not_found">APK не найден в релизе</string>
     <string name="error_download_failed">Ошибка загрузки: %1$s</string>

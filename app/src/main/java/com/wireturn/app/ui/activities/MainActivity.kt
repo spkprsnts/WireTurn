@@ -157,6 +157,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         NotificationHelper.cancelCaptchaNotification(this)
+        viewModel.resumePendingInstall(this)
     }
 
     private fun handleTileConsentIntent(intent: Intent?) {

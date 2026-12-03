@@ -1,5 +1,7 @@
 package com.wireturn.app.domain
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -180,18 +182,27 @@ class AppUpdater(private val context: Context) {
         }
     }
 
-    fun installUpdate() {
+    /**
+     * Opens the system installer for the downloaded APK, from [launcher] - the screen's Activity.
+     * Started from the Application context instead (a new task), the installer didn't open on the
+     * first tap on some phones' ROMs, only on the second. Without the "install unknown apps"
+     * permission the system screen for it opens first, and the install goes on by itself once the
+     * app is back with it granted (see [resumePendingInstall]) - no second tap either.
+     */
+    fun installUpdate(launcher: Context = context) {
         AppLogsState.addLog("Launching APK installer")
 
         if (!context.packageManager.canRequestPackageInstalls()) {
             AppLogsState.addLog("Requesting unknown sources permission")
-            val intent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                data = "package:${context.packageName}".toUri()
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-            context.startActivity(intent)
+            pendingInstall = true
+            launch(
+                launcher,
+                Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                    .setData("package:${context.packageName}".toUri())
+            )
             return
         }
+        pendingInstall = false
 
         val apkFile = File(context.cacheDir, "update.apk")
         if (!apkFile.exists()) {
@@ -203,11 +214,35 @@ class AppUpdater(private val context: Context) {
         val uri = FileProvider.getUriForFile(
             context, "${context.packageName}.fileprovider", apkFile
         )
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
+        launch(
+            launcher,
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        )
+    }
+
+    /** Back from the "install unknown apps" screen: installs if it was granted there. */
+    fun resumePendingInstall(launcher: Context) {
+        if (!pendingInstall || _state.value != UpdateState.ReadyToInstall) return
+        if (!context.packageManager.canRequestPackageInstalls()) return
+        AppLogsState.addLog("Unknown sources permission granted - continuing the install")
+        installUpdate(launcher)
+    }
+
+    private fun launch(launcher: Context, intent: Intent) {
+        // Compose's LocalContext may wrap the Activity (a themed ContextWrapper).
+        var activity: Context? = launcher
+        while (activity is android.content.ContextWrapper && activity !is Activity) activity = activity.baseContext
+        val starter = activity as? Activity ?: launcher
+        if (starter !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            starter.startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            AppLogsState.addLog("No activity for ${intent.action}: ${e.message}")
+            pendingInstall = false
+            _state.value = UpdateState.Error(context.getString(R.string.error_installer_not_found))
         }
-        context.startActivity(intent)
     }
 
     // Private
@@ -325,6 +360,8 @@ class AppUpdater(private val context: Context) {
         private var latestApkUrl: String? = null
         private var lastCheckTime = 0L
         private var activeJob: Job? = null
+        // The unknown-sources screen was opened for an install - see resumePendingInstall.
+        @Volatile private var pendingInstall = false
 
         fun isNewer(remote: String, current: String, remoteBody: String = ""): Boolean {
             // "1.0.2-unstable" -> [1, 0, 2]

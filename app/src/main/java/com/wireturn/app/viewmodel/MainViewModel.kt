@@ -904,8 +904,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { appUpdater.downloadUpdate() }
     }
 
-    fun installUpdate() {
-        appUpdater.installUpdate()
+    // launcher: the screen's Activity - see AppUpdater.installUpdate.
+    fun installUpdate(launcher: android.content.Context) {
+        appUpdater.installUpdate(launcher)
+    }
+
+    fun resumePendingInstall(launcher: android.content.Context) {
+        appUpdater.resumePendingInstall(launcher)
     }
 
     fun downloadGeoAssets(variant: com.wireturn.app.domain.GeoResourceSet) {

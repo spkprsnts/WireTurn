@@ -511,6 +511,7 @@
     <string name="log_xray_invalid_config">* [Xray] Invalid or missing config, startup canceled</string>
     <string name="error_update_url_not_found">Update URL not found</string>
     <string name="error_update_file_not_found">Update file not found</string>
+    <string name="error_installer_not_found">No app installer found</string>
     <string name="error_no_connection">No server connection</string>
     <string name="error_apk_not_found">APK not found in release</string>
     <string name="error_download_failed">Download error: %1$s</string>

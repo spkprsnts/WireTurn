@@ -718,7 +718,7 @@ fun SettingsScreen(
                         },
                         onInstall = {
                             HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                            viewModel.installUpdate()
+                            viewModel.installUpdate(context)
                         },
                         onCheck = {
                             HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
