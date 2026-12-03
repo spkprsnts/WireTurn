@@ -65,6 +65,7 @@ class VkAnonymousBlockedTest {
             "2026-12-03 02:52:46.305 [WARN] vk authorize anonymous flow failed error=vk api error 9005: Call requires auth: anonymous calls are disabled"
         )
         assertStopsWith("no-account", FreeTurnKernel, KernelConfig.FreeTurn(FreeTurnConfig()), "ANON_BLOCKED")
+        assertStopsWith("account", QwdttKernel, KernelConfig.Qwdtt(QwdttConfig()), "VK_ANON_DISABLED|")
         assertStopsWith(
             "account", QwdttKernel, KernelConfig.Qwdtt(QwdttConfig()),
             "[ГРУППА #1] Ошибка кредов: VK returns error: Call requires auth: anonymous calls are disabled (error_code=9005)"

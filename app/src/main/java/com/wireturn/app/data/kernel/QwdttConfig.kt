@@ -44,12 +44,24 @@ data class QwdttConfig(
     // joining anonymously, and the app joins the call as the VK account it's signed in to
     // (VkCallJoin) - for when VK lets no anonymous guests into calls. Local like deviceId: the
     // official client keeps it as a device setting, its links don't carry it.
-    @SerializedName("vk_account") val vkAccount: Boolean = false
+    @SerializedName("vk_account") val vkAccount: Boolean = false,
+    // Account mode's streams per call link (1.4.6+ "-account-per-hash"): VK gives an account 10
+    // TURN relays per call, the core's default of 8 keeps 2 spare for connections a network change
+    // left behind. Takes the place of [workers] there, so switching modes keeps both. Local too.
+    @SerializedName("account_per_hash") val accountPerHash: Int = DEFAULT_ACCOUNT_PER_HASH
 ) {
     fun isValid(): Boolean = peer.isNotBlank() && vkHashes.isNotBlank() && password.isNotBlank()
 
-    /** What goes to -n: [workers], within what an account's session gets - see [vkAccount]. */
-    fun workerCount(): Int = if (vkAccount) workers.coerceAtMost(MAX_ACCOUNT_WORKERS) else workers
+    /** [accountPerHash] within what VK gives an account per call; unset (0) is the default. */
+    fun accountStreamsPerCall(): Int =
+        if (accountPerHash <= 0) DEFAULT_ACCOUNT_PER_HASH else accountPerHash.coerceAtMost(MAX_ACCOUNT_PER_HASH)
+
+    /** What goes to -n: [workers], or in account mode [accountStreamsPerCall] for each call link. */
+    fun workerCount(): Int =
+        if (vkAccount) accountStreamsPerCall() * callCount().coerceAtLeast(1) else workers
+
+    /** How many call links [vkHashes] has. */
+    fun callCount(): Int = vkHashes.split(',').count { it.isNotBlank() }
 
     /** Valid raw-IP port, if any - see [rawPort]. */
     val rawPortNumber: Int? get() = rawPort.trim().toIntOrNull()?.takeIf { it in 1..65535 }
@@ -73,7 +85,8 @@ data class QwdttConfig(
             ?.take(100)).let { if (it.isNullOrBlank()) "yandex" else it },
         rawPort = (rawPort as Any?)?.toString()?.filter(Char::isDigit)?.take(5) ?: "",
         diagKey = (diagKey as Any?)?.toString()?.trim()?.take(512) ?: "",
-        deviceId = deviceId?.trim()?.take(128)
+        deviceId = deviceId?.trim()?.take(128),
+        accountPerHash = accountStreamsPerCall()
     )
 
     /** What goes to -device-id, given this device's ANDROID_ID - see [deviceId]. */
@@ -104,8 +117,9 @@ data class QwdttConfig(
         // The binary's own cap since 1.4.5 (27 per hash with all six hashes); it clamps -n to it.
         const val MAX_WORKERS = 162
 
-        // ...and in account mode: VK gives an account's session about 4 TURN relays.
-        const val MAX_ACCOUNT_WORKERS = 4
+        // Account mode's streams per call link - see accountPerHash.
+        const val DEFAULT_ACCOUNT_PER_HASH = 8
+        const val MAX_ACCOUNT_PER_HASH = 10
 
         // deviceId values - see the field.
         const val THIS_DEVICE = ""
@@ -158,7 +172,8 @@ data class QwdttConfig(
                     rawPort = current.rawPort,
                     diagKey = current.diagKey,
                     deviceId = current.deviceId ?: THIS_DEVICE,
-                    vkAccount = current.vkAccount
+                    vkAccount = current.vkAccount,
+                    accountPerHash = current.accountPerHash
                 )
             }
 
@@ -190,7 +205,8 @@ data class QwdttConfig(
                     rawPort = current.rawPort,
                     diagKey = current.diagKey,
                     deviceId = current.deviceId ?: THIS_DEVICE,
-                    vkAccount = current.vkAccount
+                    vkAccount = current.vkAccount,
+                    accountPerHash = current.accountPerHash
                 )
             }
 
@@ -227,7 +243,8 @@ data class QwdttConfig(
                     diagKey = uri.getQueryParameter("dk")?.trim() ?: current.diagKey,
                     // A link is a new profile's config: this device's id, not the legacy "unknown".
                     deviceId = current.deviceId ?: THIS_DEVICE,
-                    vkAccount = current.vkAccount
+                    vkAccount = current.vkAccount,
+                    accountPerHash = current.accountPerHash
                 )
             } catch (_: Exception) {
                 null

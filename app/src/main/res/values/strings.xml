@@ -348,9 +348,11 @@
     <string name="qwdtt_password_label">Connection password</string>
     <string name="qwdtt_workers_label">Parallel connections</string>
     <string name="qwdtt_workers_desc">Higher value can improve speed</string>
+    <string name="qwdtt_account_per_hash_label">Connections per call</string>
+    <string name="qwdtt_account_per_hash_desc">VK gives an account up to 10 per call link; 8 leaves room for reconnects</string>
     <string name="qwdtt_vk_mode_label">Joining calls</string>
     <string name="qwdtt_vk_mode_anonymous">Anonymous</string>
-    <string name="qwdtt_vk_mode_desc">With an account the app joins calls as the VK account it\'s signed in to - for when VK doesn\'t let anonymous guests into calls. Up to 4 streams. VK may freeze an account used this way, so better use a spare one</string>
+    <string name="qwdtt_vk_mode_desc">With an account the app joins calls as the VK account it\'s signed in to - for when VK doesn\'t let anonymous guests into calls. VK may freeze an account used this way, so better use a spare one</string>
     <string name="qwdtt_vk_signin">Sign in to VK</string>
     <string name="qwdtt_vk_signin_desc">The sign-in stays in the app and is shared by every profile</string>
     <string name="qwdtt_vk_signin_done">Signed in to VK</string>

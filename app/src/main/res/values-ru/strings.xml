@@ -298,9 +298,11 @@
     <string name="qwdtt_password_label">Пароль подключения</string>
     <string name="qwdtt_workers_label">Параллельные соединения</string>
     <string name="qwdtt_workers_desc">Чем больше значение, тем выше потенциальная скорость</string>
+    <string name="qwdtt_account_per_hash_label">Соединений на звонок</string>
+    <string name="qwdtt_account_per_hash_desc">ВК даёт аккаунту до 10 на каждую ссылку; 8 оставляют запас на переподключения</string>
     <string name="qwdtt_vk_mode_label">Вход в звонки</string>
     <string name="qwdtt_vk_mode_anonymous">Анонимно</string>
-    <string name="qwdtt_vk_mode_desc">С аккаунтом приложение входит в звонки от имени аккаунта ВК, в который вы вошли, — на случай, если ВК не пускает анонимных гостей. Не больше 4 потоков. ВК может заморозить аккаунт, используемый так, — лучше взять запасной</string>
+    <string name="qwdtt_vk_mode_desc">С аккаунтом приложение входит в звонки от имени аккаунта ВК, в который вы вошли, — на случай, если ВК не пускает анонимных гостей. ВК может заморозить аккаунт, используемый так, — лучше взять запасной</string>
     <string name="qwdtt_vk_signin">Войти в ВК</string>
     <string name="qwdtt_vk_signin_desc">Вход сохраняется в приложении и общий для всех профилей</string>
     <string name="qwdtt_vk_signin_done">Вход в ВК выполнен</string>

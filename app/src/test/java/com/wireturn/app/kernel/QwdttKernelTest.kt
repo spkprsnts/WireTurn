@@ -29,13 +29,19 @@ class QwdttKernelTest {
     private fun cfg(c: QwdttConfig) = ClientConfig(kernelConfig = KernelConfig.Qwdtt(c))
 
     @Test
-    fun account_asksForTurnWithAtMostFourStreams() {
-        val cmd = QwdttKernel.buildCommand(ctx, cfg(base.copy(vkAccount = true)))
+    fun account_runsItsStreamsPerCallLink() {
+        val cmd = QwdttKernel.buildCommand(ctx, cfg(base.copy(vkAccount = true, vkHashes = "abcdefgh123, ijklmnop456")))
         assertEquals("account", cmd[cmd.indexOf("-vk-auth") + 1])
-        assertEquals("4", cmd[cmd.indexOf("-n") + 1])
+        assertEquals("8", cmd[cmd.indexOf("-account-per-hash") + 1])
+        assertEquals("16", cmd[cmd.indexOf("-n") + 1])
+
+        assertEquals(10, base.copy(vkAccount = true, accountPerHash = 15).workerCount())
+        // A profile saved before the field: the core's own default.
+        assertEquals(8, base.copy(vkAccount = true, accountPerHash = 0).accountStreamsPerCall())
 
         val anonymous = QwdttKernel.buildCommand(ctx, cfg(base))
         assertFalse("-vk-auth" in anonymous)
+        assertFalse("-account-per-hash" in anonymous)
         assertEquals("12", anonymous[anonymous.indexOf("-n") + 1])
     }
 
@@ -53,7 +59,7 @@ class QwdttKernelTest {
 
     @Test
     fun accountMode_staysLocal() {
-        val account = base.copy(vkAccount = true)
+        val account = base.copy(vkAccount = true, accountPerHash = 5)
         assertFalse(account.toUri().contains("account"))
         val link = "qwdtt://config?peer=203.0.113.10:56000&hashes=xyz12345&pass=s"
         assertTrue(QwdttConfig.parse(link, current = account)!!.vkAccount)
@@ -62,6 +68,7 @@ class QwdttKernelTest {
             KernelConfig.Qwdtt(account), KernelConfig.Qwdtt(base.copy(vkHashes = "new12345"))
         ) as KernelConfig.Qwdtt
         assertTrue(merged.config.vkAccount)
+        assertEquals(5, merged.config.accountPerHash)
         assertEquals("new12345", merged.config.vkHashes)
     }
 

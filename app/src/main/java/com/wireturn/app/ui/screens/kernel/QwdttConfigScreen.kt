@@ -432,15 +432,21 @@ fun QwdttConfigScreen(
 
             SectionGroup(title = stringResource(R.string.server_settings_title)) {
                 SectionItem(position = ItemPosition.Top) {
-                    // An account's session gets only a few relays - see QwdttConfig.workerCount.
-                    val maxWorkers =
-                        if (config.vkAccount) QwdttConfig.MAX_ACCOUNT_WORKERS else QwdttConfig.MAX_WORKERS
-                    SliderRow(
+                    // Account mode counts streams per call link - see QwdttConfig.accountPerHash.
+                    if (config.vkAccount) SliderRow(
+                        label = stringResource(R.string.qwdtt_account_per_hash_label),
+                        value = config.accountStreamsPerCall().toFloat(),
+                        onValueChange = { config = config.copy(accountPerHash = it.roundToInt()) },
+                        valueRange = 1f..QwdttConfig.MAX_ACCOUNT_PER_HASH.toFloat(),
+                        steps = QwdttConfig.MAX_ACCOUNT_PER_HASH - 2,
+                        supportingText = stringResource(R.string.qwdtt_account_per_hash_desc),
+                        isModified = isEditMode && config.accountPerHash != initialConfig.accountPerHash
+                    ) else SliderRow(
                         label = stringResource(R.string.qwdtt_workers_label),
-                        value = config.workerCount().toFloat(),
+                        value = config.workers.toFloat(),
                         onValueChange = { config = config.copy(workers = it.roundToInt()) },
-                        valueRange = 1f..maxWorkers.toFloat(),
-                        steps = maxWorkers - 2,
+                        valueRange = 1f..QwdttConfig.MAX_WORKERS.toFloat(),
+                        steps = QwdttConfig.MAX_WORKERS - 2,
                         supportingText = stringResource(R.string.qwdtt_workers_desc),
                         isModified = isEditMode && config.workers != initialConfig.workers
                     )

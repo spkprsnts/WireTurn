@@ -40,7 +40,11 @@ object QwdttKernel : Kernel {
     override fun mergeSubscriptionUpdate(old: KernelConfig, new: KernelConfig): KernelConfig {
         val local = (old as KernelConfig.Qwdtt).config
         return KernelConfig.Qwdtt(
-            (new as KernelConfig.Qwdtt).config.copy(deviceId = local.deviceId, vkAccount = local.vkAccount)
+            (new as KernelConfig.Qwdtt).config.copy(
+                deviceId = local.deviceId,
+                vkAccount = local.vkAccount,
+                accountPerHash = local.accountPerHash
+            )
         )
     }
 
@@ -55,7 +59,7 @@ object QwdttKernel : Kernel {
 
     override fun profileSummaryExtra(context: Context, cfg: KernelConfig): List<String> {
         val config = (cfg as KernelConfig.Qwdtt).config
-        val callCount = config.vkHashes.split(",").count { it.isNotBlank() }
+        val callCount = config.callCount()
         return listOfNotNull(
             context.getString(R.string.kernel_tag_vk_account).takeIf { config.vkAccount },
             context.getString(R.string.kernel_tag_video_obfs).takeIf { config.obfsMode == "video" },
@@ -133,7 +137,9 @@ object QwdttKernel : Kernel {
                 "-obfs", o.obfsMode
             )
         )
-        if (o.vkAccount) cmdArgs.addAll(listOf("-vk-auth", "account"))
+        if (o.vkAccount) {
+            cmdArgs.addAll(listOf("-vk-auth", "account", "-account-per-hash", o.accountStreamsPerCall().toString()))
+        }
         if (o.turnTcp) cmdArgs.add("-turn-tcp")
         if (o.noTls) cmdArgs.add("-notls")
         if (o.manualCaptcha) cmdArgs.addAll(listOf("-captcha-mode", "wv"))
