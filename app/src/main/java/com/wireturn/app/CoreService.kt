@@ -806,6 +806,9 @@ class CoreService : Service() {
                     process.set(it)
                 }
             }
+            // First on its stdin, ahead of the screen state below.
+            kernel.initialStdin(commandContext, cfg).forEach(::writeKernelStdin)
+
             // The receiver only reports changes - a run started (or restarted) with the screen
             // already off is told so here.
             if (!(getSystemService(POWER_SERVICE) as PowerManager).isInteractive) {

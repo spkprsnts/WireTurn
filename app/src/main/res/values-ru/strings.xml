@@ -304,6 +304,15 @@
     <string name="csqtt_hashes_desc">VK: Звонки «https://vk.com/call/join/[ID]». До %1$d ID через запятую.</string>
     <string name="csqtt_workers_desc">Группами по %1$d, не больше %2$d. Сейчас используется: %3$d</string>
     <string name="csqtt_turn_tcp_desc">TCP/TLS чаще проходит через ограничительные сети; UDP может быть быстрее</string>
+    <string name="csqtt_vk_mode_label">Звонки ВК</string>
+    <string name="csqtt_vk_mode_hashes">ID звонков</string>
+    <string name="csqtt_vk_mode_account">Аккаунт ВК</string>
+    <string name="csqtt_vk_mode_desc">С аккаунтом ядро само создаёт звонок и входит в него от вашего имени — на случай, если ВК не пускает в звонки анонимных гостей</string>
+    <string name="csqtt_vk_token_label">Токен ВК</string>
+    <string name="csqtt_vk_token_get">Получить через вход в ВК</string>
+    <string name="csqtt_vk_token_get_desc">Войдите в ВК и разрешите доступ — токен подставится в поле</string>
+    <string name="csqtt_vk_token_desc">Токен доступа аккаунта. Можно вставить и весь адрес с access_token=</string>
+    <string name="error_csqtt_vk_token_invalid">ВК не принял токен аккаунта — получите новый в настройках профиля</string>
     <string name="csqtt_gooby_label">Gooby</string>
     <string name="csqtt_gooby_desc">Экспериментальный обход DPI: при подключении дробит первые запросы TURN и TLS ClientHello на мелкие части. Попробуйте, если TCP/TLS блокируется</string>
     <string name="csqtt_gooby_strategy_label">Стратегия Gooby</string>
@@ -561,6 +570,9 @@
     <string name="openflux_mailru_sign_out_title">Выйти из Mail.ru?</string>
     <string name="openflux_mailru_sign_out_desc">Профили Mail.ru перестанут открывать документ, пока вы снова не войдёте. Запущенный туннель это заметит при следующем запуске.</string>
     <string name="openflux_mailru_sign_out">Выйти</string>
+    <string name="vk_signin_title">Вход в ВК</string>
+    <string name="vk_signin_denied">ВК не дал доступ к аккаунту</string>
+    <string name="vk_signin_other_account">Другой аккаунт</string>
     <string name="error_openflux_cups_rooms_gone">Комнаты Cups закрыты</string>
     <string name="error_openflux_cups_rooms_unreachable">Комнаты Cups не отвечают</string>
     <string name="error_openflux_avito_rooms_unreachable">Комнаты Avito не отвечают</string>

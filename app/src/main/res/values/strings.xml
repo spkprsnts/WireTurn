@@ -354,6 +354,15 @@
     <string name="csqtt_hashes_desc">VK: «https://vk.com/call/join/[ID]». Up to %1$d IDs, separated by commas.</string>
     <string name="csqtt_workers_desc">In groups of %1$d, up to %2$d. Used now: %3$d</string>
     <string name="csqtt_turn_tcp_desc">TCP/TLS gets through restrictive networks more often; UDP can be faster</string>
+    <string name="csqtt_vk_mode_label">VK calls</string>
+    <string name="csqtt_vk_mode_hashes">Call IDs</string>
+    <string name="csqtt_vk_mode_account">VK account</string>
+    <string name="csqtt_vk_mode_desc">With an account the core creates its own call and joins it as you - for when VK doesn\'t let anonymous guests into calls</string>
+    <string name="csqtt_vk_token_label">VK token</string>
+    <string name="csqtt_vk_token_get">Get by signing in to VK</string>
+    <string name="csqtt_vk_token_get_desc">Sign in to VK and allow access - the token goes into the field</string>
+    <string name="csqtt_vk_token_desc">The account\'s access token. The whole address with access_token= works too</string>
+    <string name="error_csqtt_vk_token_invalid">VK didn\'t accept the account\'s token - get a new one in the profile</string>
     <string name="csqtt_gooby_label">Gooby</string>
     <string name="csqtt_gooby_desc">Experimental DPI bypass: splits the first TURN requests and the TLS ClientHello into small pieces while connecting. Try it if TCP/TLS gets blocked</string>
     <string name="csqtt_gooby_strategy_label">Gooby strategy</string>
@@ -612,6 +621,9 @@
     <string name="openflux_mailru_sign_out_title">Sign out of Mail.ru?</string>
     <string name="openflux_mailru_sign_out_desc">Mail.ru profiles won\'t open their documents until you sign in again. A running tunnel picks this up on its next start.</string>
     <string name="openflux_mailru_sign_out">Sign out</string>
+    <string name="vk_signin_title">Sign in to VK</string>
+    <string name="vk_signin_denied">VK didn\'t grant access to the account</string>
+    <string name="vk_signin_other_account">Other account</string>
     <string name="error_openflux_cups_rooms_gone">Cups rooms are closed</string>
     <string name="error_openflux_cups_rooms_unreachable">Cups rooms are not responding</string>
     <string name="error_openflux_avito_rooms_unreachable">Avito rooms are not responding</string>
@@ -703,6 +715,7 @@
     <string name="kernel_tag_qr" translatable="false">QR</string>
     <string name="kernel_tag_tile" translatable="false">Tile</string>
     <string name="kernel_tag_manual_captcha" translatable="false">Manual Captcha</string>
+    <string name="kernel_tag_vk_account" translatable="false">VK Account</string>
     <string name="kernel_tag_no_server" translatable="false">Serverless</string>
 
     <string name="xray_uri_mux">Mux concurrency</string>

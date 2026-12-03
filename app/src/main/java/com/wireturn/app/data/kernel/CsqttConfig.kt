@@ -33,9 +33,24 @@ data class CsqttConfig(
     // TLS ClientHello into small pieces while a connection is set up. TCP/TLS only ([turnTcp]).
     @SerializedName("gooby") val gooby: Boolean = false,
     // --gooby-strategy: one of GOOBY_STRATEGIES.
-    @SerializedName("gooby_strategy") val goobyStrategy: String = DEFAULT_GOOBY_STRATEGY
+    @SerializedName("gooby_strategy") val goobyStrategy: String = DEFAULT_GOOBY_STRATEGY,
+    // The client's Auto JS mode (-vk-hash-mode/-vk-auth-mode auto_js): no call IDs - with a VK
+    // account's access token ([vkToken]) it creates its own call and takes every worker's TURN
+    // credentials from it, never joining anonymously.
+    @SerializedName("vk_account") val vkAccount: Boolean = false,
+    // The account's token - typed in, got by signing in (VkLoginActivity), or a link's "token"
+    // (the official app's Auto JS links). A whole OAuth redirect address is taken too.
+    @SerializedName("vk_token") val vkToken: String = ""
 ) {
-    fun isValid(): Boolean = peer.isNotBlank() && password.isNotBlank() && hashList().isNotEmpty()
+    fun isValid(): Boolean = peer.isNotBlank() && password.isNotBlank() &&
+            if (vkAccount) profileToken().isNotEmpty() else hashList().isNotEmpty()
+
+    /** [vkToken] as the client gets it: the access_token of a pasted redirect, or as is. */
+    fun profileToken(): String {
+        val raw = vkToken.trim()
+        val token = ACCESS_TOKEN_REGEX.find(raw)?.groupValues?.get(1) ?: raw
+        return token.takeIf { it.none(Char::isWhitespace) }.orEmpty()
+    }
 
     // Whole call links are fine too - the part after /call/join/ is what counts (as in the
     // official app's stripVkUrl).
@@ -60,6 +75,7 @@ data class CsqttConfig(
         peer = (peer as Any?)?.toString()?.trim()?.take(500) ?: "",
         password = (password as Any?)?.toString()?.trim()?.take(256) ?: "",
         vkHashes = (vkHashes as Any?)?.toString()?.trim()?.take(2000) ?: "",
+        vkToken = (vkToken as Any?)?.toString()?.trim()?.take(4096) ?: "",
         workers = workers.coerceIn(MIN_WORKERS, MAX_WORKERS),
         obfsMode = if (obfsMode == "audio") "audio" else "video",
         goobyStrategy = (goobyStrategy as Any?)?.toString()?.takeIf { it in GOOBY_STRATEGIES }
@@ -79,8 +95,12 @@ data class CsqttConfig(
             append("connect?v=2&host=").append(Uri.encode(host, ":"))
             append("&peer=").append(port)
             append("&password=").append(Uri.encode(password))
+            // Hashes or a token, never both - the official app refuses a link with the two.
             val hashes = hashList()
-            if (hashes.isNotEmpty()) append("&hashes=").append(hashes.joinToString("+") {
+            val token = profileToken()
+            if (vkAccount) {
+                if (token.isNotEmpty()) append("&token=").append(Uri.encode(token))
+            } else if (hashes.isNotEmpty()) append("&hashes=").append(hashes.joinToString("+") {
                 Uri.encode(
                     it
                 )
@@ -134,10 +154,18 @@ data class CsqttConfig(
                     val power = linkPower(
                         uri.getQueryParameter("power") ?: uri.getQueryParameter("workers")
                     )
-                    current.copy(
+                    // A token switches the profile to its VK account mode, hashes back to call
+                    // IDs; a link with neither keeps the mode it finds.
+                    val token = uri.getQueryParameter("token")?.trim()?.takeIf { it.isNotEmpty() }
+                    val base = current.copy(
                         peer = "${bracketed(host)}:$port", password = password,
-                        vkHashes = hashes ?: current.vkHashes, workers = power ?: current.workers
+                        workers = power ?: current.workers
                     )
+                    when {
+                        token != null -> base.copy(vkAccount = true, vkToken = token)
+                        hashes != null -> base.copy(vkHashes = hashes, vkAccount = false, vkToken = "")
+                        else -> base
+                    }
                 } else {
                     val host = uri.host?.takeIf { it.isNotBlank() } ?: return null
                     val port = uri.port.takeIf { it in 1..65535 } ?: return null
@@ -228,6 +256,8 @@ data class CsqttConfig(
 
         private fun bracketed(host: String): String =
             if (host.contains(':') && !host.startsWith('[')) "[$host]" else host
+
+        private val ACCESS_TOKEN_REGEX = Regex("""access_token=([^&#\s]+)""")
 
         private val VK_CALL_PREFIX =
             Regex("""^(?:https?://)?(?:m\.)?vk\.(?:com|ru)/call/join/""", RegexOption.IGNORE_CASE)

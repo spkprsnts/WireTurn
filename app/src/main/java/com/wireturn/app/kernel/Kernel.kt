@@ -245,6 +245,12 @@ interface Kernel {
     fun environment(ctx: KernelCommandContext, cfg: ClientConfig): Map<String, String> = emptyMap()
 
     /**
+     * Lines written to the binary's stdin right after it starts, before anything else goes there -
+     * secrets it reads from stdin to keep them off the command line (CSQTT's VK token).
+     */
+    fun initialStdin(ctx: KernelCommandContext, cfg: ClientConfig): List<String> = emptyList()
+
+    /**
      * Full argv of a second binary to run next to this kernel's own for this run, or null for
      * none: started first, stopped along with it, and its exit ends the run too. Its output goes
      * to the log as is; [KernelLogContext.writeToSidecar] feeds its stdin.

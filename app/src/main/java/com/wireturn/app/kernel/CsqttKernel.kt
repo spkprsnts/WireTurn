@@ -34,17 +34,21 @@ object CsqttKernel : Kernel {
     override fun localSettingsChanged(old: ClientConfig, new: ClientConfig): Boolean =
         socksListenerChanged(old, new)
 
-    // A csqtt:// link carries the server, its password and maybe call hashes - a CSQTT panel's
-    // subscription carries none - and nothing of the workers, obfuscation, TURN transport or
-    // captcha mode set here. Only what the link brings replaces the local profile's.
+    // A csqtt:// link carries the server, its password and maybe call hashes or a VK token - a
+    // CSQTT panel's subscription carries none - and nothing of the workers, obfuscation, TURN
+    // transport or captcha mode set here. Only what the link brings replaces the local profile's:
+    // a token puts the profile in its VK account mode (as CsqttConfig.parse does), hashes replace
+    // its call IDs - and a token the link had before but no longer brings.
     override fun mergeSubscriptionUpdate(old: KernelConfig, new: KernelConfig): KernelConfig {
         val o = (old as KernelConfig.Csqtt).config
         val n = (new as KernelConfig.Csqtt).config
+        val merged = o.copy(peer = n.peer, password = n.password)
         return KernelConfig.Csqtt(
-            o.copy(
-                peer = n.peer,
-                password = n.password,
-                vkHashes = n.vkHashes.ifBlank { o.vkHashes })
+            when {
+                n.vkToken.isNotBlank() -> merged.copy(vkAccount = true, vkToken = n.vkToken)
+                n.vkHashes.isNotBlank() -> merged.copy(vkHashes = n.vkHashes, vkToken = "")
+                else -> merged
+            }
         )
     }
 
@@ -71,7 +75,9 @@ object CsqttKernel : Kernel {
             context.getString(R.string.kernel_tag_video_obfs).takeIf { config.obfsMode == "video" },
             context.getString(R.string.kernel_tag_turn_tcp).takeIf { config.turnTcp },
             context.getString(R.string.kernel_tag_manual_captcha).takeIf { config.manualCaptcha },
-            context.getString(R.string.kernel_tag_call_count, callCount).takeIf { callCount > 1 }
+            context.getString(R.string.kernel_tag_vk_account).takeIf { config.vkAccount },
+            context.getString(R.string.kernel_tag_call_count, callCount)
+                .takeIf { callCount > 1 && !config.vkAccount }
         )
     }
 
@@ -100,14 +106,15 @@ object CsqttKernel : Kernel {
             // The password goes in CSQTT_PASSWORD (see environment) - since 2.5.0 the client
             // refuses -password, and -device-id with it: a password is no longer bound to a device.
             addAll(listOf("-peer", o.peer))
-            addAll(
-                listOf(
-                    "-vk",
-                    o.hashList().joinToString(","),
-                    "-n",
-                    o.normalizedWorkers().toString()
-                )
-            )
+            if (o.vkAccount) {
+                // Auto JS (see CsqttConfig.vkAccount): both modes, as the official app passes them
+                // - its hash mode alone would still join the call it creates anonymously. The token
+                // goes over stdin (initialStdin), never on the command line.
+                addAll(listOf("-vk-hash-mode", "auto_js", "-vk-auth-mode", "auto_js"))
+            } else {
+                addAll(listOf("-vk", o.hashList().joinToString(",")))
+            }
+            addAll(listOf("-n", o.normalizedWorkers().toString()))
             // The VPN's TUN, or socks2tun's end of the socketpair - see buildSidecarCommand.
             addAll(listOf("-tun-uds", ctx.nativeTunSocket ?: ctx.runSocket))
             addAll(
@@ -137,6 +144,19 @@ object CsqttKernel : Kernel {
             "RAYON_NUM_THREADS" to "2",
             "CSQTT_PASSWORD" to (cfg.kernelConfig as KernelConfig.Csqtt).config.password
         )
+
+    // Auto JS's bootstrap (rust-client main.rs read_vk_js_bootstrap): the first stdin line, read
+    // within 15 s of the start - "VK_JS_BOOTSTRAP:" + base64 of {"token": ...}. The client masks
+    // it in its own log.
+    override fun initialStdin(ctx: KernelCommandContext, cfg: ClientConfig): List<String> {
+        val o = (cfg.kernelConfig as KernelConfig.Csqtt).config
+        if (!o.vkAccount) return emptyList()
+        val json = JsonObject().apply { addProperty("token", o.profileToken()) }.toString()
+        return listOf(
+            "VK_JS_BOOTSTRAP:" +
+                    java.util.Base64.getEncoder().encodeToString(json.toByteArray(Charsets.UTF_8))
+        )
+    }
 
     // Only when the kernel isn't taking the VPN's TUN itself.
     override fun buildSidecarCommand(ctx: KernelCommandContext, cfg: ClientConfig): List<String>? {
@@ -211,6 +231,23 @@ object CsqttKernel : Kernel {
         // version: a restart won't change any of these.
         if (line.contains("FATAL_AUTH") || line.contains("FATAL_PROTOCOL")) {
             val reason = readableFailure(line)
+            ctx.setLastFailureReason(reason)
+            if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
+                CoreServiceState.setStatus(CoreStatus.Error(reason))
+                ctx.updateNotification(ctx.getString(R.string.error_connecting))
+            }
+            state.startupFailed = true
+            return true
+        }
+
+        // 2b. Auto JS: VK refused the account's token - revoked, expired, the account signed out
+        // everywhere ("[ФАТАЛ] messages.getCallToken: API 5: User authorization failed: ...",
+        // vk_js_calls.rs open_account_session). Only a new token gets out of it.
+        if (lower.contains("[фатал]") && (
+                    (lower.contains("messages.getcalltoken") && lower.contains("api 5:")) ||
+                            lower.contains("vk access token отсутствует"))
+        ) {
+            val reason = ctx.getString(R.string.error_csqtt_vk_token_invalid)
             ctx.setLastFailureReason(reason)
             if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
                 CoreServiceState.setStatus(CoreStatus.Error(reason))
