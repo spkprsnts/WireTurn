@@ -75,16 +75,14 @@ private suspend fun WebView.evalJs(script: String): String? =
  * put, look blank/transparent under `onPageStarted`'s TRANSPARENT background - this is the fully
  * broken state a vetoed redirect leaves the dialog in, not a crash).
  *
- * FreeTurn's captcha is served entirely from its own local proxy (http://127.0.0.1:*) - anything
- * else is a hijack attempt, so `initialHost` (== "127.0.0.1") alone already covers it correctly.
- * qWDTT's captcha instead starts already on a real VK domain
- * (`https://id.vk.ru/not_robot_captcha?...`) and its own completion flow legitimately redirects
- * across VK's own subdomains (id.vk.ru <-> vk.com) - restricting those to `initialHost` alone is
- * what broke it: solving showed nothing further because that later redirect got vetoed here.
+ * The VK captcha (qWDTT, CSQTT) starts on a real VK domain (`https://id.vk.ru/not_robot_captcha?...`)
+ * and its own completion flow legitimately redirects across VK's own subdomains (id.vk.ru <->
+ * vk.com) - restricting those to `initialHost` alone is what broke it: solving showed nothing
+ * further because that later redirect got vetoed here.
  *
  * [allowVkDomains] gates the broadened vk.com/vk.ru allowance behind the same condition that
- * installs the native JS bridge (`useNativeBridge`, qWDTT-only) - FreeTurn's dialog never gets the
- * bridge, so it has no reason to accept navigation anywhere outside its own local proxy either.
+ * installs the native JS bridge (`useNativeBridge`) - a dialog without the bridge stays on its
+ * initial host and localhost.
  */
 private fun isAllowedCaptchaNavigationUrl(
     url: String,
@@ -115,9 +113,8 @@ fun CaptchaWebViewDialog(
     viewModel: com.wireturn.app.viewmodel.MainViewModel,
     captchaUrl: String,
     onDismiss: () -> Unit,
-    // Receives the VK success_token (see markSuccess() in the injected JS below) - FreeTurn's own
-    // captcha proxy captures it server-side and callers just ignore the argument, but qWDTT needs
-    // it forwarded back to the Go process over stdin (see CoreService.observeQwdttCaptchaResult).
+    // Receives the VK success_token (see markSuccess() in the injected JS below) - qWDTT and CSQTT
+    // need it forwarded back to the core over stdin (see CoreService.observeQwdttCaptchaResult).
     onSuccess: ((String) -> Unit)? = null,
     // The default (poll-only) detection can lose the race against a same-webview navigation that
     // destroys the page's JS context before the next 300ms poll tick reads it - a real problem
@@ -125,7 +122,7 @@ fun CaptchaWebViewDialog(
     // completion. addJavascriptInterface reports success synchronously, in the same JS tick that
     // detects it, so it can't lose that race - but a Java-backed object under window.* is also a
     // known automation fingerprinting signal some anti-bot scripts check for (see the class doc
-    // above), so this stays opt-in and off for FreeTurn's already-reliable local-only flow.
+    // above), so this stays opt-in: only sessions that need the token (needsResultToken) get it.
     useNativeBridge: Boolean = false
 ) {
     var isLoading by remember { mutableStateOf(true) }
@@ -205,13 +202,6 @@ fun CaptchaWebViewDialog(
                     transform: none !important;
                 }
                 [role="dialog"][class*="modalCard__"] > [class*="dismissButton__"] {
-                    display: none !important;
-                }
-                /* free-turn-proxy's own captcha proxy (когда активное ядро - FreeTurn) инжектит
-                   поверх страницы баннер "free turn proxy - captcha" без класса/id - только через
-                   style.cssText (internal/provider/vk/internal/captcha/manual/inject.js,
-                   showPending()). Ловим его по этому же инлайн-стилю. */
-                body > div[style*="z-index:99999"] {
                     display: none !important;
                 }
             """.trimIndent()
@@ -427,8 +417,7 @@ fun CaptchaWebViewDialog(
                                                 window.__wireturnApplyCaptchaStyle(`$captchaCss`, $captchaStyleMod, $isDarkTheme);
 
                                                 // Единственный источник истины - ответ captchaNotRobot.check с
-                                                // success_token (тот же сигнал, на который смотрят Go-сторона
-                                                // free-turn-proxy и её собственный inject.js). Текст/иконки на
+                                                // success_token. Текст/иконки на
                                                 // странице ("Success", чекмарк чекбокса) ненадёжны: чекмарк
                                                 // рисуется сразу при клике, до завершения проверки на сервере.
                                                 const CHECK_PATH = 'captchaNotRobot.check';
@@ -474,45 +463,10 @@ fun CaptchaWebViewDialog(
                                                     return xhrSend.apply(this, args);
                                                 };
 
-                                                // CSS-правило body > div[style*="z-index:99999"] (см. applyTheme
-                                                // выше) ловит баннер free-turn-proxy по сырой строке атрибута
-                                                // style, а она - это сериализация CSSOM самим WebView/Chromium,
-                                                // не то, что реально передал inject.js в .style.cssText. Движок
-                                                // волен переформатировать её как угодно (например, добавить
-                                                // пробел после "z-index:") и точное совпадение подстроки молча
-                                                // перестаёт работать без единой правки на нашей стороне или
-                                                // стороне free-turn-proxy - поэтому баннер ищем и прячем ещё и
-                                                // тут, через распарсенное CSSOM-свойство style.zIndex, а не через
-                                                // текст атрибута.
-                                                const hideFtpBanner = function() {
-                                                    if (!document.body) return;
-                                                    for (const child of document.body.children) {
-                                                        if (child.tagName === 'DIV' && child.style && String(child.style.zIndex) === '99999') {
-                                                            child.style.setProperty('display', 'none', 'important');
-                                                        }
-                                                    }
-                                                };
-
                                                 // Опрос виден только для авторазмера/показа диалога, к успеху
-                                                // отношения не имеет - за исключением проверки ниже.
+                                                // отношения не имеет.
                                                 const checkVisibility = function() {
                                                     if (window.__wireturnCaptcha.styleModEnabled) applyTheme();
-                                                    hideFtpBanner();
-
-                                                    // free-turn-proxy's own captcha proxy (когда активное ядро -
-                                                    // FreeTurn) инжектит свой inject.js прямо в HTML на сервере
-                                                    // (internal/provider/vk/internal/captcha/manual/inject.js).
-                                                    // Он слушает тот же success_token с captchaNotRobot.check, что
-                                                    // и markSuccess выше, но при успехе полностью заменяет
-                                                    // document.body своим экраном "free turn proxy / gg" вместо
-                                                    // виджета VK - тогда дальнейший опрос диалога ниже уже ничего
-                                                    // не найдёт. Считаем этот экран равнозначным сигналом успеха.
-                                                    if (!window.__wireturnCaptcha.success) {
-                                                        const bodyHtml = document.body.innerHTML;
-                                                        if (bodyHtml.indexOf('free turn proxy') !== -1 && bodyHtml.indexOf('>gg<') !== -1) {
-                                                            window.__wireturnCaptcha.success = true;
-                                                        }
-                                                    }
 
                                                     const dialog = document.querySelector('[role="dialog"]') ||
                                                                  document.querySelector('[class*="ModalCardBase__container--"]') ||

@@ -14,15 +14,13 @@ import kotlinx.coroutines.flow.stateIn
  * Сессия ручной капчи. sessionId позволяет диалогу различать соседние
  * капча-сессии с одинаковым URL и пересоздавать WebView через `key(sessionId)`.
  *
- * needsResultToken: true only for qWDTT (see CoreService.handleQwdttLog) - the solved token has
- * to be forwarded back to the core over stdin, so the dialog must reliably capture it even across
- * a same-webview navigation (VK's own completion redirect). FreeTurn doesn't need the token at
- * all - its own captcha proxy captures success server-side - so it stays on plain polling and
- * never gets the native JS bridge (see CaptchaWebViewDialog's useNativeBridge doc).
+ * needsResultToken: qWDTT and CSQTT - the solved token has to be forwarded back to the core over
+ * stdin, so the dialog must reliably capture it even across a same-webview navigation (VK's own
+ * completion redirect) - see CaptchaWebViewDialog's useNativeBridge doc.
  *
- * partial: the tunnel still carries traffic over its other streams (FreeTurn asks for a captcha
- * per stream while re-fetching credentials) - the status stays as it is and nothing pops up on
- * its own; HomeScreen's card and the captcha notification lead to the dialog instead.
+ * partial: the tunnel still carries traffic over its other worker groups (a group asks for a
+ * captcha while re-fetching credentials) - the status stays as it is and nothing pops up on its
+ * own; HomeScreen's card and the captcha notification lead to the dialog instead.
  */
 data class CaptchaSession(
     val url: String,
@@ -70,8 +68,7 @@ object CoreServiceState {
     val captchaSession: StateFlow<CaptchaSession?> = _captchaSession.asStateFlow()
 
     // Solved-captcha token, tagged by sessionId so a kernel that needs the token back (qWDTT,
-    // over stdin) can match it to the request it actually made - other kernels (FreeTurn) just
-    // detect success from their own log output and never collect this.
+    // CSQTT, over stdin) can match it to the request it actually made.
     private val _captchaResult = MutableSharedFlow<Pair<Long, String>>(extraBufferCapacity = 1)
     val captchaResult: SharedFlow<Pair<Long, String>> = _captchaResult.asSharedFlow()
 

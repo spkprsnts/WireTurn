@@ -1153,10 +1153,9 @@ class CoreService : Service() {
         }
     }
 
-    // Bridges the UI-solved captcha token back into the qWDTT process's stdin. Only QwdttKernel
-    // calls ctx.setPendingCaptchaSessionId() (see kernel/QwdttKernel.kt), so this is a no-op for
-    // every other kernel's captcha sessions (FreeTurn detects its own success from its log output,
-    // never emits here).
+    // Bridges the UI-solved captcha token back into the core's stdin. Only QwdttKernel and
+    // CsqttKernel call ctx.setPendingCaptchaSessionId(), so this is a no-op for any other
+    // captcha session (Turnable's manual captcha goes through its own userscript page).
     private fun observeQwdttCaptchaResult() {
         serviceScope.launch {
             CoreServiceState.captchaResult.collect { (sessionId, token) ->
