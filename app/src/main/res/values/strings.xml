@@ -354,7 +354,9 @@
     <string name="qwdtt_vk_signin">Sign in to VK</string>
     <string name="qwdtt_vk_signin_desc">The sign-in stays in the app and is shared by every profile</string>
     <string name="qwdtt_vk_signin_done">Signed in to VK</string>
-    <string name="error_qwdtt_vk_signin_needed">VK asks to sign in - sign in to VK in the profile</string>
+    <string name="error_vk_anon_blocked">VK blocked anonymous join - no account mode in this kernel</string>
+    <string name="error_vk_anon_blocked_account">VK blocked anonymous join - turn on \"VK account\"</string>
+    <string name="error_qwdtt_vk_signin_needed">Sign in to VK in the profile</string>
     <string name="qwdtt_raw_port_label">Raw port</string>
     <string name="qwdtt_raw_port_desc">The server\'s -listen-raw port. When set, VPN without Xray runs straight through the kernel, without hev</string>
     <string name="qwdtt_advanced_settings">Advanced Settings</string>
@@ -370,7 +372,7 @@
     <string name="csqtt_vk_token_get_desc">Sign in to VK and allow access - the token goes into the field</string>
     <string name="csqtt_vk_token_default">The default token from the advanced settings</string>
     <string name="csqtt_vk_token_desc">The account\'s access token. The whole address with access_token= works too. VK may freeze an account used this way, so better use a spare one</string>
-    <string name="error_csqtt_vk_token_invalid">VK didn\'t accept the account\'s token - get a new one in the profile</string>
+    <string name="error_csqtt_vk_token_invalid">VK rejected the token - get a new one</string>
     <string name="csqtt_gooby_label">Gooby</string>
     <string name="csqtt_gooby_desc">Experimental DPI bypass: splits the first TURN requests and the TLS ClientHello into small pieces while connecting. Try it if TCP/TLS gets blocked</string>
     <string name="csqtt_gooby_strategy_label">Gooby strategy</string>

@@ -204,6 +204,9 @@ object FreeTurnKernel : Kernel {
         ctx: KernelLogContext,
         cfg: ClientConfig
     ): Boolean {
+        // VK lets no anonymous guests into calls, and this kernel has no other way in.
+        if (stopOnVkAnonymousBlocked(line, lower, state, ctx, R.string.error_vk_anon_blocked)) return true
+
         // 1. Hard Errors
         if (lower.startsWith("panic:") || lower.startsWith("fatal error:") ||
             lower.contains("all vk credentials failed") || lower.contains("fatal_captcha")

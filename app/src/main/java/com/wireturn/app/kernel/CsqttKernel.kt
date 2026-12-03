@@ -191,8 +191,10 @@ object CsqttKernel : Kernel {
         else -> null
     }
 
-    // The event lines are parsed below, only shown at debug level.
-    override fun parsesDebugLine(line: String): Boolean = line.startsWith(EVENT_PREFIX)
+    // The event lines are parsed below, only shown at debug level - and a stream's VK refusing
+    // anonymous guests (stopOnVkAnonymousBlocked).
+    override fun parsesDebugLine(line: String): Boolean =
+        line.startsWith(EVENT_PREFIX) || line.contains("anonymous calls are disabled")
 
     override fun isNoise(line: String): Boolean = CSQTT_NOISE_MARKERS.any { line.contains(it) }
 
@@ -211,6 +213,9 @@ object CsqttKernel : Kernel {
         ctx: KernelLogContext,
         cfg: ClientConfig
     ): Boolean {
+        // VK lets no anonymous guests into calls: the profile's "VK account" mode is the way in.
+        if (stopOnVkAnonymousBlocked(line, lower, state, ctx, R.string.error_vk_anon_blocked_account)) return true
+
         if (line.startsWith(EVENT_PREFIX)) return handleEvent(
             line.removePrefix(EVENT_PREFIX),
             state,

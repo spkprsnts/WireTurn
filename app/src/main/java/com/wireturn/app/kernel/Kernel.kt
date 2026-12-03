@@ -233,6 +233,33 @@ fun clearStaleCaptcha(ctx: KernelLogContext) {
     CoreServiceState.setCaptchaSession(null)
 }
 
+/**
+ * VK refusing anonymous guests into a call ("Call requires auth: anonymous calls are disabled",
+ * VK error 9005/960, in every VK kernel's own wording around it; FreeTurn also prints a bare
+ * "ANON_BLOCKED") - which VK has done for its calls since December 2026. Ends the run with
+ * [messageRes] and returns true for [Kernel.parseLogLine] to return, instead of the watchdog
+ * restarting into the same refusal. A tunnel already up on other calls is left alone.
+ */
+fun stopOnVkAnonymousBlocked(
+    line: String,
+    lower: String,
+    state: BinaryOutputState,
+    ctx: KernelLogContext,
+    messageRes: Int
+): Boolean {
+    if (!lower.contains("anonymous calls are disabled") && line.trim() != "ANON_BLOCKED") return false
+    val status = CoreServiceState.status.value
+    if (status is CoreStatus.Connected) return false
+    if (status !is CoreStatus.Suppressed) {
+        val reason = ctx.getString(messageRes)
+        CoreServiceState.setStatus(CoreStatus.Error(reason))
+        ctx.setLastFailureReason(reason)
+        ctx.updateNotification(ctx.getString(R.string.error_connecting))
+    }
+    state.startupFailed = true
+    return true
+}
+
 fun markConnecting() {
     CoreServiceState.setStatus(CoreStatus.Connecting)
     // null, not the literal text - lets a watchdog restart's "Restarting (N/M)" show through

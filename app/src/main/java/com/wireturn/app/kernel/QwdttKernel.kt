@@ -194,6 +194,9 @@ object QwdttKernel : Kernel {
             return true
         }
 
+        // VK lets no anonymous guests into calls: the profile's "VK account" mode is the way in.
+        if (stopOnVkAnonymousBlocked(line, lower, state, ctx, R.string.error_vk_anon_blocked_account)) return true
+
         // 0a. Account mode ("-vk-auth account"): "VK_AUTH_REQUIRED|<call link>" - the core waits (up
         // to 5 min) for "TURN_CREDS|<link>|<base64 JSON>" on stdin, the TURN server VK gives the
         // account in that call; "TURN_CREDS|error:..." gives up this ask. It asks again for a link

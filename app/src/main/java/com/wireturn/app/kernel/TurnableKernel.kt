@@ -144,6 +144,9 @@ object TurnableKernel : Kernel {
         ctx: KernelLogContext,
         cfg: ClientConfig
     ): Boolean {
+        // VK lets no anonymous guests into calls, and this kernel has no other way in.
+        if (stopOnVkAnonymousBlocked(line, lower, state, ctx, R.string.error_vk_anon_blocked)) return true
+
         // 1. Hard Errors (Watchdog won't help, needs manual fix)
         if (lower.contains("call not found") || lower.contains("join link is not valid")) {
             if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
