@@ -4,6 +4,7 @@
 
 package com.wireturn.app.ui.screens.kernel
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,6 +64,7 @@ import com.wireturn.app.ui.AppDropdownMenu
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ItemPosition
+import com.wireturn.app.ui.LabelGroup
 import com.wireturn.app.ui.LabeledButtonGroup
 import com.wireturn.app.ui.QrCodeDialog
 import com.wireturn.app.ui.RowLabel
@@ -76,6 +78,7 @@ import com.wireturn.app.ui.StandardLeadingIcon
 import com.wireturn.app.ui.SupportingText
 import com.wireturn.app.ui.SwitchRow
 import com.wireturn.app.ui.TextFieldRow
+import com.wireturn.app.ui.activities.kernel.VkLoginActivity
 import com.wireturn.app.ui.ValidatorUtils
 import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.redact
@@ -348,6 +351,27 @@ fun QwdttConfigScreen(
                     )
                 }
                 SectionItem {
+                    LabeledButtonGroup(
+                        label = stringResource(R.string.qwdtt_vk_mode_label),
+                        supportingText = stringResource(R.string.qwdtt_vk_mode_desc),
+                        isModified = isEditMode && config.vkAccount != initialConfig.vkAccount
+                    ) {
+                        val options = listOf(false, true)
+                        options.forEachIndexed { index, account ->
+                            selectableButtonItem(
+                                selected = config.vkAccount == account,
+                                onSelect = { config = config.copy(vkAccount = account) },
+                                label = context.getString(
+                                    if (account) R.string.csqtt_vk_mode_account
+                                    else R.string.qwdtt_vk_mode_anonymous
+                                ),
+                                index = index,
+                                count = options.size
+                            )
+                        }
+                    }
+                }
+                SectionItem {
                     TextFieldRow(
                         label = stringResource(R.string.qwdtt_hashes_label),
                         value = config.vkHashes.redact(isPrivacyActive),
@@ -364,6 +388,31 @@ fun QwdttConfigScreen(
                         maxLines = 5,
                         supportingText = stringResource(R.string.qwdtt_hashes_desc)
                     )
+                }
+                // The account calls are joined as: the app WebViews' VK session (VkCallJoin).
+                if (config.vkAccount && !isPrivacyActive) SectionItem(
+                    onClick = {
+                        HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                        context.startActivity(
+                            Intent(context, VkLoginActivity::class.java)
+                                .putExtra(VkLoginActivity.EXTRA_SESSION_ONLY, true)
+                        )
+                    }
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StandardLeadingIcon {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_vk),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        LabelGroup(
+                            label = stringResource(R.string.qwdtt_vk_signin),
+                            supportingText = stringResource(R.string.qwdtt_vk_signin_desc),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
                 SectionItem(position = ItemPosition.Bottom) {
                     TextFieldRow(
@@ -383,12 +432,15 @@ fun QwdttConfigScreen(
 
             SectionGroup(title = stringResource(R.string.server_settings_title)) {
                 SectionItem(position = ItemPosition.Top) {
+                    // An account's session gets only a few relays - see QwdttConfig.workerCount.
+                    val maxWorkers =
+                        if (config.vkAccount) QwdttConfig.MAX_ACCOUNT_WORKERS else QwdttConfig.MAX_WORKERS
                     SliderRow(
                         label = stringResource(R.string.qwdtt_workers_label),
-                        value = config.workers.toFloat(),
+                        value = config.workerCount().toFloat(),
                         onValueChange = { config = config.copy(workers = it.roundToInt()) },
-                        valueRange = 1f..QwdttConfig.MAX_WORKERS.toFloat(),
-                        steps = QwdttConfig.MAX_WORKERS - 2,
+                        valueRange = 1f..maxWorkers.toFloat(),
+                        steps = maxWorkers - 2,
                         supportingText = stringResource(R.string.qwdtt_workers_desc),
                         isModified = isEditMode && config.workers != initialConfig.workers
                     )

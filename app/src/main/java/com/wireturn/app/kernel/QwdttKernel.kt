@@ -2,15 +2,21 @@ package com.wireturn.app.kernel
 
 import android.content.Context
 import androidx.core.net.toUri
+import com.wireturn.app.AppLogsState
 import com.wireturn.app.CaptchaSession
 import com.wireturn.app.CoreServiceState
 import com.wireturn.app.CoreStatus
 import com.wireturn.app.R
+import com.wireturn.app.VkCallJoinResult
+import com.wireturn.app.VkTurnCreds
 import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.KernelVariant
 import com.wireturn.app.data.kernel.QwdttConfig
 import com.wireturn.app.ui.activities.kernel.QwdttConfigActivity
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Base64
 import java.util.regex.Pattern
 
 // qWDTT (external/proxy-turn-vk-android/go_client): "-mode socks", or "-mode rawtun" taking the
@@ -30,9 +36,13 @@ object QwdttKernel : Kernel {
 
     // The device id a password is bound to is local, never the subscription's: a refresh must not
     // move a profile off "unknown" (or whatever the user set), or the server would refuse it as a
-    // new device - see QwdttConfig.deviceId.
-    override fun mergeSubscriptionUpdate(old: KernelConfig, new: KernelConfig): KernelConfig =
-        KernelConfig.Qwdtt((new as KernelConfig.Qwdtt).config.copy(deviceId = (old as KernelConfig.Qwdtt).config.deviceId))
+    // new device - see QwdttConfig.deviceId. Account mode is local too, links don't carry it.
+    override fun mergeSubscriptionUpdate(old: KernelConfig, new: KernelConfig): KernelConfig {
+        val local = (old as KernelConfig.Qwdtt).config
+        return KernelConfig.Qwdtt(
+            (new as KernelConfig.Qwdtt).config.copy(deviceId = local.deviceId, vkAccount = local.vkAccount)
+        )
+    }
 
     override val displayNameRes: Int = R.string.kernel_qwdtt
     override val configActivityClass = QwdttConfigActivity::class.java
@@ -47,6 +57,7 @@ object QwdttKernel : Kernel {
         val config = (cfg as KernelConfig.Qwdtt).config
         val callCount = config.vkHashes.split(",").count { it.isNotBlank() }
         return listOfNotNull(
+            context.getString(R.string.kernel_tag_vk_account).takeIf { config.vkAccount },
             context.getString(R.string.kernel_tag_video_obfs).takeIf { config.obfsMode == "video" },
             context.getString(R.string.kernel_tag_no_tls).takeIf { config.noTls },
             context.getString(R.string.kernel_tag_turn_tcp).takeIf { config.turnTcp },
@@ -117,11 +128,12 @@ object QwdttKernel : Kernel {
             listOf(
                 "-vk", o.vkHashes,
                 "-password", o.password,
-                "-n", o.workers.toString(),
+                "-n", o.workerCount().toString(),
                 "-listen", cfg.listenAddr.ifBlank { ClientConfig.DEFAULT_LISTEN_ADDR },
                 "-obfs", o.obfsMode
             )
         )
+        if (o.vkAccount) cmdArgs.addAll(listOf("-vk-auth", "account"))
         if (o.turnTcp) cmdArgs.add("-turn-tcp")
         if (o.noTls) cmdArgs.add("-notls")
         if (o.manualCaptcha) cmdArgs.addAll(listOf("-captcha-mode", "wv"))
@@ -169,6 +181,46 @@ object QwdttKernel : Kernel {
         ctx: KernelLogContext,
         cfg: ClientConfig
     ): Boolean {
+        // Account mode: a call join found the WebView signed out of VK - every other join would too,
+        // so the run ends here instead of the core asking again and again.
+        if (state.vkSignInNeeded) {
+            if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
+                val reason = ctx.getString(R.string.error_qwdtt_vk_signin_needed)
+                CoreServiceState.setStatus(CoreStatus.Error(reason))
+                ctx.setLastFailureReason(reason)
+                ctx.updateNotification(ctx.getString(R.string.error_connecting))
+            }
+            state.startupFailed = true
+            return true
+        }
+
+        // 0a. Account mode ("-vk-auth account"): "VK_AUTH_REQUIRED|<call link>" - the core waits (up
+        // to 5 min) for "TURN_CREDS|<link>|<base64 JSON>" on stdin, the TURN server VK gives the
+        // account in that call; "TURN_CREDS|error:..." gives up this ask. It asks again for a link
+        // once the last answer's credentials stop working.
+        if (line.startsWith("VK_AUTH_REQUIRED|")) {
+            val link = line.substringAfter('|').trim()
+            if (CoreServiceState.status.value !is CoreStatus.Connected && canUpdateConnectingStatus()) {
+                markConnecting()
+                state.startupEmitted = true
+            }
+            ctx.joinVkCall(link) { result ->
+                when (result) {
+                    is VkCallJoinResult.Joined -> ctx.writeToKernel(turnCredsLine(link, result.creds))
+                    VkCallJoinResult.SignInNeeded -> {
+                        AppLogsState.addLog("VK: the call page asked to sign in - signed out of VK")
+                        state.vkSignInNeeded = true
+                        ctx.writeToKernel(TURN_CREDS_CANCELLED)
+                    }
+                    is VkCallJoinResult.Failed -> {
+                        AppLogsState.addLog("VK: couldn't join the call as the account: ${result.reason}")
+                        ctx.writeToKernel(TURN_CREDS_CANCELLED)
+                    }
+                }
+            }
+            return false
+        }
+
         // Benign SOCKS5 IPv6 routing noise (the official qWDTT client filters the same thing) -
         // not an error, don't touch the status.
         if (lower.contains("socks") && (lower.contains("blocked by rules") || lower.contains("ipv6"))) {
@@ -317,6 +369,17 @@ object QwdttKernel : Kernel {
 
         return false
     }
+
+    /** The answer to "VK_AUTH_REQUIRED|[link]": go_client/vk_account.go's handleTurnCredsStdinLine. */
+    fun turnCredsLine(link: String, creds: VkTurnCreds): String {
+        val json = JSONObject()
+            .put("u", creds.username)
+            .put("p", creds.password)
+            .put("urls", JSONArray(creds.urls))
+        return "TURN_CREDS|$link|" + Base64.getEncoder().encodeToString(json.toString().toByteArray(Charsets.UTF_8))
+    }
+
+    private const val TURN_CREDS_CANCELLED = "TURN_CREDS|error:cancelled"
 
     // go_client's periodic "[СТАТИСТИКА] Активных: N | ..." line - a fallback Connected signal
     // for when "[SOCKS] listening" was missed (e.g. log ring buffer already rotated past it).

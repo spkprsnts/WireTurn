@@ -8,6 +8,7 @@ import com.wireturn.app.CoreStatus
 import com.wireturn.app.LogLevel
 import com.wireturn.app.LogLevels
 import com.wireturn.app.R
+import com.wireturn.app.VkCallJoinResult
 import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.KernelVariant
@@ -83,6 +84,16 @@ interface KernelLogContext {
     // No-op defaults for the kernels that have none.
     fun showBackgroundCaptchaPage(url: String) {}
     fun hideBackgroundCaptchaPage() {}
+
+    // One line to this run's kernel's stdin. Off the main thread only (see CoreService.writeKernelStdin).
+    fun writeToKernel(line: String) {}
+
+    // Joins a VK call as the account the app is signed in to and gives [onResult] VK's TURN
+    // server for it, off the main thread - qWDTT's account mode (com.wireturn.app.VkCallJoin).
+    // Never answered if the run ends first. The default for runs that can't join any.
+    fun joinVkCall(link: String, onResult: (VkCallJoinResult) -> Unit) {
+        onResult(VkCallJoinResult.Failed("not supported"))
+    }
 }
 
 /** Per-run mutable state threaded through repeated [Kernel.parseLogLine] calls for one binary run. */
@@ -120,6 +131,11 @@ class BinaryOutputState {
     var rawConfigIp: String? = null
     var rawConfigDns: String? = null
     var rawConfigMtu: Int? = null
+
+    // qWDTT account mode: VK's call pages asked to sign in, found off the log thread by a call
+    // join (KernelLogContext.joinVkCall) - the run is ended on the next line, see QwdttKernel.
+    @Volatile
+    var vkSignInNeeded = false
 
     // "Give up after N repeats" counters for failure patterns that keep recurring without ever
     // surfacing a terminal error on their own (e.g. a transport that reconnects forever with its

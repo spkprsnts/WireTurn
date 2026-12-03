@@ -39,9 +39,17 @@ data class QwdttConfig(
     // so far - a password already bound to it would be refused under any other id. Blank = this
     // device's ANDROID_ID, as the official client sends (THIS_DEVICE, what new profiles get).
     // Anything else is sent as is. Gson leaves null out, so it stays null through a save.
-    @SerializedName("device_id") val deviceId: String? = null
+    @SerializedName("device_id") val deviceId: String? = null,
+    // "-vk-auth account": the core asks for each call's TURN server (VK_AUTH_REQUIRED) instead of
+    // joining anonymously, and the app joins the call as the VK account it's signed in to
+    // (VkCallJoin) - for when VK lets no anonymous guests into calls. Local like deviceId: the
+    // official client keeps it as a device setting, its links don't carry it.
+    @SerializedName("vk_account") val vkAccount: Boolean = false
 ) {
     fun isValid(): Boolean = peer.isNotBlank() && vkHashes.isNotBlank() && password.isNotBlank()
+
+    /** What goes to -n: [workers], within what an account's session gets - see [vkAccount]. */
+    fun workerCount(): Int = if (vkAccount) workers.coerceAtMost(MAX_ACCOUNT_WORKERS) else workers
 
     /** Valid raw-IP port, if any - see [rawPort]. */
     val rawPortNumber: Int? get() = rawPort.trim().toIntOrNull()?.takeIf { it in 1..65535 }
@@ -96,6 +104,9 @@ data class QwdttConfig(
         // The binary's own cap since 1.4.5 (27 per hash with all six hashes); it clamps -n to it.
         const val MAX_WORKERS = 162
 
+        // ...and in account mode: VK gives an account's session about 4 TURN relays.
+        const val MAX_ACCOUNT_WORKERS = 4
+
         // deviceId values - see the field.
         const val THIS_DEVICE = ""
         const val LEGACY_DEVICE_ID = "unknown"
@@ -146,7 +157,8 @@ data class QwdttConfig(
                     manualCaptcha = current.manualCaptcha,
                     rawPort = current.rawPort,
                     diagKey = current.diagKey,
-                    deviceId = current.deviceId ?: THIS_DEVICE
+                    deviceId = current.deviceId ?: THIS_DEVICE,
+                    vkAccount = current.vkAccount
                 )
             }
 
@@ -177,7 +189,8 @@ data class QwdttConfig(
                     manualCaptcha = current.manualCaptcha,
                     rawPort = current.rawPort,
                     diagKey = current.diagKey,
-                    deviceId = current.deviceId ?: THIS_DEVICE
+                    deviceId = current.deviceId ?: THIS_DEVICE,
+                    vkAccount = current.vkAccount
                 )
             }
 
@@ -213,7 +226,8 @@ data class QwdttConfig(
                     rawPort = current.rawPort,
                     diagKey = uri.getQueryParameter("dk")?.trim() ?: current.diagKey,
                     // A link is a new profile's config: this device's id, not the legacy "unknown".
-                    deviceId = current.deviceId ?: THIS_DEVICE
+                    deviceId = current.deviceId ?: THIS_DEVICE,
+                    vkAccount = current.vkAccount
                 )
             } catch (_: Exception) {
                 null

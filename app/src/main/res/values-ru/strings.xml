@@ -298,6 +298,13 @@
     <string name="qwdtt_password_label">Пароль подключения</string>
     <string name="qwdtt_workers_label">Параллельные соединения</string>
     <string name="qwdtt_workers_desc">Чем больше значение, тем выше потенциальная скорость</string>
+    <string name="qwdtt_vk_mode_label">Вход в звонки</string>
+    <string name="qwdtt_vk_mode_anonymous">Анонимно</string>
+    <string name="qwdtt_vk_mode_desc">С аккаунтом приложение входит в звонки от имени аккаунта ВК, в который вы вошли, — на случай, если ВК не пускает анонимных гостей. Не больше 4 потоков. ВК может заморозить аккаунт, используемый так, — лучше взять запасной</string>
+    <string name="qwdtt_vk_signin">Войти в ВК</string>
+    <string name="qwdtt_vk_signin_desc">Вход сохраняется в приложении и общий для всех профилей</string>
+    <string name="qwdtt_vk_signin_done">Вход в ВК выполнен</string>
+    <string name="error_qwdtt_vk_signin_needed">ВК просит войти в аккаунт — войдите в ВК в настройках профиля</string>
     <string name="qwdtt_raw_port_label">Порт raw</string>
     <string name="qwdtt_raw_port_desc">Порт -listen-raw на сервере. Если задан, VPN без Xray работает напрямую через ядро, без hev</string>
     <string name="qwdtt_advanced_settings">Расширенные настройки</string>
@@ -311,7 +318,7 @@
     <string name="csqtt_vk_token_label">Токен ВК</string>
     <string name="csqtt_vk_token_get">Получить через вход в ВК</string>
     <string name="csqtt_vk_token_get_desc">Войдите в ВК и разрешите доступ — токен подставится в поле</string>
-    <string name="csqtt_vk_token_desc">Токен доступа аккаунта. Можно вставить и весь адрес с access_token=</string>
+    <string name="csqtt_vk_token_desc">Токен доступа аккаунта. Можно вставить и весь адрес с access_token=. ВК может заморозить аккаунт, используемый так, — лучше взять запасной</string>
     <string name="error_csqtt_vk_token_invalid">ВК не принял токен аккаунта — получите новый в настройках профиля</string>
     <string name="csqtt_gooby_label">Gooby</string>
     <string name="csqtt_gooby_desc">Экспериментальный обход DPI: при подключении дробит первые запросы TURN и TLS ClientHello на мелкие части. Попробуйте, если TCP/TLS блокируется</string>

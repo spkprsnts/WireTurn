@@ -54,6 +54,10 @@ import kotlin.time.Duration.Companion.milliseconds
  * OAuth page gives the token in its redirect to blank.html, once the account owner allows it there.
  * A VK session the WebView still holds goes straight to that page, as in the official app; "Other
  * account" signs it out first.
+ *
+ * With [EXTRA_SESSION_ONLY] it stops at the sign-in: the WebViews' VK session is all qWDTT's account
+ * mode needs (VkCallJoin). A session already there is shown rather than closed on at once, so it can
+ * be switched; a new sign-in closes with RESULT_OK.
  */
 class VkLoginActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
@@ -62,6 +66,8 @@ class VkLoginActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        val sessionOnly = intent.getBooleanExtra(EXTRA_SESSION_ONLY, false)
+        val signedInMessage = getString(R.string.qwdtt_vk_signin_done)
 
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -72,9 +78,22 @@ class VkLoginActivity : ComponentActivity() {
             var authorizing by remember { mutableStateOf(false) }
             var finished by remember { mutableStateOf(false) }
             val deniedMessage = stringResource(R.string.vk_signin_denied)
+            // Session-only: signed in before this screen opened - see the class comment.
+            var signedInAtStart by remember {
+                mutableStateOf(isVkSessionPresent(CookieManager.getInstance()))
+            }
 
+            // Past the sign-in: on to the OAuth page for the token, or done if only the session was wanted.
             fun authorize(view: WebView) {
                 if (authorizing) return
+                if (sessionOnly) {
+                    if (signedInAtStart || finished) return
+                    finished = true
+                    showExclusiveToast(signedInMessage)
+                    setResult(RESULT_OK)
+                    finish()
+                    return
+                }
                 authorizing = true
                 view.stopLoading()
                 view.loadUrl(VkOAuth.AUTHORIZE_URL)
@@ -103,6 +122,7 @@ class VkLoginActivity : ComponentActivity() {
                 if (finished) return
                 clearWebViewCookies()
                 authorizing = false
+                signedInAtStart = false
                 view.stopLoading()
                 view.clearHistory()
                 view.loadUrl(VkOAuth.LOGIN_URL)
@@ -239,6 +259,9 @@ class VkLoginActivity : ComponentActivity() {
     companion object {
         /** The access token, in the result's data. */
         const val EXTRA_TOKEN = "vk_token"
+
+        /** Boolean: only sign in, no token - see the class comment. */
+        const val EXTRA_SESSION_ONLY = "vk_session_only"
 
         private val VK_PAGE_HOST = Regex("""^(?:m\.)?vk\.(?:ru|com)$""", RegexOption.IGNORE_CASE)
         private val SIGN_IN_PATHS = listOf("/login", "/join", "/restore", "/challenge", "/auth", "/blank")
