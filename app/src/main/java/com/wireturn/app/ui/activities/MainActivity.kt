@@ -25,7 +25,6 @@ import com.wireturn.app.CoreTileService
 import com.wireturn.app.NotificationHelper
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.navigation.AppNavigation
-import com.wireturn.app.ui.screens.CaptchaWebViewDialog
 import com.wireturn.app.ui.theme.WireturnTheme
 import com.wireturn.app.viewmodel.AppLifecycleState
 import com.wireturn.app.viewmodel.MainViewModel
@@ -103,8 +102,6 @@ class MainActivity : AppCompatActivity() {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val dynamicTheme by viewModel.dynamicTheme.collectAsStateWithLifecycle()
 
-            val captchaUrl = intent?.getStringExtra("CAPTCHA_URL")
-
             val onboardingDone by viewModel.onboardingDone.collectAsStateWithLifecycle()
             val captchaSession by com.wireturn.app.CoreServiceState.captchaSession.collectAsStateWithLifecycle()
             var lastHandledCaptchaSessionId by remember { mutableLongStateOf(-1L) }
@@ -142,26 +139,6 @@ class MainActivity : AppCompatActivity() {
                             }
                         } else {
                             AppNavigation(viewModel = viewModel)
-                        }
-                    }
-
-                    if (captchaUrl != null) {
-                        val userScriptUrl =
-                            captchaSession?.takeIf { it.url == captchaUrl }?.userScriptUrl
-                        if (userScriptUrl != null) {
-                            com.wireturn.app.ui.screens.TurnableCaptchaDialog(
-                                callUrl = captchaUrl,
-                                userScriptUrl = userScriptUrl,
-                                onDismiss = { intent?.removeExtra("CAPTCHA_URL") }
-                            )
-                        } else {
-                            CaptchaWebViewDialog(
-                                viewModel = viewModel,
-                                captchaUrl = captchaUrl,
-                                onDismiss = {
-                                    intent?.removeExtra("CAPTCHA_URL")
-                                }
-                            )
                         }
                     }
                 }
