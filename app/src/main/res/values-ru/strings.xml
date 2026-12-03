@@ -579,6 +579,11 @@
     <string name="vk_signin_title">Вход в ВК</string>
     <string name="vk_signin_denied">ВК не дал доступ к аккаунту</string>
     <string name="vk_signin_other_account">Другой аккаунт</string>
+    <string name="vk_signed_in">Вход в ВК выполнен</string>
+    <string name="vk_signed_in_desc">Общий для qWDTT и FreeTurn во всех профилях. Нажмите, чтобы выйти или сменить аккаунт</string>
+    <string name="vk_signin_settings_desc">Для qWDTT в режиме «Аккаунт ВК» и FreeTurn. Вход общий для всех профилей</string>
+    <string name="vk_sign_out_title">Выйти из ВК?</string>
+    <string name="vk_sign_out_desc">qWDTT в режиме «Аккаунт ВК» и FreeTurn не смогут входить в звонки, пока вы снова не войдёте. Токены CSQTT продолжат работать.</string>
     <string name="error_openflux_cups_rooms_gone">Комнаты Cups закрыты</string>
     <string name="error_openflux_cups_rooms_unreachable">Комнаты Cups не отвечают</string>
     <string name="error_openflux_avito_rooms_unreachable">Комнаты Avito не отвечают</string>

@@ -4,7 +4,6 @@
 
 package com.wireturn.app.ui.screens.kernel
 
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,7 +63,6 @@ import com.wireturn.app.ui.AppDropdownMenu
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ItemPosition
-import com.wireturn.app.ui.LabelGroup
 import com.wireturn.app.ui.LabeledButtonGroup
 import com.wireturn.app.ui.QrCodeDialog
 import com.wireturn.app.ui.RowLabel
@@ -78,7 +76,6 @@ import com.wireturn.app.ui.StandardLeadingIcon
 import com.wireturn.app.ui.SupportingText
 import com.wireturn.app.ui.SwitchRow
 import com.wireturn.app.ui.TextFieldRow
-import com.wireturn.app.ui.activities.kernel.VkLoginActivity
 import com.wireturn.app.ui.ValidatorUtils
 import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.redact
@@ -390,29 +387,8 @@ fun QwdttConfigScreen(
                     )
                 }
                 // The account calls are joined as: the app WebViews' VK session (VkCallJoin).
-                if (config.vkAccount && !isPrivacyActive) SectionItem(
-                    onClick = {
-                        HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                        context.startActivity(
-                            Intent(context, VkLoginActivity::class.java)
-                                .putExtra(VkLoginActivity.EXTRA_SESSION_ONLY, true)
-                        )
-                    }
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StandardLeadingIcon {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_vk),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        LabelGroup(
-                            label = stringResource(R.string.qwdtt_vk_signin),
-                            supportingText = stringResource(R.string.qwdtt_vk_signin_desc),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                if (config.vkAccount && !isPrivacyActive) {
+                    VkSignInItem(signInDescription = stringResource(R.string.qwdtt_vk_signin_desc))
                 }
                 SectionItem(position = ItemPosition.Bottom) {
                     TextFieldRow(

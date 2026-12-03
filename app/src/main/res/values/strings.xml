@@ -630,6 +630,11 @@
     <string name="vk_signin_title">Sign in to VK</string>
     <string name="vk_signin_denied">VK didn\'t grant access to the account</string>
     <string name="vk_signin_other_account">Other account</string>
+    <string name="vk_signed_in">Signed in to VK</string>
+    <string name="vk_signed_in_desc">Shared by qWDTT and FreeTurn in every profile. Tap to sign out or switch accounts</string>
+    <string name="vk_signin_settings_desc">For qWDTT in VK account mode and FreeTurn. The sign-in is shared by every profile</string>
+    <string name="vk_sign_out_title">Sign out of VK?</string>
+    <string name="vk_sign_out_desc">qWDTT in VK account mode and FreeTurn won\'t be able to join calls until you sign in again. CSQTT tokens keep working.</string>
     <string name="error_openflux_cups_rooms_gone">Cups rooms are closed</string>
     <string name="error_openflux_cups_rooms_unreachable">Cups rooms are not responding</string>
     <string name="error_openflux_avito_rooms_unreachable">Avito rooms are not responding</string>

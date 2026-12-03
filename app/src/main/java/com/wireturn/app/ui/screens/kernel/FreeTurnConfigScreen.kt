@@ -85,9 +85,6 @@ import com.wireturn.app.ui.selectableButtonItem
 import com.wireturn.app.ui.showExclusiveToast
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import android.content.Intent
-import com.wireturn.app.ui.LabelGroup
-import com.wireturn.app.ui.activities.kernel.VkLoginActivity
 
 @Composable
 fun FreeTurnConfigScreen(
@@ -423,29 +420,8 @@ fun FreeTurnConfigScreen(
                         )
                     }
                     // 5.0+: VK lets the core in only with an account - the app WebViews' session.
-                    if (!isPrivacyActive) SectionItem(
-                        onClick = {
-                            HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                            context.startActivity(
-                                Intent(context, VkLoginActivity::class.java)
-                                    .putExtra(VkLoginActivity.EXTRA_SESSION_ONLY, true)
-                            )
-                        }
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            StandardLeadingIcon {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_vk),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            LabelGroup(
-                                label = stringResource(R.string.qwdtt_vk_signin),
-                                supportingText = stringResource(R.string.freeturn_vk_signin_desc),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
+                    if (!isPrivacyActive) {
+                        VkSignInItem(signInDescription = stringResource(R.string.freeturn_vk_signin_desc))
                     }
                 }
                 SectionItem(position = ItemPosition.Bottom) {

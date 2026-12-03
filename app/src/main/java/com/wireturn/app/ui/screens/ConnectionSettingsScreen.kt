@@ -65,6 +65,7 @@ import com.wireturn.app.ui.activities.kernel.VkLoginActivity
 import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.redact
 import com.wireturn.app.ui.screens.kernel.MailruSignInSection
+import com.wireturn.app.ui.screens.kernel.VkSignInItem
 
 @Composable
 fun ConnectionSettingsScreen(
@@ -507,7 +508,6 @@ fun ConnectionSettingsScreen(
                 }
                 // VK's OAuth page gives the token, as in a CSQTT profile.
                 if (!privacyMode) SectionItem(
-                    position = ItemPosition.Bottom,
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                         vkLoginLauncher.launch(Intent(context, VkLoginActivity::class.java))
@@ -527,6 +527,14 @@ fun ConnectionSettingsScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                }
+                // The WebViews' VK session for qWDTT's account mode and FreeTurn - one for every
+                // profile, like Mail.ru's below. Applies at once, outside the screen's Save.
+                if (!privacyMode) {
+                    VkSignInItem(
+                        signInDescription = stringResource(R.string.vk_signin_settings_desc),
+                        position = ItemPosition.Bottom
+                    )
                 }
             }
 

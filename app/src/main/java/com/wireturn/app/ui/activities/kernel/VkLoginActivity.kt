@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wireturn.app.R
+import com.wireturn.app.VkApiJoin
 import com.wireturn.app.data.kernel.VkOAuth
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.showExclusiveToast
@@ -80,7 +81,7 @@ class VkLoginActivity : ComponentActivity() {
             val deniedMessage = stringResource(R.string.vk_signin_denied)
             // Session-only: signed in before this screen opened - see the class comment.
             var signedInAtStart by remember {
-                mutableStateOf(isVkSessionPresent(CookieManager.getInstance()))
+                mutableStateOf(isSignedIn())
             }
 
             // Past the sign-in: on to the OAuth page for the token, or done if only the session was wanted.
@@ -89,6 +90,7 @@ class VkLoginActivity : ComponentActivity() {
                 if (sessionOnly) {
                     if (signedInAtStart || finished) return
                     finished = true
+                    VkApiJoin.forgetToken()
                     showExclusiveToast(signedInMessage)
                     setResult(RESULT_OK)
                     finish()
@@ -120,7 +122,7 @@ class VkLoginActivity : ComponentActivity() {
             // Signs the WebView out of VK and starts over on the login page.
             fun switchAccount(view: WebView) {
                 if (finished) return
-                clearWebViewCookies()
+                signOut()
                 authorizing = false
                 signedInAtStart = false
                 view.stopLoading()
@@ -281,6 +283,9 @@ class VkLoginActivity : ComponentActivity() {
             "(function(){var t=document.body&&document.body.innerText||'';" +
                     "return t.indexOf('Мессенджер')>=0||t.indexOf('Лента')>=0;})();"
 
+        /** Whether the app WebViews hold a VK session - see VkSignInItem. */
+        fun isSignedIn(): Boolean = isVkSessionPresent(CookieManager.getInstance())
+
         private fun isVkSessionPresent(cookies: CookieManager): Boolean =
             VkOAuth.COOKIE_URLS.any { url ->
                 cookies.getCookie(url).orEmpty().split(';').any {
@@ -291,11 +296,12 @@ class VkLoginActivity : ComponentActivity() {
             }
 
         /**
-         * Signs the WebView out of VK. The shared CookieManager also holds Mail.ru's sign-in, so
+         * Signs the WebViews out of VK. The shared CookieManager also holds Mail.ru's sign-in, so
          * only VK's cookies go, expired one by one - as host cookies and as domain-wide ones,
-         * whichever they were.
+         * whichever they were. VkApiJoin's web token was the old account's, so it goes too.
          */
-        private fun clearWebViewCookies() {
+        fun signOut() {
+            VkApiJoin.forgetToken()
             val cookies = CookieManager.getInstance()
             for (url in VkOAuth.COOKIE_URLS) {
                 val domain = if (url.contains("vk.ru")) ".vk.ru" else ".vk.com"

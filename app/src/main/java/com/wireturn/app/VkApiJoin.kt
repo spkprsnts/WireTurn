@@ -36,6 +36,12 @@ internal object VkApiJoin {
     @Volatile private var cachedTokenAt = 0L
     @Volatile private var tokenFailedAt = 0L
 
+    /** Drops the cached web token and the retry gap - the WebViews' VK account changed. */
+    fun forgetToken() {
+        cachedToken = null
+        tokenFailedAt = 0L
+    }
+
     suspend fun join(context: Context, hash: String): Result<VkTurnCreds> = withContext(Dispatchers.IO) {
         runCatching {
             val ua = WebSettings.getDefaultUserAgent(context).replace("; wv)", ")")
