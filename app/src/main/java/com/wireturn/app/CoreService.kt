@@ -120,6 +120,14 @@ class CoreService : Service() {
     @Volatile
     private var nonRetryableFailure = false
 
+    // The session has been up - Connected, or on dual-route's direct route (Suppressed) - since
+    // it started or its tunnel config last changed. Until then a binary that exits without a word
+    // is a start the user is waiting on and ends the session; after it, it's a restart in the
+    // background (dual-route waking the tunnel when the network just went bad) - one the regular
+    // watchdog takes, not a reason to bring down Xray and the VPN with it.
+    @Volatile
+    private var sessionWasUp = false
+
     // Cuts the watchdog's wait between attempts short - a network change: with the eternal
     // watchdog's waits of up to WatchdogSettings.maxIntervalMinutes, a working network shouldn't
     // sit out the rest of one.
@@ -377,6 +385,7 @@ class CoreService : Service() {
         userStopped.set(false)
         restartCount = 0
         lastKnownFailureReason = null
+        sessionWasUp = false
         CoreTileService.requestUpdate(this)
 
         acquireWakeLock()
@@ -472,6 +481,9 @@ class CoreService : Service() {
 
         launch {
             CoreServiceState.status.collect { status ->
+                if (status is CoreStatus.Connected || status is CoreStatus.Suppressed) {
+                    sessionWasUp = true
+                }
                 if (status is CoreStatus.Suppressed) {
                     stopBinaryProcessGracefully()
                 }
@@ -520,6 +532,7 @@ class CoreService : Service() {
                         restartCount = 0
                         nonRetryableFailure = false
                         lastKnownFailureReason = null
+                        sessionWasUp = false
                         CoreServiceState.setRestartAttempt(null)
 
                         val xrayConfig = prefs.xrayConfigFlow.first()
@@ -921,14 +934,14 @@ class CoreService : Service() {
 
             val wasKilledIntentionally = process.get() == null
             if (!state.startupEmitted && !state.startupFailed && !wasKilledIntentionally && isActive) {
-                CoreServiceState.setStatus(
-                    CoreStatus.Error(
-                        getString(
-                            R.string.error_process_no_output,
-                            exitCode
-                        )
-                    )
-                )
+                val reason = getString(R.string.error_process_no_output, exitCode)
+                // See sessionWasUp: then an exit like any other for the watchdog, this reason
+                // shown only if it runs out of attempts.
+                if (sessionWasUp) {
+                    if (lastKnownFailureReason == null) lastKnownFailureReason = reason
+                } else {
+                    CoreServiceState.setStatus(CoreStatus.Error(reason))
+                }
             }
 
             !state.startupFailed
