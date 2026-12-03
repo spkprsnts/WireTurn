@@ -309,11 +309,11 @@ class CoreService : Service() {
             }
 
             prefs.saveClientConfig(filledCfg)
-            // What runs has the default VK calls filled in (withDefaultVkCalls); the session -
+            // What runs has the default VK calls filled in (withVkDefaults); the session -
             // which XrayService saves back to the preferences - stays as the profile has it, so the
             // setting is never baked into a profile.
             CoreServiceState.setSession(CoreServiceState.RunningSession(filledCfg, profileName))
-            currentRunningCfg.set(filledCfg.withDefaultVkCalls())
+            currentRunningCfg.set(filledCfg.withVkDefaults())
 
             try {
                 initStartup(vlessConfig, xrayConfig, profileName)
@@ -484,7 +484,7 @@ class CoreService : Service() {
                     // As at the start: the default VK calls go into what runs - a change to them
                     // restarts the binary too - and not into the session.
                     val sessionCfg = newCfgRaw.fillDefaults()
-                    val newCfg = sessionCfg.withDefaultVkCalls()
+                    val newCfg = sessionCfg.withVkDefaults()
 
                     if (!newCfg.isValid) {
                         val errorRes =

@@ -253,8 +253,11 @@ data class ClientConfig(
     val goDnsGo: Boolean = false,
     val useCustomCerts: Boolean = true,
     // VK call IDs (or whole call links), comma separated, for the profiles that leave their own
-    // blank - see withDefaultVkCalls. A device setting, never part of a profile.
+    // blank - see withVkDefaults. A device setting, never part of a profile.
     val defaultVkCalls: String = "",
+    // A VK account's access token for CSQTT account-mode profiles that leave their own blank - see
+    // withVkDefaults. A device setting like defaultVkCalls: never in a profile or its links.
+    val defaultVkToken: String = "",
     val kernelConfig: KernelConfig = KernelConfig.Turnable(),
     // Universal quick-input field: the scheme in the link (turnable://, olcrtc://, webdav(s)://,
     // freeturn://) already says which kernel it is, so one field replaces the four below.
@@ -338,10 +341,16 @@ data class ClientConfig(
     /**
      * This config with the kernel's blank VK call field taken from [defaultVkCalls]: all of the
      * IDs where the kernel takes several at once (FreeTurn's links, qWDTT's and CSQTT's hashes),
-     * the first where it takes one (Turnable's call, on VK only). What runs and what's checked -
-     * never saved, so the profile itself stays blank and follows the setting.
+     * the first where it takes one (Turnable's call, on VK only); and a CSQTT account profile's
+     * blank token from [defaultVkToken]. What runs and what's checked - never saved, so the
+     * profile itself stays blank and follows the settings.
      */
-    fun withDefaultVkCalls(): ClientConfig {
+    fun withVkDefaults(): ClientConfig {
+        val token = ((defaultVkToken as String?) ?: "").trim()
+        val k0 = kernelConfig
+        if (k0 is KernelConfig.Csqtt && k0.config.vkAccount && k0.config.profileToken().isEmpty() && token.isNotEmpty()) {
+            return copy(kernelConfig = KernelConfig.Csqtt(k0.config.copy(vkToken = token)))
+        }
         val ids = defaultVkCallIds.takeIf { it.isNotEmpty() } ?: return this
         val all = ids.joinToString(",")
         val filled = when (val k = kernelConfig) {
@@ -368,8 +377,8 @@ data class ClientConfig(
         return if (filled === kernelConfig) this else copy(kernelConfig = filled)
     }
 
-    // On withDefaultVkCalls: a profile that leaves its call IDs to the setting is complete.
-    fun getValidationErrorResId(): Int? = when (val k = withDefaultVkCalls().kernelConfig) {
+    // On withVkDefaults: a profile that leaves its call IDs to the setting is complete.
+    fun getValidationErrorResId(): Int? = when (val k = withVkDefaults().kernelConfig) {
         is KernelConfig.Turnable -> if (!k.config.isValid()) R.string.error_settings_empty else null
         is KernelConfig.Olcrtc -> socksNativeValidationError(k.config.isValid())
         is KernelConfig.Webdav -> if (!k.config.isValid()) R.string.error_settings_empty else null

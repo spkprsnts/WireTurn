@@ -58,6 +58,19 @@ class CsqttKernelTest {
     }
 
     @Test
+    fun defaultToken_fillsOnlyABlankAccountToken() {
+        fun run(c: CsqttConfig) =
+            (ClientConfig(kernelConfig = KernelConfig.Csqtt(c), defaultVkToken = " shared ")
+                .withVkDefaults().kernelConfig as KernelConfig.Csqtt).config
+
+        assertEquals("shared", run(base.copy(vkAccount = true)).vkToken)
+        assertTrue(run(base.copy(vkAccount = true)).isValid())
+        assertEquals("own", run(base.copy(vkAccount = true, vkToken = "own")).vkToken)
+        assertEquals("", run(base.copy(vkHashes = "abc")).vkToken)
+        assertFalse(ClientConfig(kernelConfig = KernelConfig.Csqtt(base.copy(vkAccount = true))).isValid)
+    }
+
+    @Test
     fun profileToken_takesAPastedRedirect() {
         val pasted = "https://oauth.vk.ru/blank.html#access_token=vk1.a.xyz&expires_in=0&user_id=1"
         assertEquals("vk1.a.xyz", base.copy(vkToken = pasted).profileToken())

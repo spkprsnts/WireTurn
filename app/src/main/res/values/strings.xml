@@ -368,6 +368,7 @@
     <string name="csqtt_vk_token_label">VK token</string>
     <string name="csqtt_vk_token_get">Get by signing in to VK</string>
     <string name="csqtt_vk_token_get_desc">Sign in to VK and allow access - the token goes into the field</string>
+    <string name="csqtt_vk_token_default">The default token from the advanced settings</string>
     <string name="csqtt_vk_token_desc">The account\'s access token. The whole address with access_token= works too. VK may freeze an account used this way, so better use a spare one</string>
     <string name="error_csqtt_vk_token_invalid">VK didn\'t accept the account\'s token - get a new one in the profile</string>
     <string name="csqtt_gooby_label">Gooby</string>
@@ -751,9 +752,11 @@
     <string name="qr_force_static_label">Single QR code</string>
     <string name="qr_force_static_hint">For scanning with other apps that don\'t support multi-frame codes; may not scan reliably</string>
     <string name="settings_group_kernel_params">Kernel settings</string>
-    <string name="default_vk_calls_title">VK calls</string>
+    <string name="default_vk_calls_title">VK</string>
     <string name="default_vk_calls_label">Default call IDs</string>
     <string name="default_vk_calls_desc">For profiles that leave their call IDs blank. Several, comma-separated: FreeTurn, qWDTT and CSQTT use all of them, Turnable the first. \"https://vk.com/call/join/[ID]\" links work too</string>
+    <string name="default_vk_token_label">Default VK token</string>
+    <string name="default_vk_token_desc">For CSQTT profiles in VK account mode that leave their token blank. VK may freeze an account used this way, so better use a spare one</string>
     <string name="settings_group_kernel_socks5">Kernel SOCKS5 settings</string>
     <string name="xray_settings_group_connection">Connection</string>
     <string name="xray_protocol_desc">Choose protocol for Xray-core</string>

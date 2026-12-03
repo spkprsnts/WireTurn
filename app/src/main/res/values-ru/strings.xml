@@ -318,6 +318,7 @@
     <string name="csqtt_vk_token_label">Токен ВК</string>
     <string name="csqtt_vk_token_get">Получить через вход в ВК</string>
     <string name="csqtt_vk_token_get_desc">Войдите в ВК и разрешите доступ — токен подставится в поле</string>
+    <string name="csqtt_vk_token_default">Токен по умолчанию из расширенных настроек</string>
     <string name="csqtt_vk_token_desc">Токен доступа аккаунта. Можно вставить и весь адрес с access_token=. ВК может заморозить аккаунт, используемый так, — лучше взять запасной</string>
     <string name="error_csqtt_vk_token_invalid">ВК не принял токен аккаунта — получите новый в настройках профиля</string>
     <string name="csqtt_gooby_label">Gooby</string>
@@ -665,9 +666,11 @@
     <string name="qr_force_static_label">Один QR-код</string>
     <string name="qr_force_static_hint">Для сканирования сторонними приложениями, которые не понимают многокадровый формат; может не сканироваться</string>
     <string name="settings_group_kernel_params">Параметры ядра</string>
-    <string name="default_vk_calls_title">Звонки VK</string>
+    <string name="default_vk_calls_title">ВК</string>
     <string name="default_vk_calls_label">ID звонков по умолчанию</string>
     <string name="default_vk_calls_desc">Для профилей, где ID звонков не указаны. Несколько — через запятую: FreeTurn, qWDTT и CSQTT используют все, Turnable — первый. Подходят и ссылки «https://vk.com/call/join/[ID]»</string>
+    <string name="default_vk_token_label">Токен ВК по умолчанию</string>
+    <string name="default_vk_token_desc">Для профилей CSQTT в режиме «Аккаунт ВК», где токен не указан. ВК может заморозить аккаунт, используемый так, — лучше взять запасной</string>
     <string name="settings_group_kernel_socks5">SOCKS5-параметры ядра</string>
     <string name="xray_settings_group_connection">Подключение</string>
     <string name="local_address_title">Копировать адрес</string>

@@ -66,6 +66,7 @@ class CsqttConfigActivity : ComponentActivity() {
                     profileName = profileName,
                     privacyMode = privacyMode,
                     defaultVkCalls = clientConfig.defaultVkCallIds,
+                    hasDefaultVkToken = clientConfig.defaultVkToken.isNotBlank(),
                     onBack = { finish() },
                     onSave = { config ->
                         if (isEditMode) {

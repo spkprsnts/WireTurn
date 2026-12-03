@@ -1,6 +1,9 @@
 package com.wireturn.app.ui.screens
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -58,6 +61,7 @@ import com.wireturn.app.ui.StandardLeadingIcon
 import com.wireturn.app.ui.SwitchRow
 import com.wireturn.app.ui.TextFieldRow
 import com.wireturn.app.ui.ValidatorUtils
+import com.wireturn.app.ui.activities.kernel.VkLoginActivity
 import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.redact
 import com.wireturn.app.ui.screens.kernel.MailruSignInSection
@@ -84,8 +88,16 @@ fun ConnectionSettingsScreen(
     var dns by remember { mutableStateOf(initialClientConfig.dns) }
 
     // For FreeTurn/qWDTT/CSQTT/Turnable profiles that leave their VK calls blank, see
-    // ClientConfig.withDefaultVkCalls.
+    // ClientConfig.withVkDefaults.
     var defaultVkCalls by remember { mutableStateOf(initialClientConfig.defaultVkCalls) }
+
+    // For CSQTT account profiles that leave their token blank, see ClientConfig.withVkDefaults.
+    var defaultVkToken by remember { mutableStateOf(initialClientConfig.defaultVkToken) }
+    val vkLoginLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        result.data?.getStringExtra(VkLoginActivity.EXTRA_TOKEN)?.let { defaultVkToken = it }
+    }
 
     // SOCKS5-native kernel states (olcRTC, WebDAV, qWDTT)
     var clientSocks by remember { mutableStateOf(initialClientConfig.socksAddr) }
@@ -105,6 +117,7 @@ fun ConnectionSettingsScreen(
         goDnsGo,
         useCustomCerts,
         defaultVkCalls,
+        defaultVkToken,
         initialClientConfig
     ) {
         initialClientConfig.copy(
@@ -116,7 +129,8 @@ fun ConnectionSettingsScreen(
             dns = dns,
             goDnsGo = goDnsGo,
             useCustomCerts = useCustomCerts,
-            defaultVkCalls = defaultVkCalls.trim()
+            defaultVkCalls = defaultVkCalls.trim(),
+            defaultVkToken = defaultVkToken.trim()
         )
     }
 
@@ -124,6 +138,7 @@ fun ConnectionSettingsScreen(
         currentClientConfig.listenAddr != initialClientConfig.listenAddr ||
                 currentClientConfig.dns != initialClientConfig.dns ||
                 currentClientConfig.defaultVkCalls != initialClientConfig.defaultVkCalls ||
+                currentClientConfig.defaultVkToken != initialClientConfig.defaultVkToken ||
                 currentClientConfig.goDnsGo != initialClientConfig.goDnsGo ||
                 currentClientConfig.useCustomCerts != initialClientConfig.useCustomCerts ||
                 currentClientConfig.socksAddr != initialClientConfig.socksAddr ||
@@ -464,7 +479,7 @@ fun ConnectionSettingsScreen(
             }
 
             SectionGroup(title = stringResource(R.string.default_vk_calls_title)) {
-                SectionItem(position = ItemPosition.Single) {
+                SectionItem(position = ItemPosition.Top) {
                     TextFieldRow(
                         label = stringResource(R.string.default_vk_calls_label),
                         value = defaultVkCalls.redact(privacyMode),
@@ -477,6 +492,41 @@ fun ConnectionSettingsScreen(
                         maxLines = 4,
                         supportingText = stringResource(R.string.default_vk_calls_desc)
                     )
+                }
+                SectionItem(position = if (privacyMode) ItemPosition.Bottom else ItemPosition.Middle) {
+                    TextFieldRow(
+                        label = stringResource(R.string.default_vk_token_label),
+                        value = defaultVkToken.redact(privacyMode),
+                        onValueChange = { if (!privacyMode) defaultVkToken = it },
+                        readOnly = privacyMode,
+                        isModified = defaultVkToken.trim() != initialClientConfig.defaultVkToken,
+                        privacyMode = privacyMode,
+                        isSecret = true,
+                        supportingText = stringResource(R.string.default_vk_token_desc)
+                    )
+                }
+                // VK's OAuth page gives the token, as in a CSQTT profile.
+                if (!privacyMode) SectionItem(
+                    position = ItemPosition.Bottom,
+                    onClick = {
+                        HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                        vkLoginLauncher.launch(Intent(context, VkLoginActivity::class.java))
+                    }
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StandardLeadingIcon {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_vk),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        LabelGroup(
+                            label = stringResource(R.string.csqtt_vk_token_get),
+                            supportingText = stringResource(R.string.csqtt_vk_token_get_desc),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
 

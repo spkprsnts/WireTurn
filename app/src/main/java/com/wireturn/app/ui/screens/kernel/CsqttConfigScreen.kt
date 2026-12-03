@@ -92,6 +92,8 @@ fun CsqttConfigScreen(
     privacyMode: Boolean = false,
     // ClientConfig.defaultVkCallIds - what a blank hashes field runs with.
     defaultVkCalls: List<String> = emptyList(),
+    // ClientConfig.defaultVkToken is set - what a blank token field runs with.
+    hasDefaultVkToken: Boolean = false,
     onBack: () -> Unit,
     onSave: (CsqttConfig) -> Unit
 ) {
@@ -381,7 +383,10 @@ fun CsqttConfigScreen(
                                 if (!isPrivacyActive) config = config.copy(vkToken = it)
                             },
                             readOnly = isPrivacyActive,
-                            isError = config.profileToken().isEmpty(),
+                            isError = config.profileToken().isEmpty() && !hasDefaultVkToken,
+                            placeholder = if (hasDefaultVkToken) {
+                                stringResource(R.string.csqtt_vk_token_default)
+                            } else "",
                             isModified = isEditMode && config.vkToken != initialConfig.vkToken,
                             privacyMode = isPrivacyActive,
                             isSecret = true,

@@ -427,7 +427,7 @@ fun TurnableConfigScreen(
                     )
                 }
                 SectionItem {
-                    // As ClientConfig.withDefaultVkCalls: only a VK route takes the default.
+                    // As ClientConfig.withVkDefaults: only a VK route takes the default.
                     val defaultCall = defaultVkCalls.firstOrNull()
                         ?.takeIf { config.platformId == TurnableConfig.PLATFORM_VK }
                     TextFieldRow(
