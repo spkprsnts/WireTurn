@@ -85,6 +85,9 @@ import com.wireturn.app.ui.selectableButtonItem
 import com.wireturn.app.ui.showExclusiveToast
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import android.content.Intent
+import com.wireturn.app.ui.LabelGroup
+import com.wireturn.app.ui.activities.kernel.VkLoginActivity
 
 @Composable
 fun FreeTurnConfigScreen(
@@ -419,6 +422,31 @@ fun FreeTurnConfigScreen(
                             maxLines = 5
                         )
                     }
+                    // 5.0+: VK lets the core in only with an account - the app WebViews' session.
+                    if (!isPrivacyActive) SectionItem(
+                        onClick = {
+                            HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                            context.startActivity(
+                                Intent(context, VkLoginActivity::class.java)
+                                    .putExtra(VkLoginActivity.EXTRA_SESSION_ONLY, true)
+                            )
+                        }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            StandardLeadingIcon {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_vk),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            LabelGroup(
+                                label = stringResource(R.string.qwdtt_vk_signin),
+                                supportingText = stringResource(R.string.freeturn_vk_signin_desc),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
                 SectionItem(position = ItemPosition.Bottom) {
                     TextFieldRow(
@@ -736,7 +764,7 @@ fun FreeTurnConfigScreen(
                         maxLines = 5
                     )
                 }
-                SectionItem(position = if (config.isDirect) ItemPosition.Bottom else ItemPosition.Middle) {
+                SectionItem(position = ItemPosition.Bottom) {
                     TextFieldRow(
                         label = stringResource(R.string.freeturn_client_id_label),
                         supportingText = stringResource(R.string.freeturn_client_id_desc),
@@ -748,42 +776,6 @@ fun FreeTurnConfigScreen(
                         isModified = isEditMode && config.clientId != initialConfig.clientId,
                         privacyMode = isPrivacyActive
                     )
-                }
-                // No VK in direct mode, so no captcha either.
-                if (!config.isDirect) {
-                    // One of three, as the core runs them: its automatic solver, the same with the
-                    // browser's PoW from a hidden WebView, or the user solving it.
-                    SectionItem(position = ItemPosition.Bottom) {
-                        val modes = listOf(
-                            FreeTurnConfig.CAPTCHA_AUTO to stringResource(R.string.freeturn_captcha_mode_auto),
-                            FreeTurnConfig.CAPTCHA_ADVANCED to stringResource(R.string.freeturn_captcha_mode_advanced),
-                            FreeTurnConfig.CAPTCHA_MANUAL to stringResource(R.string.freeturn_captcha_mode_manual)
-                        )
-                        LabeledButtonGroup(
-                            label = stringResource(R.string.freeturn_captcha_mode_label),
-                            supportingText = stringResource(
-                                when (config.captchaMode) {
-                                    FreeTurnConfig.CAPTCHA_ADVANCED -> R.string.freeturn_captcha_mode_advanced_desc
-                                    FreeTurnConfig.CAPTCHA_MANUAL -> R.string.freeturn_captcha_mode_manual_desc
-                                    else -> R.string.freeturn_captcha_mode_auto_desc
-                                }
-                            ),
-                            isModified = isEditMode && config.captchaMode != initialConfig.captchaMode
-                        ) {
-                            modes.forEachIndexed { index, (mode, label) ->
-                                selectableButtonItem(
-                                    selected = config.captchaMode == mode,
-                                    onSelect = {
-                                        HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                                        config = config.withCaptchaMode(mode)
-                                    },
-                                    label = label,
-                                    index = index,
-                                    count = modes.size
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }

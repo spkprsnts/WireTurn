@@ -6,7 +6,6 @@ import com.wireturn.app.R
 import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.kernel.CsqttConfig
-import com.wireturn.app.data.kernel.FreeTurnConfig
 import com.wireturn.app.data.kernel.QwdttConfig
 import com.wireturn.app.data.kernel.TurnableConfig
 import kotlinx.coroutines.runBlocking
@@ -64,7 +63,6 @@ class VkAnonymousBlockedTest {
             "no-account", TurnableKernel, KernelConfig.Turnable(TurnableConfig()),
             "2026-12-03 02:52:46.305 [WARN] vk authorize anonymous flow failed error=vk api error 9005: Call requires auth: anonymous calls are disabled"
         )
-        assertStopsWith("no-account", FreeTurnKernel, KernelConfig.FreeTurn(FreeTurnConfig()), "ANON_BLOCKED")
         assertStopsWith("account", QwdttKernel, KernelConfig.Qwdtt(QwdttConfig()), "VK_ANON_DISABLED|")
         assertStopsWith(
             "account", QwdttKernel, KernelConfig.Qwdtt(QwdttConfig()),

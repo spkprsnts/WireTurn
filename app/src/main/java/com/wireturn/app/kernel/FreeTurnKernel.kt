@@ -1,7 +1,7 @@
 package com.wireturn.app.kernel
 
 import android.content.Context
-import com.wireturn.app.CaptchaSession
+import com.google.gson.JsonObject
 import com.wireturn.app.CoreServiceState
 import com.wireturn.app.CoreStatus
 import com.wireturn.app.R
@@ -10,6 +10,8 @@ import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.KernelVariant
 import com.wireturn.app.data.kernel.FreeTurnConfig
 import com.wireturn.app.ui.activities.kernel.FreeTurnConfigActivity
+import java.io.File
+import java.security.MessageDigest
 import java.util.regex.Pattern
 
 object FreeTurnKernel : Kernel {
@@ -18,11 +20,6 @@ object FreeTurnKernel : Kernel {
 
     override fun logLabel(cfg: KernelConfig): String =
         "FreeTurn (${(cfg as KernelConfig.FreeTurn).config.peer})"
-
-    // -advanced-captcha logs its local captcha page in full, VK's session_token in the query.
-    override fun redactLogLine(line: String): String =
-        if ("localhost:" in line || "127.0.0.1:" in line) LOCAL_CAPTCHA_QUERY_REGEX.replace(line, "$1?<redacted>")
-        else line
 
     override fun localSettingsChanged(old: ClientConfig, new: ClientConfig): Boolean =
         listenAddrChanged(old, new)
@@ -53,9 +50,6 @@ object FreeTurnKernel : Kernel {
                 ?.replaceFirstChar(Char::uppercase),
             context.getString(R.string.kernel_tag_bond)
                 .takeIf { config.mode == "tcp" && config.bond },
-            // Direct skips VK and its captcha altogether - buildCommand leaves the flag out there too.
-            context.getString(R.string.kernel_tag_manual_captcha)
-                .takeIf { config.manualCaptcha && !config.isDirect },
             context.getString(R.string.kernel_tag_call_count, callCount).takeIf { callCount > 1 }
         )
     }
@@ -115,8 +109,9 @@ object FreeTurnKernel : Kernel {
                 cmdArgs.add("-links")
                 cmdArgs.add(o.links)
             }
-            if (o.manualCaptcha) cmdArgs.add("-manual-captcha")
-            else if (o.advancedCaptcha) cmdArgs.add("-advanced-captcha")
+            // 5.0+: VK only with an account's web session - the one the app's WebViews hold.
+            val session = prepareVkSession(ctx.filesDir, ctx.vkCookies, ctx.webUserAgent)
+            cmdArgs.addAll(listOf("-vk-cookies-file", session.absolutePath))
         }
         if (o.obfTiming != "0" && o.obfTiming.isNotBlank()) {
             cmdArgs.add("-obf-timing")
@@ -191,11 +186,9 @@ object FreeTurnKernel : Kernel {
     override fun isNoise(line: String): Boolean = line.contains("] [turnc] ")
 
     // UDP mode's per-stream DTLS session to the server (internal/proxy/udprelay/loop.go) - the
-    // only proof the tunnel reaches our server, see point 2 of parseLogLine. And -advanced-captcha's
-    // page URL, which the core logs in full only at debug level (its session_token is in the query).
+    // only proof the tunnel reaches our server, see point 2 of parseLogLine.
     override fun parsesDebugLine(line: String): Boolean =
-        DTLS_ESTABLISHED_REGEX.containsMatchIn(line) || DTLS_CLOSED_REGEX.containsMatchIn(line) ||
-            POW_CAPTURE_URL_REGEX.containsMatchIn(line)
+        DTLS_ESTABLISHED_REGEX.containsMatchIn(line) || DTLS_CLOSED_REGEX.containsMatchIn(line)
 
     override suspend fun parseLogLine(
         line: String,
@@ -204,12 +197,23 @@ object FreeTurnKernel : Kernel {
         ctx: KernelLogContext,
         cfg: ClientConfig
     ): Boolean {
-        // VK lets no anonymous guests into calls, and this kernel has no other way in.
-        if (stopOnVkAnonymousBlocked(line, lower, state, ctx, R.string.error_vk_anon_blocked)) return true
+        // 0. No VK session, or one VK no longer takes: the core gives up (VK_SESSION_REQUIRED/
+        // VK_SESSION_EXPIRED, or its session file had no cookies at all) - a sign-in fixes it, a
+        // restart doesn't.
+        if (VK_SESSION_ERRORS.any { lower.contains(it) }) {
+            if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
+                val reason = ctx.getString(R.string.error_vk_signin_needed)
+                CoreServiceState.setStatus(CoreStatus.Error(reason))
+                ctx.setLastFailureReason(reason)
+                ctx.updateNotification(ctx.getString(R.string.error_connecting))
+            }
+            state.startupFailed = true
+            return true
+        }
 
         // 1. Hard Errors
         if (lower.startsWith("panic:") || lower.startsWith("fatal error:") ||
-            lower.contains("all vk credentials failed") || lower.contains("fatal_captcha")
+            lower.contains("all vk credentials failed")
         ) {
             if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
                 CoreServiceState.setStatus(CoreStatus.Error(line))
@@ -242,7 +246,7 @@ object FreeTurnKernel : Kernel {
         val tcpActiveMatch = TCP_ACTIVE_REGEX.matcher(line)
         if (tcpActiveMatch.find()) {
             state.freeTurnTcpActive = tcpActiveMatch.group(1)?.toIntOrNull() ?: 0
-            if (state.freeTurnTcpActive > 0) markConnected(state, ctx) else onTunnelLost(ctx)
+            if (state.freeTurnTcpActive > 0) markConnected(state, ctx) else onTunnelLost()
         }
 
         // UDP mode: "TURN allocation up" only means VK's relay handed out an allocation - a wrong
@@ -255,7 +259,7 @@ object FreeTurnKernel : Kernel {
             markConnected(state, ctx)
         } else if (DTLS_CLOSED_REGEX.containsMatchIn(line)) {
             state.freeTurnDtlsOpen = (state.freeTurnDtlsOpen - 1).coerceAtLeast(0)
-            if (state.freeTurnDtlsOpen == 0) onTunnelLost(ctx)
+            if (state.freeTurnDtlsOpen == 0) onTunnelLost()
         } else if (lower.contains("] turn allocation up") && state.freeTurnDtlsOpen == 0) {
             // Progress while nothing is up yet; with other streams already carrying traffic, a
             // re-allocation of one of them says nothing about the tunnel as a whole.
@@ -282,10 +286,7 @@ object FreeTurnKernel : Kernel {
             }
         }
 
-        // 4. Captcha
-        handleCaptchaEvents(line, lower, state, ctx)
-
-        // 5. Soft Errors / Progress
+        // 4. Soft Errors / Progress
         if (lower.contains("quota")) {
             // Log it but keep running or let watchdog handles it if it exits
             state.startupEmitted = true
@@ -294,113 +295,53 @@ object FreeTurnKernel : Kernel {
         return false
     }
 
-    private fun handleCaptchaEvents(
-        line: String,
-        lower: String,
-        state: BinaryOutputState,
-        ctx: KernelLogContext
-    ) {
-        // -advanced-captcha: the core waits for a real browser to compute the captcha's PoW on its
-        // local page - loaded in a hidden WebView, nothing shown to the user - and logs when that
-        // wait is over either way (it then solves on its own, or with the plain solver).
-        POW_CAPTURE_URL_REGEX.find(line)?.let { match ->
-            ctx.showBackgroundCaptchaPage(match.groupValues[1])
-            return
-        }
-        if (lower.contains("browser pow received") || lower.contains("browser pow wait ended")) {
-            ctx.hideBackgroundCaptchaPage()
-            return
-        }
-
-        if (line.contains("Triggering manual captcha fallback")) {
-            if (CoreServiceState.status.value !is CoreStatus.CaptchaRequired) {
-                state.startupEmitted = true
-            }
-        }
-
-        val captchaMatcher = CAPTCHA_URL_REGEX.matcher(line)
-        val freeTurnMatcher = FREE_TURN_CAPTCHA_REGEX.matcher(line)
-        val finalMatcher =
-            if (freeTurnMatcher.find()) freeTurnMatcher else if (captchaMatcher.find()) captchaMatcher else null
-
-        if (finalMatcher != null) {
-            val captchaUrl = finalMatcher.group(1)!!
-            if (CoreServiceState.captchaSession.value?.url == captchaUrl) return
-
-            state.captchaSessionCounter += 1
-            // Each link has its own VK provider, and the binary only gives up (FATAL_CAPTCHA) once
-            // no stream is left - see requestCaptcha.
-            requestCaptcha(
-                ctx,
-                CaptchaSession(
-                    captchaUrl,
-                    state.captchaSessionCounter,
-                    partial = tunnelAlive(state)
-                )
-            )
-            state.captchaActive = true
-        }
-
-        // The manual solver's own outcome lines (internal/provider/vk/internal/vkauth/token_call.go).
-        // Only one manual captcha runs at a time (vk.proxyManualMu), so these always belong to the
-        // shown one - unlike other streams' auth/allocation lines, which keep coming meanwhile.
-        if (state.captchaActive && CAPTCHA_DONE_MARKERS.any { lower.contains(it) }) {
-            CoreServiceState.setCaptchaSession(null)
-            state.captchaActive = false
-            if (tunnelAlive(state)) {
-                markConnected(state, ctx)
-            } else if (CoreServiceState.status.value is CoreStatus.Connecting) {
-                markConnecting()
-            }
-        }
-    }
-
     private fun tunnelAlive(state: BinaryOutputState) =
         state.freeTurnDtlsOpen > 0 || state.freeTurnTcpActive > 0
 
     private fun markConnected(state: BinaryOutputState, ctx: KernelLogContext) {
         if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
-            syncCaptchaWithTunnel(ctx, alive = true)
             CoreServiceState.setStatus(CoreStatus.Connected)
             ctx.updateNotification(ctx.getString(R.string.core_active))
             state.startupEmitted = true
         }
     }
 
-    // The last stream went down: a pending partial captcha is now what keeps the tunnel down.
-    private fun onTunnelLost(ctx: KernelLogContext) {
-        if (CoreServiceState.captchaSession.value?.partial == true) {
-            syncCaptchaWithTunnel(ctx, alive = false)
-        } else if (CoreServiceState.status.value is CoreStatus.Connected) {
-            markConnecting()
-        }
+    // The last stream went down.
+    private fun onTunnelLost() {
+        if (CoreServiceState.status.value is CoreStatus.Connected) markConnecting()
     }
 
-    private val CAPTCHA_DONE_MARKERS = listOf(
-        "[captcha] got token from browser",
-        "[captcha] manual captcha failed",
-        "[captcha] manual solver error",
-        "[captcha] solve interrupted",
-        "[captcha] captcha unavailable"
-    )
+    /**
+     * The core's -vk-cookies-file (its vk_session.json format: {"cookies": "<Cookie header>",
+     * "ua": ...}) holding [cookies], the app WebViews' VK session. The core writes VK's rotated
+     * cookies back into it, so it's only rewritten when the WebViews' session changed since it was
+     * last written (a sign-in, another account, a sign-out) - otherwise the core's newer copy stays.
+     * Signed out, it gets no cookies, and the core stops with an error asking for them.
+     */
+    fun prepareVkSession(filesDir: File, cookies: String, userAgent: String): File {
+        val file = File(filesDir, VK_SESSION_FILE)
+        val marker = File(filesDir, "$VK_SESSION_FILE.src")
+        val source = sha256(cookies)
+        if (file.exists() && marker.exists() && runCatching { marker.readText() }.getOrNull() == source) return file
+        val json = JsonObject().apply {
+            addProperty("cookies", cookies)
+            if (userAgent.isNotBlank()) addProperty("ua", userAgent)
+        }
+        file.writeText(json.toString())
+        marker.writeText(source)
+        return file
+    }
+
+    private fun sha256(text: String): String =
+        MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    private const val VK_SESSION_FILE = "freeturn_vk_session.json"
+
+    // internal/provider/vk/internal/vkauth's ErrSessionRequired/ErrSessionExpired and
+    // ErrInvalidCookies, as the core's last error line has them.
+    private val VK_SESSION_ERRORS = listOf("vk_session_required", "vk_session_expired", "empty or invalid cookies")
     private val DTLS_ESTABLISHED_REGEX = Regex("""\[STREAM \d+] Established DTLS connection""")
     private val DTLS_CLOSED_REGEX = Regex("""\[STREAM \d+] Closed DTLS connection""")
     private val TCP_ACTIVE_REGEX =
         Pattern.compile("""\[session \d+] (?:connected|disconnected) \(active: (\d+)\)""")
-    private val CAPTCHA_URL_REGEX =
-        Pattern.compile("""Open this URL in your browser:\s*(https?://\S+)""")
-
-    // -advanced-captcha's wait for the browser PoW: the core's local page to load for it, in full
-    // only on its own debug line (the regular "waiting for browser PoW computation" one shows it
-    // without query values).
-    private val POW_CAPTURE_URL_REGEX = Regex("""browser PoW page (http://\S+)""")
-
-    // The core's local captcha page with its query - VK's session_token for the captcha in it.
-    private val LOCAL_CAPTCHA_QUERY_REGEX = Regex("""(http://(?:localhost|127\.0\.0\.1):\d+/\S*?)\?\S+""")
-
-    // 4.x logs the manual-captcha banner through its logger ("[WARN] <prefix>: if the browser did
-    // not open, go to http://localhost:<port>") instead of the old stdout "manually open this URL:".
-    private val FREE_TURN_CAPTCHA_REGEX = Pattern.compile(
-        """(?:manually open this URL:|Open this URL in your browser:|if the browser did not open, go to)\s*(https?://\S+)"""
-    )
 }

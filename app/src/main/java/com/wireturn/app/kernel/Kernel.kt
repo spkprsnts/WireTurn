@@ -36,6 +36,11 @@ interface KernelCommandContext {
 
     // This device's ANDROID_ID (per app signing key), or blank.
     val androidId: String get() = ""
+
+    // The VK web session the app's WebViews hold (VkLoginActivity): the Cookie header they'd send
+    // to login.vk.ru, blank when signed out - and their User-Agent, the one it was signed in with.
+    val vkCookies: String get() = ""
+    val webUserAgent: String get() = ""
 }
 
 /**
@@ -79,11 +84,6 @@ interface KernelLogContext {
 
     // One line to this run's sidecar's stdin (Kernel.buildSidecarCommand), if it has one running.
     fun writeToSidecar(line: String) {}
-    // A captcha page the kernel needs a real browser to run without the user - FreeTurn's
-    // -advanced-captcha PoW: loaded in a hidden WebView until hidden, or until the run ends.
-    // No-op defaults for the kernels that have none.
-    fun showBackgroundCaptchaPage(url: String) {}
-    fun hideBackgroundCaptchaPage() {}
 
     // One line to this run's kernel's stdin. Off the main thread only (see CoreService.writeKernelStdin).
     fun writeToKernel(line: String) {}
@@ -235,8 +235,8 @@ fun clearStaleCaptcha(ctx: KernelLogContext) {
 
 /**
  * VK refusing anonymous guests into a call ("Call requires auth: anonymous calls are disabled",
- * VK error 9005/960, in every VK kernel's own wording around it; FreeTurn also prints a bare
- * "ANON_BLOCKED", qWDTT 1.4.6+ "VK_ANON_DISABLED|") - which VK has done for its calls since December 2026. Ends the run with
+ * VK error 9005/960, in every VK kernel's own wording around it; FreeTurn before 5.0 also printed
+ * a bare "ANON_BLOCKED", qWDTT 1.4.6+ prints "VK_ANON_DISABLED|") - which VK has done for its calls since December 2026. Ends the run with
  * [messageRes] and returns true for [Kernel.parseLogLine] to return, instead of the watchdog
  * restarting into the same refusal. A tunnel already up on other calls is left alone.
  */

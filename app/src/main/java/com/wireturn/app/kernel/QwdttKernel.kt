@@ -191,7 +191,7 @@ object QwdttKernel : Kernel {
         // so the run ends here instead of the core asking again and again.
         if (state.vkSignInNeeded) {
             if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
-                val reason = ctx.getString(R.string.error_qwdtt_vk_signin_needed)
+                val reason = ctx.getString(R.string.error_vk_signin_needed)
                 CoreServiceState.setStatus(CoreStatus.Error(reason))
                 ctx.setLastFailureReason(reason)
                 ctx.updateNotification(ctx.getString(R.string.error_connecting))

@@ -80,12 +80,11 @@ class CoreService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
 
-    // The physical networks and which one traffic goes out through; what a change means for the
-    // tunnel is decided here, in onNetworkChanged.
-    // FreeTurn's -advanced-captcha page, run off screen - see BackgroundCaptchaPage.
-    private val backgroundCaptchaPage by lazy { BackgroundCaptchaPage(applicationContext) }
+    // qWDTT account mode's call joins - see VkCallJoin.
     private val vkCallJoin by lazy { VkCallJoin(applicationContext) }
 
+    // The physical networks and which one traffic goes out through; what a change means for the
+    // tunnel is decided here, in onNetworkChanged.
     private val networkMonitor by lazy {
         NetworkMonitor(this, object : NetworkMonitor.Listener {
             override fun onPrimaryNetworkChanged(previousLabel: String) =
@@ -170,6 +169,16 @@ class CoreService : Service() {
                     android.provider.Settings.Secure.ANDROID_ID
                 )
             }.getOrNull().orEmpty()
+        override val vkCookies: String
+            get() = runCatching {
+                val cookies = android.webkit.CookieManager.getInstance()
+                cookies.getCookie("https://login.vk.ru/").orEmpty()
+                    .ifBlank { cookies.getCookie("https://login.vk.com/").orEmpty() }
+            }.getOrDefault("")
+        override val webUserAgent: String
+            get() = runCatching {
+                android.webkit.WebSettings.getDefaultUserAgent(this@CoreService).replace("; wv)", ")")
+            }.getOrDefault("")
     }
     private val logContext = object : KernelLogContext {
         override fun getString(resId: Int, vararg args: Any) =
@@ -223,9 +232,6 @@ class CoreService : Service() {
             } catch (_: Exception) {
             }
         }
-        override fun showBackgroundCaptchaPage(url: String) = backgroundCaptchaPage.show(url)
-        override fun hideBackgroundCaptchaPage() = backgroundCaptchaPage.hide()
-
         override fun writeToKernel(line: String) = writeKernelStdin(line)
 
         override fun joinVkCall(link: String, onResult: (VkCallJoinResult) -> Unit) {
@@ -935,8 +941,7 @@ class CoreService : Service() {
             false
         } finally {
             CoreServiceState.setCaptchaSession(null)
-            // A run that ended mid-wait leaves nothing for its page to talk to.
-            backgroundCaptchaPage.hide()
+            // A run that ended mid-join leaves nothing for its answer to go to.
             vkCallJoin.cancelAll()
             // NonCancellable: this finally often runs on an already-cancelled coroutine; without
             // it the IO hop below would throw immediately and leak the old binary process.
@@ -1398,7 +1403,6 @@ class CoreService : Service() {
         handler.removeCallbacksAndMessages(null)
         networkMonitor.unregister()
         unregisterScreenReceiver()
-        backgroundCaptchaPage.hide()
         vkCallJoin.cancelAll()
         AppLogsState.addLog(getString(R.string.log_core_stop_ui))
 

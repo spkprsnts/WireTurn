@@ -239,6 +239,7 @@
     <string name="olcrtc_video_tile_rs">Tile RS</string>
     <string name="freeturn_links_label">ID звонков</string>
     <string name="freeturn_links_desc">VK: Звонки «https://vk.com/call/join/[ID]». Можно указать несколько через запятую.</string>
+    <string name="freeturn_vk_signin_desc">FreeTurn входит в звонки через аккаунт ВК. Вход общий для всех профилей</string>
     <string name="freeturn_sub_label">URL подписки</string>
     <string name="freeturn_sub_desc">Ссылка для авто-обновления серверов</string>
     <string name="freeturn_peer_label">Адрес сервера</string>
@@ -262,13 +263,6 @@
     <string name="freeturn_platform_desc">Класс устройства, под который маскируется VK-персона при авторизации (UA, TLS-отпечаток, client hints). На сам туннель не влияет</string>
     <string name="freeturn_transport_label">Транспорт до TURN-relay</string>
     <string name="freeturn_transport_desc">TCP/TLS совместимее; UDP может быть быстрее, но чаще режется DPI</string>
-    <string name="freeturn_captcha_mode_label">Капча</string>
-    <string name="freeturn_captcha_mode_auto">Авто</string>
-    <string name="freeturn_captcha_mode_advanced">Продвинутая</string>
-    <string name="freeturn_captcha_mode_manual">Ручная</string>
-    <string name="freeturn_captcha_mode_auto_desc">Ядро решает капчу ВК само; если не выходит — решаете во встроенном браузере</string>
-    <string name="freeturn_captcha_mode_advanced_desc">Как авто, но доказательство работы (PoW) считает настоящий браузерный движок в фоне — ВК реже просит ручную проверку</string>
-    <string name="freeturn_captcha_mode_manual_desc">Сразу решать капчу ВК во встроенном браузере</string>
     <string name="freeturn_mode_label">Режим туннеля</string>
     <string name="freeturn_provider_label">Маршрут</string>
     <string name="freeturn_provider_direct_desc">Подключение напрямую к серверу</string>
@@ -308,7 +302,7 @@
     <string name="qwdtt_vk_signin_done">Вход в ВК выполнен</string>
     <string name="error_vk_anon_blocked">ВК запретил анонимный вход — ядро не умеет входить через аккаунт</string>
     <string name="error_vk_anon_blocked_account">ВК запретил анонимный вход — включите «Аккаунт ВК»</string>
-    <string name="error_qwdtt_vk_signin_needed">Войдите в ВК в настройках профиля</string>
+    <string name="error_vk_signin_needed">Войдите в ВК в настройках профиля</string>
     <string name="qwdtt_raw_port_label">Порт raw</string>
     <string name="qwdtt_raw_port_desc">Порт -listen-raw на сервере. Если задан, VPN без Xray работает напрямую через ядро, без hev</string>
     <string name="qwdtt_advanced_settings">Расширенные настройки</string>
