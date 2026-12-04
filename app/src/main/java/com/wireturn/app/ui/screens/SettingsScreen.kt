@@ -76,6 +76,7 @@ import com.wireturn.app.ui.SectionItem
 import com.wireturn.app.ui.SelectionDialog
 import com.wireturn.app.ui.SupportingText
 import com.wireturn.app.ui.SwitchRow
+import com.wireturn.app.ui.subscriptionLockNote
 import com.wireturn.app.ui.TextFieldRow
 import com.wireturn.app.ui.UpdateBlock
 import com.wireturn.app.ui.noFlingExpandConnection
@@ -288,13 +289,17 @@ fun SettingsScreen(
             val pingUrl by viewModel.pingUrl.collectAsStateWithLifecycle()
             val countryDetectionMethod by viewModel.countryDetectionMethod.collectAsStateWithLifecycle()
 
-            com.wireturn.app.ui.SubscriptionSettingsNote(
-                active = activeSubSettings,
-                keys = setOf(com.wireturn.app.data.SubscriptionSettings.Key.WAIT_FOR_NETWORK)
-            )
+            // What the selected profile's subscription sets here: shown, not editable - the
+            // user's own values stay saved underneath.
+            val subSettings = activeSubSettings?.settings
+            val waitForNetworkLock = subscriptionLockNote(activeSubSettings, subSettings?.waitForNetwork != null)
+            val eternalLock = subscriptionLockNote(activeSubSettings, subSettings?.watchdogEternal != null)
+            val watchdogIntervalLock =
+                subscriptionLockNote(activeSubSettings, subSettings?.watchdogMaxInterval != null)
             SectionGroup(title = stringResource(R.string.network_settings_title)) {
                 SectionItem(
                     position = ItemPosition.Top,
+                    enabled = waitForNetworkLock == null,
                     onClick = {
                         val next = !waitForNetwork
                         HapticUtil.perform(
@@ -306,9 +311,10 @@ fun SettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.wait_for_network_title),
-                        supportingText = stringResource(R.string.wait_for_network_desc),
-                        checked = waitForNetwork,
-                        onCheckedChange = { viewModel.setWaitForNetwork(it) }
+                        supportingText = waitForNetworkLock ?: stringResource(R.string.wait_for_network_desc),
+                        checked = subSettings?.waitForNetwork ?: waitForNetwork,
+                        onCheckedChange = { viewModel.setWaitForNetwork(it) },
+                        enabled = waitForNetworkLock == null
                     )
                 }
 
@@ -360,13 +366,10 @@ fun SettingsScreen(
                     }
                 }
 
-                com.wireturn.app.ui.SubscriptionSettingsNote(
-                    active = activeSubSettings,
-                    keys = setOf(com.wireturn.app.data.SubscriptionSettings.Key.WATCHDOG),
-                    modifier = Modifier.padding(bottom = 2.dp)
-                )
+                val eternalShown = subSettings?.watchdogEternal ?: watchdogSettings.eternal
                 SectionItem(
-                    position = if (watchdogSettings.eternal) ItemPosition.Top else ItemPosition.Single,
+                    position = if (eternalShown) ItemPosition.Top else ItemPosition.Single,
+                    enabled = eternalLock == null,
                     onClick = {
                         val next = !watchdogSettings.eternal
                         HapticUtil.perform(
@@ -382,8 +385,9 @@ fun SettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.settings_eternal_watchdog_title),
-                        supportingText = stringResource(R.string.settings_eternal_watchdog_desc),
-                        checked = watchdogSettings.eternal,
+                        supportingText = eternalLock ?: stringResource(R.string.settings_eternal_watchdog_desc),
+                        checked = eternalShown,
+                        enabled = eternalLock == null,
                         onCheckedChange = {
                             viewModel.updateWatchdogSettings(
                                 viewModel.watchdogSettings.value.copy(
@@ -394,18 +398,21 @@ fun SettingsScreen(
                     )
                 }
 
-                ExpandableSection(visible = watchdogSettings.eternal) {
+                ExpandableSection(visible = eternalShown) {
                     SectionGroup {
-                        SectionItem(position = ItemPosition.Bottom) {
+                        SectionItem(position = ItemPosition.Bottom, enabled = watchdogIntervalLock == null) {
                             TextFieldRow(
                                 label = stringResource(R.string.settings_eternal_watchdog_interval),
-                                value = localWatchdogInterval,
+                                value = subSettings?.watchdogMaxInterval?.toString() ?: localWatchdogInterval,
                                 inputTransformation = DigitsInput,
                                 onValueChange = {
-                                    localWatchdogInterval = it.filter(Char::isDigit)
+                                    if (watchdogIntervalLock == null) localWatchdogInterval = it.filter(Char::isDigit)
                                 },
-                                supportingText = stringResource(R.string.settings_eternal_watchdog_interval_desc),
-                                isError = !isWatchdogIntervalValid && localWatchdogInterval.isNotBlank(),
+                                supportingText = watchdogIntervalLock
+                                    ?: stringResource(R.string.settings_eternal_watchdog_interval_desc),
+                                isError = watchdogIntervalLock == null && !isWatchdogIntervalValid &&
+                                        localWatchdogInterval.isNotBlank(),
+                                enabled = watchdogIntervalLock == null,
                                 placeholder = WatchdogSettings.DEFAULT_MAX_INTERVAL_MINUTES.toString(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                             )

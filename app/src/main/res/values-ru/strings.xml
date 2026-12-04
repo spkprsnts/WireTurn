@@ -498,6 +498,7 @@
     <string name="log_core_tun_retry">* [Core] TUN не передан ядру, перезапуск бинарного файла</string>
 
     <string name="log_xray_starting">* [Xray] Запуск: %1$s</string>
+    <string name="log_xray_geo_rules_skipped">* [Xray] Гео-файлы не скачаны: пропущено правил geosite:/geoip: — %1$d</string>
     <string name="log_xray_exited">* [Xray] Процесс завершился с кодом %1$d</string>
     <string name="log_xray_error">* [Xray] Ошибка: %1$s</string>
     <string name="log_byedpi_starting">* [ByeDPI] Запуск: %1$s</string>
@@ -623,12 +624,11 @@
     <string name="sub_settings_consent_desc">Пока выбран её профиль: %1$s. Ваши собственные настройки не изменятся и вернутся с профилем другой подписки.</string>
     <string name="sub_settings_allow">Разрешить</string>
     <string name="sub_settings_deny">Не разрешать</string>
-    <string name="sub_settings_note_title">Подписка «%1$s» задаёт часть настроек</string>
-    <string name="sub_settings_note_desc">Сейчас действуют её значения: %1$s. Ваши ниже — для профилей других подписок.</string>
     <string name="sub_settings_section">Настройки от подписки</string>
     <string name="sub_settings_allow_label">Разрешить менять настройки</string>
     <string name="sub_settings_allow_desc">Пока выбран её профиль: %1$s</string>
     <string name="sub_settings_locked">Задано подпиской «%1$s»</string>
+    <string name="sub_settings_list_locked">Список приложений задан подпиской «%1$s»</string>
     <string name="error_notification_title">Ошибка запуска</string>
     <string name="tile_active">Активен</string>
     <string name="tile_captcha">Капча!</string>
@@ -799,6 +799,8 @@
     <string name="geo_resources_delete_confirm_desc">Удалит скачанные geoip.dat/geosite.dat. Записи geosite:/geoip: в маршрутизации перестанут работать, пока не скачаете их заново.</string>
     <string name="geo_resources_updated_at">Обновлено %1$s</string>
     <string name="geo_resources_not_downloaded">Не скачано</string>
+    <string name="geo_resources_needed_sub">Нужны для маршрутизации подписки «%1$s»</string>
+    <string name="geo_resources_needed">Нужны для правил geosite:/geoip: ниже</string>
     <string name="geo_source_add">Добавить источник</string>
     <string name="geo_source_edit">Изменить источник</string>
     <string name="geo_source_delete">Удалить источник</string>

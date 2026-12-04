@@ -605,7 +605,7 @@ csqtt://connect?v=2&host=9.10.11.12&peer=46000&password=Sup3rSecret&hashes=abc12
 | `vpn-enable` | флаг | режим VPN (выключен — только локальный прокси) |
 | `per-app-proxy-mode` | `off` / `on` / `bypass` | фильтр приложений: все в VPN / в VPN только список / все, кроме списка |
 | `per-app-proxy-list` | имена пакетов через запятую | список приложений для фильтра (заменяет список пользователя) |
-| `routing` | `happ://routing/onadd/<base64>`, base64 или JSON | профиль маршрутизации Happ/INCY: прямые и заблокированные адреса, DNS, FakeDNS. Ссылки на geo-файлы не применяются — остаются установленные |
+| `routing` | `happ://routing/onadd/<base64>`, base64 или JSON | профиль маршрутизации Happ/INCY: прямые и заблокированные адреса, DNS, FakeDNS. Если в правилах есть `geosite:`/`geoip:`, приложение само скачает geo-файлы: из `Geoipurl`/`Geositeurl` профиля, а без них — набор по умолчанию, если никакой не установлен. Пока файлов нет, такие правила пропускаются |
 | `routing-enable` | флаг | `0` — без маршрутизации, весь трафик в туннель (главнее `routing`) |
 | `fragmentation-enable` | флаг | фрагментация TLS ClientHello для прямого маршрута Xray |
 | `dpi-bypass-enable` | флаг | ByeDPI рядом с Xray |

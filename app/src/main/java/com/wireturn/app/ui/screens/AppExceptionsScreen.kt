@@ -92,7 +92,9 @@ import com.wireturn.app.ui.MainSwitchItem
 import com.wireturn.app.ui.SectionGroup
 import com.wireturn.app.ui.SectionHeader
 import com.wireturn.app.ui.SectionItem
+import com.wireturn.app.ui.SupportingText
 import com.wireturn.app.ui.SwitchRow
+import com.wireturn.app.ui.subscriptionLockNote
 import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.selectableButtonItem
 import com.wireturn.app.ui.showExclusiveToast
@@ -134,8 +136,15 @@ fun AppExceptionsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val vpnSettings by viewModel.vpnSettings.collectAsStateWithLifecycle()
-    val excludedApps = vpnSettings.excludedApps
     val activeSubSettings by viewModel.activeSubscriptionSettings.collectAsStateWithLifecycle()
+    // What the selected profile's subscription sets here is shown, not editable: the mode (the
+    // filter switch and include/bypass) and the list. The user's own stay saved underneath.
+    val subSettings = activeSubSettings?.settings
+    val shownVpn = subSettings?.applyTo(vpnSettings) ?: vpnSettings
+    val modeLock = subscriptionLockNote(activeSubSettings, subSettings?.perAppMode != null)
+    val listLocked = activeSubSettings != null && subSettings?.perAppList != null
+    // The shown list: the clear/import actions that would write it are off while it's locked.
+    val excludedApps = shownVpn.excludedApps
 
     var isAppsLoading by remember { mutableStateOf(true) }
     var appList by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
@@ -441,14 +450,11 @@ fun AppExceptionsScreen(
                 ) {
                     item {
                         Column(modifier = Modifier.padding(bottom = 16.dp)) {
-                            com.wireturn.app.ui.SubscriptionSettingsNote(
-                                active = activeSubSettings,
-                                keys = setOf(com.wireturn.app.data.SubscriptionSettings.Key.PER_APP),
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                            )
                             MainSwitchItem(
                                 label = stringResource(R.string.filtering_enabled),
-                                checked = vpnSettings.filteringEnabled,
+                                checked = shownVpn.filteringEnabled,
+                                supportingText = modeLock,
+                                enabled = modeLock == null,
                                 onCheckedChange = {
                                     viewModel.saveVpnSettings(
                                         vpnSettings.copy(filteringEnabled = it)
@@ -464,15 +470,18 @@ fun AppExceptionsScreen(
 
                             SectionItem(
                                 position = ItemPosition.Single,
+                                enabled = modeLock == null,
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             ) {
                                 LabeledButtonGroup(
                                     label = stringResource(R.string.bypass_mode),
-                                    supportingText = if (vpnSettings.bypassMode) stringResource(R.string.vpn_mode_bypass_desc)
-                                    else stringResource(R.string.vpn_mode_include_desc)
+                                    supportingText = modeLock
+                                        ?: if (shownVpn.bypassMode) stringResource(R.string.vpn_mode_bypass_desc)
+                                        else stringResource(R.string.vpn_mode_include_desc)
                                 ) {
                                     selectableButtonItem(
-                                        selected = !vpnSettings.bypassMode,
+                                        selected = !shownVpn.bypassMode,
+                                        enabled = modeLock == null,
                                         onSelect = {
                                             viewModel.saveVpnSettings(
                                                 vpnSettings.copy(bypassMode = false)
@@ -483,7 +492,8 @@ fun AppExceptionsScreen(
                                         count = 2
                                     )
                                     selectableButtonItem(
-                                        selected = vpnSettings.bypassMode,
+                                        selected = shownVpn.bypassMode,
+                                        enabled = modeLock == null,
                                         onSelect = {
                                             viewModel.saveVpnSettings(
                                                 vpnSettings.copy(bypassMode = true)
@@ -544,6 +554,16 @@ fun AppExceptionsScreen(
                                     )
                                 }
                             }
+
+                            if (listLocked) {
+                                SupportingText(
+                                    text = stringResource(
+                                        R.string.sub_settings_list_locked,
+                                        activeSubSettings!!.subscriptionName
+                                    ),
+                                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp)
+                                )
+                            }
                         }
                     }
                     if (isAppsLoading) {
@@ -579,6 +599,7 @@ fun AppExceptionsScreen(
                             excludedApps = excludedApps,
                             newlyAddedPackages = newlyAddedPackages,
                             showHeaders = vpnSettings.groupAppsByLetter,
+                            enabled = !listLocked,
                             onToggleExclusion = { pkg ->
                                 HapticUtil.perform(context, HapticUtil.Pattern.SELECTION)
                                 viewModel.toggleAppExclusion(pkg)
@@ -727,6 +748,7 @@ fun AppExceptionsScreen(
                                     excludedApps = excludedApps,
                                     newlyAddedPackages = newlyAddedPackages,
                                     showHeaders = false,
+                                    enabled = !listLocked,
                                     onToggleExclusion = { pkg ->
                                         HapticUtil.perform(context, HapticUtil.Pattern.SELECTION)
                                         viewModel.toggleAppExclusion(pkg)
@@ -780,6 +802,7 @@ fun AppExceptionsScreen(
                                             viewModel.saveExcludedApps(emptySet())
                                             sortSnapshot = emptySet()
                                         },
+                                        enabled = !listLocked,
                                         shape = MenuDefaults.itemShape(0, 3).shape
                                     )
                                     DropdownMenuItem(
@@ -808,6 +831,7 @@ fun AppExceptionsScreen(
                                             showMenu = false
                                             onImportFromClipboard()
                                         },
+                                        enabled = !listLocked,
                                         shape = MenuDefaults.itemShape(2, 3).shape
                                     )
                                 }
@@ -825,6 +849,8 @@ private fun LazyListScope.appListItems(
     excludedApps: Set<String>,
     newlyAddedPackages: Set<String>,
     showHeaders: Boolean = true,
+    // Off: the list is the subscription's - shown, not toggled.
+    enabled: Boolean = true,
     onToggleExclusion: (String) -> Unit
 ) {
     if (showHeaders) {
@@ -845,6 +871,7 @@ private fun LazyListScope.appListItems(
                     groupSize = groupApps.size,
                     excludedApps = excludedApps,
                     newlyAddedPackages = newlyAddedPackages,
+                    enabled = enabled,
                     onToggleExclusion = onToggleExclusion
                 )
             }
@@ -857,6 +884,7 @@ private fun LazyListScope.appListItems(
                 groupSize = apps.size,
                 excludedApps = excludedApps,
                 newlyAddedPackages = newlyAddedPackages,
+                enabled = enabled,
                 onToggleExclusion = onToggleExclusion
             )
         }
@@ -870,6 +898,7 @@ private fun AppListItem(
     groupSize: Int,
     excludedApps: Set<String>,
     newlyAddedPackages: Set<String>,
+    enabled: Boolean,
     onToggleExclusion: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -890,6 +919,7 @@ private fun AppListItem(
         },
         containerColor = backgroundColor,
         onClick = { onToggleExclusion(app.packageName) },
+        enabled = enabled,
         modifier = Modifier
             .padding(horizontal = 16.dp)
             .padding(bottom = 2.dp)
@@ -916,6 +946,7 @@ private fun AppListItem(
             label = app.name,
             checked = isExcluded,
             onCheckedChange = { onToggleExclusion(app.packageName) },
+            enabled = enabled,
             supportingText = app.packageName,
             useLargeIcon = true,
             leadingIcon = {

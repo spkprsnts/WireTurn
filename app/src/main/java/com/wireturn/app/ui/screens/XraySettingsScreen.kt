@@ -74,6 +74,7 @@ import com.wireturn.app.ByeDpi
 import com.wireturn.app.R
 import com.wireturn.app.data.XraySettings
 import com.wireturn.app.domain.GeoResourceSet
+import com.wireturn.app.domain.GeoRules
 import com.wireturn.app.domain.RoutingProfile
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.ExpandableSection
@@ -88,6 +89,7 @@ import com.wireturn.app.ui.SliderRow
 import com.wireturn.app.ui.StandardLeadingIcon
 import com.wireturn.app.ui.SupportingText
 import com.wireturn.app.ui.SwitchRow
+import com.wireturn.app.ui.subscriptionLockNote
 import com.wireturn.app.ui.TextFieldRow
 import com.wireturn.app.ui.ValidatorUtils
 import com.wireturn.app.ui.noFlingExpandConnection
@@ -335,15 +337,26 @@ fun XraySettingsScreen(
                 .padding(bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(19.dp)
         ) {
-            com.wireturn.app.ui.SubscriptionSettingsNote(
-                active = activeSubscriptionSettings,
-                keys = setOf(
-                    com.wireturn.app.data.SubscriptionSettings.Key.ROUTING,
-                    com.wireturn.app.data.SubscriptionSettings.Key.FRAGMENT,
-                    com.wireturn.app.data.SubscriptionSettings.Key.DPI_BYPASS,
-                    com.wireturn.app.data.SubscriptionSettings.Key.RELOAD_ON_NETWORK_CHANGE
-                )
+            // What the selected profile's subscription sets here: shown, not editable. The user's
+            // own values stay in the state above and are what gets saved.
+            val sub = activeSubscriptionSettings?.settings
+            val shown = remember(currentXraySettings, sub) {
+                sub?.applyTo(currentXraySettings) ?: currentXraySettings
+            }
+            // Routing off, or a routing profile: the routes (and the presets/import that write
+            // them); the profile's DNS and FakeDNS only when it carries them.
+            val routeProfile = sub?.routing?.takeIf { sub.routingEnabled != false }
+            val routingLock = subscriptionLockNote(
+                activeSubscriptionSettings,
+                sub?.routingEnabled == false || routeProfile != null
             )
+            val dnsLock = subscriptionLockNote(activeSubscriptionSettings, routeProfile?.remoteDnsIp != null)
+            val fakeDnsLock = subscriptionLockNote(activeSubscriptionSettings, routeProfile?.fakeDns != null)
+            val reloadLock = subscriptionLockNote(activeSubscriptionSettings, sub?.reloadOnNetworkChange != null)
+            val fragmentLock = subscriptionLockNote(activeSubscriptionSettings, sub?.fragment != null)
+            val dpiBypassLock = subscriptionLockNote(activeSubscriptionSettings, sub?.dpiBypass != null)
+            val dpiArgsLock = subscriptionLockNote(activeSubscriptionSettings, sub?.dpiBypassArgs != null)
+            val dpiRouteLock = subscriptionLockNote(activeSubscriptionSettings, sub?.dpiBypassRoute != null)
             SectionGroup(title = stringResource(R.string.xray_settings_group_connection)) {
                 SectionItem(position = ItemPosition.Top) {
                     TextFieldRow(
@@ -372,6 +385,7 @@ fun XraySettingsScreen(
                 }
 
                 SectionItem(
+                    enabled = reloadLock == null,
                     onClick = {
                         reloadOnNetworkChange = !reloadOnNetworkChange
                         HapticUtil.perform(
@@ -382,9 +396,11 @@ fun XraySettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.xray_settings_reload_on_network_change_label),
-                        supportingText = stringResource(R.string.xray_settings_reload_on_network_change_desc),
-                        checked = reloadOnNetworkChange,
+                        supportingText = reloadLock
+                            ?: stringResource(R.string.xray_settings_reload_on_network_change_desc),
+                        checked = shown.reloadOnNetworkChange,
                         onCheckedChange = { reloadOnNetworkChange = it },
+                        enabled = reloadLock == null,
                         isModified = reloadOnNetworkChange != initialXraySettings.reloadOnNetworkChange
                     )
                 }
@@ -440,14 +456,15 @@ fun XraySettingsScreen(
             }
 
             SectionGroup(title = stringResource(R.string.xray_settings_group_dns)) {
-                SectionItem(position = ItemPosition.Top) {
+                SectionItem(position = ItemPosition.Top, enabled = dnsLock == null) {
                     TextFieldRow(
                         label = stringResource(R.string.xray_settings_dns_label),
-                        value = dns.redact(privacyMode),
-                        onValueChange = { if (!privacyMode) dns = it },
+                        value = shown.dns.redact(privacyMode),
+                        onValueChange = { if (!privacyMode && dnsLock == null) dns = it },
                         placeholder = XraySettings.DEFAULT_DNS,
-                        supportingText = stringResource(R.string.xray_settings_dns_desc),
+                        supportingText = dnsLock ?: stringResource(R.string.xray_settings_dns_desc),
                         readOnly = privacyMode,
+                        enabled = dnsLock == null,
                         isModified = dns != initialXraySettings.dns,
                         privacyMode = privacyMode,
                         singleLine = false,
@@ -458,6 +475,7 @@ fun XraySettingsScreen(
 
                 SectionItem(
                     position = ItemPosition.Bottom,
+                    enabled = fakeDnsLock == null,
                     onClick = {
                         fakeDns = !fakeDns
                         HapticUtil.perform(
@@ -468,9 +486,10 @@ fun XraySettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.xray_settings_fakedns_label),
-                        supportingText = stringResource(R.string.xray_settings_fakedns_desc),
-                        checked = fakeDns,
+                        supportingText = fakeDnsLock ?: stringResource(R.string.xray_settings_fakedns_desc),
+                        checked = shown.fakeDns,
                         onCheckedChange = { fakeDns = it },
+                        enabled = fakeDnsLock == null,
                         isModified = fakeDns != initialXraySettings.fakeDns
                     )
                 }
@@ -500,9 +519,26 @@ fun XraySettingsScreen(
                                 )
                             }
                         }
+                        // Missing files the rules in effect need: Xray runs without those rules
+                        // until they're downloaded (see XrayService) - said here, not just "not
+                        // downloaded".
+                        val subRoutesNeedGeo = routingLock != null &&
+                                (GeoRules.needsGeo(shown.routeDirect) || GeoRules.needsGeo(shown.routeBlock))
+                        val geoNeeded = !geoAssetsInstalled && geoAssetsState !is GeoAssetsState.Downloading &&
+                                (GeoRules.needsGeo(shown.routeDirect) || GeoRules.needsGeo(shown.routeBlock) ||
+                                        (shown.dpiBypass && GeoRules.needsGeo(shown.dpiBypassRoute)))
                         LabelGroup(
                             label = stringResource(R.string.xray_settings_group_geo),
-                            supportingText = "$installedVariantLabel · $geoStatusText",
+                            supportingText = when {
+                                !geoNeeded -> "$installedVariantLabel · $geoStatusText"
+                                subRoutesNeedGeo -> stringResource(
+                                    R.string.geo_resources_needed_sub,
+                                    activeSubscriptionSettings!!.subscriptionName
+                                )
+                                else -> stringResource(R.string.geo_resources_needed)
+                            },
+                            supportingColor = if (geoNeeded) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -510,6 +546,7 @@ fun XraySettingsScreen(
 
                 SectionItem(
                     position = ItemPosition.Middle,
+                    enabled = routingLock == null,
                     onClick = {
                         if (privacyMode) return@SectionItem
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -526,7 +563,7 @@ fun XraySettingsScreen(
                         }
                         LabelGroup(
                             label = stringResource(R.string.routing_presets_title),
-                            supportingText = RoutingPreset.matching(routeDirect)
+                            supportingText = routingLock ?: RoutingPreset.matching(routeDirect)
                                 ?.let { stringResource(it.labelRes) }
                                 ?: stringResource(R.string.routing_preset_custom),
                             modifier = Modifier.weight(1f)
@@ -536,6 +573,7 @@ fun XraySettingsScreen(
 
                 SectionItem(
                     position = ItemPosition.Middle,
+                    enabled = routingLock == null,
                     onClick = {
                         if (privacyMode) return@SectionItem
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -552,20 +590,21 @@ fun XraySettingsScreen(
                         }
                         LabelGroup(
                             label = stringResource(R.string.routing_import_title),
-                            supportingText = stringResource(R.string.routing_import_desc),
+                            supportingText = routingLock ?: stringResource(R.string.routing_import_desc),
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
 
-                SectionItem(position = ItemPosition.Middle) {
+                SectionItem(position = ItemPosition.Middle, enabled = routingLock == null) {
                     TextFieldRow(
                         label = stringResource(R.string.xray_settings_route_direct_label),
-                        value = routeDirect.redact(privacyMode),
-                        onValueChange = { if (!privacyMode) routeDirect = it },
+                        value = shown.routeDirect.redact(privacyMode),
+                        onValueChange = { if (!privacyMode && routingLock == null) routeDirect = it },
                         placeholder = stringResource(R.string.xray_settings_route_direct_placeholder),
-                        supportingText = stringResource(R.string.xray_settings_route_direct_desc),
+                        supportingText = routingLock ?: stringResource(R.string.xray_settings_route_direct_desc),
                         readOnly = privacyMode,
+                        enabled = routingLock == null,
                         isModified = routeDirect != initialXraySettings.routeDirect,
                         privacyMode = privacyMode,
                         singleLine = false,
@@ -574,14 +613,15 @@ fun XraySettingsScreen(
                     )
                 }
 
-                SectionItem(position = ItemPosition.Bottom) {
+                SectionItem(position = ItemPosition.Bottom, enabled = routingLock == null) {
                     TextFieldRow(
                         label = stringResource(R.string.xray_settings_route_block_label),
-                        value = routeBlock.redact(privacyMode),
-                        onValueChange = { if (!privacyMode) routeBlock = it },
+                        value = shown.routeBlock.redact(privacyMode),
+                        onValueChange = { if (!privacyMode && routingLock == null) routeBlock = it },
                         placeholder = stringResource(R.string.xray_settings_route_block_placeholder),
-                        supportingText = stringResource(R.string.xray_settings_route_block_desc),
+                        supportingText = routingLock ?: stringResource(R.string.xray_settings_route_block_desc),
                         readOnly = privacyMode,
+                        enabled = routingLock == null,
                         isModified = routeBlock != initialXraySettings.routeBlock,
                         privacyMode = privacyMode,
                         singleLine = false,
@@ -594,6 +634,7 @@ fun XraySettingsScreen(
             SectionGroup(title = stringResource(R.string.xray_settings_group_dpi)) {
                 SectionItem(
                     position = ItemPosition.Top,
+                    enabled = fragmentLock == null,
                     onClick = {
                         fragment = !fragment
                         HapticUtil.perform(
@@ -604,15 +645,17 @@ fun XraySettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.xray_settings_fragment_label),
-                        supportingText = stringResource(R.string.xray_settings_fragment_desc),
-                        checked = fragment,
+                        supportingText = fragmentLock ?: stringResource(R.string.xray_settings_fragment_desc),
+                        checked = shown.fragment,
                         onCheckedChange = { fragment = it },
+                        enabled = fragmentLock == null,
                         isModified = fragment != initialXraySettings.fragment
                     )
                 }
 
                 SectionItem(
-                    position = if (dpiBypass) ItemPosition.Middle else ItemPosition.Bottom,
+                    position = if (shown.dpiBypass) ItemPosition.Middle else ItemPosition.Bottom,
+                    enabled = dpiBypassLock == null,
                     onClick = {
                         dpiBypass = !dpiBypass
                         HapticUtil.perform(
@@ -623,35 +666,40 @@ fun XraySettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.xray_settings_byedpi_label),
-                        supportingText = stringResource(R.string.xray_settings_byedpi_desc),
-                        checked = dpiBypass,
+                        supportingText = dpiBypassLock ?: stringResource(R.string.xray_settings_byedpi_desc),
+                        checked = shown.dpiBypass,
                         onCheckedChange = { dpiBypass = it },
+                        enabled = dpiBypassLock == null,
                         isModified = dpiBypass != initialXraySettings.dpiBypass
                     )
                 }
 
-                ExpandableSection(visible = dpiBypass) {
+                ExpandableSection(visible = shown.dpiBypass) {
                     Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                        SectionItem(position = ItemPosition.Middle) {
+                        SectionItem(position = ItemPosition.Middle, enabled = dpiRouteLock == null) {
                             TextFieldRow(
                                 label = stringResource(R.string.xray_settings_byedpi_route_label),
-                                value = dpiBypassRoute,
-                                onValueChange = { dpiBypassRoute = it },
+                                value = shown.dpiBypassRoute,
+                                onValueChange = { if (dpiRouteLock == null) dpiBypassRoute = it },
                                 placeholder = stringResource(R.string.xray_settings_byedpi_route_placeholder),
-                                supportingText = stringResource(R.string.xray_settings_byedpi_route_desc),
+                                supportingText = dpiRouteLock
+                                    ?: stringResource(R.string.xray_settings_byedpi_route_desc),
+                                enabled = dpiRouteLock == null,
                                 isModified = dpiBypassRoute != initialXraySettings.dpiBypassRoute,
                                 singleLine = false,
                                 minLines = 1,
                                 maxLines = 5
                             )
                         }
-                        SectionItem(position = ItemPosition.Middle) {
+                        SectionItem(position = ItemPosition.Middle, enabled = dpiArgsLock == null) {
                             TextFieldRow(
                                 label = stringResource(R.string.xray_settings_byedpi_args_label),
-                                value = dpiBypassArgs,
-                                onValueChange = { dpiBypassArgs = it },
+                                value = shown.dpiBypassArgs,
+                                onValueChange = { if (dpiArgsLock == null) dpiBypassArgs = it },
                                 placeholder = ByeDpi.DEFAULT_ARGS,
-                                supportingText = stringResource(R.string.xray_settings_byedpi_args_desc),
+                                supportingText = dpiArgsLock
+                                    ?: stringResource(R.string.xray_settings_byedpi_args_desc),
+                                enabled = dpiArgsLock == null,
                                 isModified = dpiBypassArgs != initialXraySettings.dpiBypassArgs,
                                 singleLine = false,
                                 minLines = 1,
@@ -793,7 +841,7 @@ fun XraySettingsScreen(
                 profile.fakeDns?.let { fakeDns = it }
                 // The profile's geo files: a known source is reused, others are added to the list.
                 // Downloaded right away, like from the geo dialog - the routes above need them.
-                geoSourceFor(profile, customGeoSources)?.let { (source, isNew) ->
+                com.wireturn.app.domain.GeoRules.sourceFor(profile, customGeoSources)?.let { (source, isNew) ->
                     if (isNew) onSaveCustomGeoSource(source)
                     if (!geoAssetsInstalled || initialXraySettings.geoVariant != source.id) {
                         onDownloadGeoAssets(source)
@@ -1166,24 +1214,6 @@ private fun geoVariantDescription(variant: GeoResourceSet): String =
     )
 
 /**
- * The geo source for a routing profile's geoip/geosite URLs: a built-in or already added one with
- * the same files, or a new custom one named after the profile (true: not in the list yet). Null
- * when the profile doesn't name its geo files.
- */
-private fun geoSourceFor(
-    profile: RoutingProfile,
-    custom: List<GeoResourceSet>
-): Pair<GeoResourceSet, Boolean>? {
-    val geoip = profile.geoipUrl ?: return null
-    val geosite = profile.geositeUrl ?: return null
-    fun same(a: String, b: String) = a.trim().trimEnd('/').equals(b.trim().trimEnd('/'), ignoreCase = true)
-    (GeoResourceSet.BUILT_IN + custom)
-        .find { same(it.geoipUrl, geoip) && same(it.geositeUrl, geosite) }
-        ?.let { return it to false }
-    return GeoResourceSet.custom(profile.name.orEmpty(), geoip, geosite) to true
-}
-
-/**
  * Imports a Happ/INCY routing profile (see [RoutingProfile]) into the screen's fields: pasted
  * as a link, base64 or JSON, with what it will change listed before applying. Like the presets,
  * nothing is kept until the screen is saved - only the geo files download right away.
@@ -1202,7 +1232,7 @@ private fun RoutingProfileImportDialog(
     val profile = remember(text) { RoutingProfile.parse(text) }
     // Remembered: a new custom source gets a fresh id each time it's made.
     val geo = remember(profile, customGeoSources) {
-        profile?.let { geoSourceFor(it, customGeoSources) }
+        profile?.let { com.wireturn.app.domain.GeoRules.sourceFor(it, customGeoSources) }
     }
 
     AlertDialog(

@@ -549,6 +549,7 @@
     <string name="log_core_tun_retry">* [Core] TUN wasn\'t handed to the kernel, restarting binary</string>
 
     <string name="log_xray_starting">* [Xray] Starting: %1$s</string>
+    <string name="log_xray_geo_rules_skipped">* [Xray] Geo files not downloaded: %1$d geosite:/geoip: rules skipped</string>
     <string name="log_xray_exited">* [Xray] Process exited with code %1$d</string>
     <string name="log_xray_error">* [Xray] Error: %1$s</string>
     <string name="log_byedpi_starting">* [ByeDPI] Starting: %1$s</string>
@@ -677,12 +678,11 @@
     <string name="sub_settings_consent_desc">While one of its profiles is selected: %1$s. Your own settings stay as they are and come back with another subscription\'s profile.</string>
     <string name="sub_settings_allow">Allow</string>
     <string name="sub_settings_deny">Don\'t allow</string>
-    <string name="sub_settings_note_title">Subscription “%1$s” sets some of these</string>
-    <string name="sub_settings_note_desc">Its values are in effect now: %1$s. Yours below are for other subscriptions\' profiles.</string>
     <string name="sub_settings_section">Settings from the subscription</string>
     <string name="sub_settings_allow_label">Allow it to change settings</string>
     <string name="sub_settings_allow_desc">While one of its profiles is selected: %1$s</string>
     <string name="sub_settings_locked">Set by subscription “%1$s”</string>
+    <string name="sub_settings_list_locked">App list set by subscription “%1$s”</string>
     <string name="error_notification_title">Startup failed</string>
     <string name="tile_active">Active</string>
     <string name="tile_captcha">Captcha!</string>
@@ -876,6 +876,8 @@
     <string name="geo_resources_delete_confirm_desc">Removes the downloaded geoip.dat/geosite.dat. geosite:/geoip: routing entries will stop working until you download them again.</string>
     <string name="geo_resources_updated_at">Updated %1$s</string>
     <string name="geo_resources_not_downloaded">Not downloaded</string>
+    <string name="geo_resources_needed_sub">Needed for subscription “%1$s” routing</string>
+    <string name="geo_resources_needed">Needed for the geosite:/geoip: rules below</string>
     <string name="geo_source_add">Add source</string>
     <string name="geo_source_edit">Edit source</string>
     <string name="geo_source_delete">Delete source</string>

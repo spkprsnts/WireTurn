@@ -130,6 +130,8 @@ fun SliderRow(
     steps: Int = 0,
     supportingText: String? = null,
     isModified: Boolean = false,
+    // Off: shown, not changed - neither the slider nor the value's edit dialog take input.
+    enabled: Boolean = true,
     valueDisplay: @Composable (Float) -> Unit = {
         Text(
             text = it.roundToInt().toString(),
@@ -195,6 +197,7 @@ fun SliderRow(
                     HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                     showDialog.value = true
                 },
+                enabled = enabled,
                 shape = MaterialTheme.shapes.small,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
@@ -221,6 +224,7 @@ fun SliderRow(
         Slider(
             state = sliderState,
             onValueChange = onValueChange,
+            enabled = enabled,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 8.dp)
@@ -520,7 +524,10 @@ fun TextFieldRow(
     // Owns its own reveal/hide toggle (eye icon + SecureTextField's obfuscation) instead of the
     // caller wiring trailingIcon by hand for the same thing - a custom trailingIcon is ignored.
     // Always single-line, like SecureTextField.
-    isSecret: Boolean = false
+    isSecret: Boolean = false,
+    // Off: shown, not changed - the text stays readable (the item around it dims it), it just
+    // takes no focus or input.
+    enabled: Boolean = true
 ) {
     val context = LocalContext.current
     val state = rememberSyncedTextFieldState(value, onValueChange)
@@ -585,7 +592,7 @@ fun TextFieldRow(
                 }
             }
         }
-        val fieldColors = TextFieldDefaults.colors(
+        val baseColors = TextFieldDefaults.colors(
             focusedContainerColor = Color.Transparent,
             unfocusedContainerColor = Color.Transparent,
             disabledContainerColor = Color.Transparent,
@@ -597,10 +604,18 @@ fun TextFieldRow(
             unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ContentAlpha.secondary),
             focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = ContentAlpha.secondary)
         )
+        // Disabled as a lock (not for privacy mode): drawn like an idle field, the dimming is the
+        // item's - the default disabled colors on top of it would leave the text unreadable.
+        val fieldColors = if (enabled) baseColors else baseColors.copy(
+            disabledTextColor = baseColors.unfocusedTextColor,
+            disabledIndicatorColor = baseColors.unfocusedIndicatorColor,
+            disabledPlaceholderColor = baseColors.unfocusedPlaceholderColor
+        )
         if (isSecret && !privacyMode) {
             SecureTextField(
                 state = state,
                 modifier = fieldModifier,
+                enabled = enabled,
                 isError = isError,
                 placeholder = fieldPlaceholder,
                 leadingIcon = fieldLeadingIcon,
@@ -622,7 +637,7 @@ fun TextFieldRow(
                 // Privacy mode: disabled rather than readOnly, so the hidden text can't be
                 // selected and copied from under the spoiler (the old PasswordVisualTransformation
                 // blocked copy the same way).
-                enabled = !privacyMode,
+                enabled = enabled && !privacyMode,
                 readOnly = readOnly,
                 isError = isError,
                 placeholder = fieldPlaceholder,

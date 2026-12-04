@@ -255,13 +255,25 @@ class XrayService : Service() {
                 cmdArgs.add("-dns")
                 cmdArgs.add(xraySettings.dns)
             }
-            if (xraySettings.routeDirect.isNotBlank()) {
-                cmdArgs.add("-route-direct")
-                cmdArgs.add(xraySettings.routeDirect)
+            // geosite:/geoip: entries need the geo files - without them Xray won't start. Not
+            // downloaded yet (a subscription's routing that just arrived, a failed download):
+            // skipped, so the connection still comes up, only without those rules.
+            val geoFiles = com.wireturn.app.domain.GeoAssetsManager.filesExist(this@XrayService)
+            fun routes(value: String): String {
+                if (geoFiles) return value
+                val (kept, skipped) = com.wireturn.app.domain.GeoRules.withoutGeo(value)
+                if (skipped > 0) AppLogsState.addLog(getString(R.string.log_xray_geo_rules_skipped, skipped))
+                return kept
             }
-            if (xraySettings.routeBlock.isNotBlank()) {
+            val routeDirect = routes(xraySettings.routeDirect)
+            val routeBlock = routes(xraySettings.routeBlock)
+            if (routeDirect.isNotBlank()) {
+                cmdArgs.add("-route-direct")
+                cmdArgs.add(routeDirect)
+            }
+            if (routeBlock.isNotBlank()) {
                 cmdArgs.add("-route-block")
-                cmdArgs.add(xraySettings.routeBlock)
+                cmdArgs.add(routeBlock)
             }
             if (xraySettings.fakeDns) {
                 cmdArgs.add("-fakedns")
@@ -278,8 +290,10 @@ class XrayService : Service() {
                 startByeDpi(xraySettings)?.let { address ->
                     cmdArgs.addAll(listOf("-dpi-socks", address))
                     // Blank: vless-client's own built-in YouTube and Discord list (see ByeDpi.DEFAULT_ROUTE).
-                    if (xraySettings.dpiBypassRoute.isNotBlank()) {
-                        cmdArgs.addAll(listOf("-route-dpi", xraySettings.dpiBypassRoute))
+                    // Left blank by the skipped geo entries: the built-in list, as with none set.
+                    val dpiRoute = routes(xraySettings.dpiBypassRoute)
+                    if (dpiRoute.isNotBlank()) {
+                        cmdArgs.addAll(listOf("-route-dpi", dpiRoute))
                     }
                 }
             }

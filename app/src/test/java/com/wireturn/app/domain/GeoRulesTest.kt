@@ -1,0 +1,61 @@
+package com.wireturn.app.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GeoRulesTest {
+
+    private fun profile(json: String) = RoutingProfile.parse(json)!!
+
+    @Test
+    fun withoutGeo_keepsDomainsAndCidrs_countsWhatItDrops() {
+        val (kept, skipped) = GeoRules.withoutGeo("geosite:ru, ya.ru,GEOIP:ru, 10.0.0.0/8 ,domain:vk.com")
+        assertEquals("ya.ru,10.0.0.0/8,domain:vk.com", kept)
+        assertEquals(2, skipped)
+        assertEquals("" to 0, GeoRules.withoutGeo(""))
+        assertTrue(GeoRules.needsGeo("ya.ru, geoip:private"))
+        assertFalse(GeoRules.needsGeo("ya.ru,1.1.1.1"))
+    }
+
+    @Test
+    fun neededFor_noGeoEntries_needsNothing() {
+        val routing = profile("""{"DirectSites":["ya.ru"],"DirectIp":["10.0.0.0/8"]}""")
+        assertNull(GeoRules.neededFor(routing, installedId = null, custom = emptyList()))
+        assertNull(GeoRules.neededFor(null, installedId = null, custom = emptyList()))
+    }
+
+    @Test
+    fun neededFor_namesNoSource_defaultOnlyWhenNothingIsInstalled() {
+        val routing = profile("""{"DirectSites":["geosite:ru"]}""")
+        assertEquals(
+            GeoResourceSet.RUNETFREEDOM to false,
+            GeoRules.neededFor(routing, installedId = null, custom = emptyList())
+        )
+        assertNull(GeoRules.neededFor(routing, installedId = GeoResourceSet.V2FLY.id, custom = emptyList()))
+    }
+
+    @Test
+    fun neededFor_namedSource_unlessItIsTheInstalledOne() {
+        val v2fly = GeoResourceSet.V2FLY
+        val routing = profile(
+            """{"DirectSites":["geosite:ru"],"Geoipurl":"${v2fly.geoipUrl}","Geositeurl":"${v2fly.geositeUrl}/"}"""
+        )
+        assertEquals(v2fly to false, GeoRules.neededFor(routing, GeoResourceSet.RUNETFREEDOM.id, emptyList()))
+        assertNull(GeoRules.neededFor(routing, v2fly.id, emptyList()))
+    }
+
+    @Test
+    fun neededFor_unknownSource_isNewUntilAdded() {
+        val routing = profile(
+            """{"Name":"P","BlockSites":["geosite:ads"],"Geoipurl":"https://x/geoip.dat","Geositeurl":"https://x/geosite.dat"}"""
+        )
+        val (source, isNew) = GeoRules.neededFor(routing, null, emptyList())!!
+        assertTrue(isNew)
+        assertTrue(source.isCustom)
+        // Once in the list and installed, it's the same source - nothing more to download.
+        assertNull(GeoRules.neededFor(routing, source.id, listOf(source)))
+    }
+}

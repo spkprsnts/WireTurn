@@ -56,6 +56,7 @@ import com.wireturn.app.ui.SectionGroup
 import com.wireturn.app.ui.SectionItem
 import com.wireturn.app.ui.StandardLeadingIcon
 import com.wireturn.app.ui.SwitchRow
+import com.wireturn.app.ui.subscriptionLockNote
 import com.wireturn.app.ui.TextFieldRow
 import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.Digits4Input
@@ -188,13 +189,11 @@ fun VpnSettingsScreen(
                 .padding(bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(19.dp)
         ) {
-            com.wireturn.app.ui.SubscriptionSettingsNote(
-                active = activeSubscriptionSettings,
-                keys = setOf(
-                    com.wireturn.app.data.SubscriptionSettings.Key.LAN,
-                    com.wireturn.app.data.SubscriptionSettings.Key.IPV6
-                )
-            )
+            // What the selected profile's subscription sets here: shown, not editable.
+            val subSettings = activeSubscriptionSettings?.settings
+            val ipv6Lock = subscriptionLockNote(activeSubscriptionSettings, subSettings?.ipv6 != null)
+            val bypassLanLock =
+                subscriptionLockNote(activeSubscriptionSettings, subSettings?.bypassLan != null)
             SectionGroup {
                 SectionItem(position = ItemPosition.Top) {
                     TextFieldRow(
@@ -215,6 +214,7 @@ fun VpnSettingsScreen(
                 }
 
                 SectionItem(
+                    enabled = ipv6Lock == null,
                     onClick = {
                         ipv6 = !ipv6
                         HapticUtil.perform(
@@ -225,14 +225,16 @@ fun VpnSettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.vpn_settings_ipv6_label),
-                        supportingText = stringResource(R.string.vpn_settings_ipv6_desc),
-                        checked = ipv6,
+                        supportingText = ipv6Lock ?: stringResource(R.string.vpn_settings_ipv6_desc),
+                        checked = subSettings?.ipv6 ?: ipv6,
                         onCheckedChange = { ipv6 = it },
+                        enabled = ipv6Lock == null,
                         isModified = ipv6 != initialVpnSettings.ipv6
                     )
                 }
 
                 SectionItem(
+                    enabled = bypassLanLock == null,
                     onClick = {
                         bypassLan = !bypassLan
                         HapticUtil.perform(
@@ -243,9 +245,10 @@ fun VpnSettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.vpn_settings_bypass_lan_label),
-                        supportingText = stringResource(R.string.vpn_settings_bypass_lan_desc),
-                        checked = bypassLan,
+                        supportingText = bypassLanLock ?: stringResource(R.string.vpn_settings_bypass_lan_desc),
+                        checked = subSettings?.bypassLan ?: bypassLan,
                         onCheckedChange = { bypassLan = it },
+                        enabled = bypassLanLock == null,
                         isModified = bypassLan != initialVpnSettings.bypassLan
                     )
                 }

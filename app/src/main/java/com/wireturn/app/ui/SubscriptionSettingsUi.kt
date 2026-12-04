@@ -1,14 +1,10 @@
 package com.wireturn.app.ui
 
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -77,38 +73,11 @@ fun SubscriptionSettingsConsentDialog(
 }
 
 /**
- * On a settings screen: which of its settings the selected profile's subscription sets right
- * now (only [keys] - the screen's own). The screen still shows and saves the user's values; they
- * run with other profiles.
+ * The note under a settings item the selected profile's subscription sets ([setsIt]), in place
+ * of its description - null when it doesn't. Such an item shows the subscription's value and
+ * takes no input; the screen keeps the user's own in its state and saves that as before.
  */
 @Composable
-fun SubscriptionSettingsNote(
-    active: ActiveSubscriptionSettings?,
-    keys: Set<SubscriptionSettings.Key>,
-    modifier: Modifier = Modifier
-) {
-    val set = active?.settings?.keys?.filter { it in keys }.orEmpty()
-    if (set.isEmpty()) return
-    SectionItem(
-        position = ItemPosition.Single,
-        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = modifier
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StandardLeadingIcon {
-                Icon(
-                    painter = painterResource(R.drawable.settings_24px),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
-            LabelGroup(
-                label = stringResource(R.string.sub_settings_note_title, active!!.subscriptionName),
-                supportingText = stringResource(R.string.sub_settings_note_desc, subscriptionSettingsList(set)),
-                labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                supportingColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
+fun subscriptionLockNote(active: ActiveSubscriptionSettings?, setsIt: Boolean): String? =
+    if (setsIt && active != null) stringResource(R.string.sub_settings_locked, active.subscriptionName)
+    else null

@@ -947,6 +947,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         prefs.customGeoSourcesFlow
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    // A subscription's routing profile with geosite:/geoip: entries runs only with geo files that
+    // have them: downloaded as the import in the Xray settings does it - the source it names, or
+    // the default one when it names none and nothing is installed. Each source tried once per
+    // run, so a failing download isn't retried in a loop (XrayService skips the geo entries
+    // meanwhile).
+    private val triedSubscriptionGeo = mutableSetOf<String>()
+
+    init {
+        viewModelScope.launch {
+            combine(activeSubscriptionSettings, geoAssetsInstalledTick, geoAssetsState) { active, _, state ->
+                active to state
+            }.collect { (active, state) ->
+                if (state is GeoAssetsState.Downloading) return@collect
+                val settings = active?.settings ?: return@collect
+                val routing = settings.routing?.takeIf { settings.routingEnabled != false }
+                val installedId = prefs.userXraySettingsFlow.first().geoVariant
+                    .takeIf { geoAssetsManager.installedFilesExist() }
+                val custom = prefs.customGeoSourcesFlow.first()
+                val (source, isNew) = com.wireturn.app.domain.GeoRules.neededFor(routing, installedId, custom)
+                    ?: return@collect
+                val key = "${source.geoipUrl}|${source.geositeUrl}"
+                if (!triedSubscriptionGeo.add(key)) return@collect
+                AppLogsState.addLog("Subscription routing needs geo files: downloading them")
+                if (isNew) prefs.saveCustomGeoSources(custom + source)
+                downloadGeoAssets(source)
+            }
+        }
+    }
+
     /** Adds [source], or replaces the custom source with its id. */
     fun saveCustomGeoSource(source: com.wireturn.app.domain.GeoResourceSet) {
         val current = customGeoSources.value
