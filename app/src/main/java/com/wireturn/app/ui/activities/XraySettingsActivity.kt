@@ -35,6 +35,7 @@ class XraySettingsActivity : ComponentActivity() {
             val geoAssetsProgress by viewModel.geoAssetsProgress.collectAsStateWithLifecycle()
             val geoAssetsInstalledTick by viewModel.geoAssetsInstalledTick.collectAsStateWithLifecycle()
             val customGeoSources by viewModel.customGeoSources.collectAsStateWithLifecycle()
+            val activeSubSettings by viewModel.activeSubscriptionSettings.collectAsStateWithLifecycle()
             // Reading the tick alone doesn't help unless something derived from it is actually
             // captured by the WireturnTheme content lambda below - otherwise Compose sees that
             // lambda's captures as unchanged and skips re-invoking it, so geoAssetsInstalled()/
@@ -57,6 +58,7 @@ class XraySettingsActivity : ComponentActivity() {
                     customGeoSources = customGeoSources,
                     onSaveCustomGeoSource = { viewModel.saveCustomGeoSource(it) },
                     onDeleteCustomGeoSource = { viewModel.deleteCustomGeoSource(it) },
+                    activeSubscriptionSettings = activeSubSettings,
                     onBack = { finish() },
                     onSave = { xray ->
                         viewModel.updateXraySettings(xray)

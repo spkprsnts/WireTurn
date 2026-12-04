@@ -56,6 +56,7 @@ import com.wireturn.app.ui.SwitchRow
 import com.wireturn.app.ui.TextFieldRow
 import com.wireturn.app.ui.ValidatorUtils
 import com.wireturn.app.ui.DigitsInput
+import com.wireturn.app.ui.subscriptionSettingsList
 import com.wireturn.app.ui.subscriptionUserAgentLabel
 import com.wireturn.app.ui.theme.WireturnTheme
 import com.wireturn.app.viewmodel.MainViewModel
@@ -105,6 +106,8 @@ class SubscriptionConfigActivity : ComponentActivity() {
             var requireTunnelForUpdate by remember(sub) { mutableStateOf(sub.requireTunnelForUpdate) }
             var updateIntervalMinutes by remember(sub) { mutableIntStateOf(sub.updateIntervalMinutes) }
             var userAgent by remember(sub) { mutableStateOf(sub.userAgent) }
+            var settingsAllowed by remember(sub) { mutableStateOf(sub.settingsAllowed) }
+            val subSettingsKeys = sub.settings.keys
             val showUserAgentDialog = remember { mutableStateOf(false) }
 
             val isUrlValid = url.isNotBlank() && ValidatorUtils.isValidUrl(url)
@@ -114,7 +117,8 @@ class SubscriptionConfigActivity : ComponentActivity() {
                     onlyUpdateIfSelected != sub.onlyUpdateIfSelected ||
                     requireTunnelForUpdate != sub.requireTunnelForUpdate ||
                     updateIntervalMinutes != sub.updateIntervalMinutes ||
-                    userAgent != sub.userAgent
+                    userAgent != sub.userAgent ||
+                    settingsAllowed != sub.settingsAllowed
 
             val showExitDialog = remember { mutableStateOf(false) }
             val showDeleteConfirm = remember { mutableStateOf(false) }
@@ -169,7 +173,11 @@ class SubscriptionConfigActivity : ComponentActivity() {
                                             onlyUpdateIfSelected = onlyUpdateIfSelected,
                                             requireTunnelForUpdate = requireTunnelForUpdate,
                                             updateIntervalMinutes = updateIntervalMinutes,
-                                            userAgent = userAgent
+                                            userAgent = userAgent,
+                                            settingsAllowed = settingsAllowed,
+                                            // An answer here is one - the home screen won't ask.
+                                            settingsAsked = it.settingsAsked ||
+                                                    settingsAllowed != sub.settingsAllowed
                                         )
                                     }
                                     finish()
@@ -310,6 +318,34 @@ class SubscriptionConfigActivity : ComponentActivity() {
                                         supportingText = if (updateIntervalMinutes < 20) stringResource(
                                             R.string.update_interval_min_error
                                         ) else null
+                                    )
+                                }
+                            }
+                        }
+
+                        // Only for one that sends any - see SubscriptionSettings.
+                        if (subSettingsKeys.isNotEmpty()) {
+                            SectionGroup(title = stringResource(R.string.sub_settings_section)) {
+                                SectionItem(
+                                    position = ItemPosition.Single,
+                                    onClick = {
+                                        val next = !settingsAllowed
+                                        HapticUtil.perform(
+                                            context,
+                                            if (next) HapticUtil.Pattern.TOGGLE_ON else HapticUtil.Pattern.TOGGLE_OFF
+                                        )
+                                        settingsAllowed = next
+                                    }
+                                ) {
+                                    SwitchRow(
+                                        label = stringResource(R.string.sub_settings_allow_label),
+                                        supportingText = stringResource(
+                                            R.string.sub_settings_allow_desc,
+                                            subscriptionSettingsList(subSettingsKeys)
+                                        ),
+                                        checked = settingsAllowed,
+                                        onCheckedChange = { settingsAllowed = it },
+                                        isModified = settingsAllowed != sub.settingsAllowed
                                     )
                                 }
                             }

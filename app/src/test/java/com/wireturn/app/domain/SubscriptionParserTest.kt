@@ -264,4 +264,42 @@ class SubscriptionParserTest {
         assertNull(parser.csqttPanelJsonUrl("https://h/base/not-a-uuid/sub"))
         assertTrue(parser.csqttPanelJsonUrl("https://example.com/sub") == null)
     }
+
+    // --- App settings a subscription sends (SubscriptionSettings) ---
+
+    @Test
+    fun textSubscription_collectsSettingsLines_andLeavesTheRestAlone() {
+        val bundle = parsed(
+            """
+            #profile-title: Provider
+            #vpn-enable: 1
+            #per-app-proxy-mode: bypass
+            #fallback-url: https://backup.example/sub
+            #unknown-key: x
+            vless://00000000-0000-4000-8000-000000000001@example.com:443?encryption=none&security=tls&type=tcp#Server
+            """.trimIndent()
+        )
+        assertEquals("Provider", bundle.name)
+        assertEquals(
+            mapOf(
+                "vpn-enable" to "1",
+                "per-app-proxy-mode" to "bypass",
+                "fallback-url" to "https://backup.example/sub"
+            ),
+            com.wireturn.app.data.SubscriptionSettings.rawFromJson(bundle.settings)
+        )
+    }
+
+    @Test
+    fun jsonBundle_readsItsSettingsObject_andAnotherShapeFailsNothing() {
+        val withSettings = parsed(
+            """{"profiles": [], "settings": {"vpn-enable": true, "per-app-proxy-list": ["a.b", "c.d"]}}"""
+        )
+        assertEquals(
+            mapOf("vpn-enable" to "true", "per-app-proxy-list" to "a.b,c.d"),
+            com.wireturn.app.data.SubscriptionSettings.rawFromJson(withSettings.settings)
+        )
+        val oddShape = parsed("""{"profiles": [], "settings": "whatever"}""")
+        assertTrue(com.wireturn.app.data.SubscriptionSettings.rawFromJson(oddShape.settings).isEmpty())
+    }
 }

@@ -1,0 +1,167 @@
+package com.wireturn.app.data
+
+import com.google.gson.JsonElement
+import com.wireturn.app.domain.RoutingProfile
+
+/** [settings] of the selected profile's subscription, in effect - see AppPreferences. */
+data class ActiveSubscriptionSettings(
+    val subscriptionId: String,
+    val subscriptionName: String,
+    val settings: SubscriptionSettings
+)
+
+/**
+ * The app settings a subscription sets while one of its profiles is selected (INCY's model: they
+ * are laid over the user's own, which stay as they are - another subscription's profile, or this
+ * one deleted, and the user's are back). Only with the user's consent: Subscription.settingsAllowed.
+ *
+ * Sent like the panels' Profile-Title & co: a response header, a "#key: value" line in a text
+ * body, or a "settings" object in a ProfileBundle - the headers win. Key names are Happ's where
+ * the meaning is the same, so one provider config serves both apps. A flag is on with "1" or
+ * "true", off with anything else; a blank value leaves the setting to the user.
+ */
+data class SubscriptionSettings(
+    val vpnEnabled: Boolean? = null,
+    val perAppMode: PerAppMode? = null,
+    val perAppList: Set<String>? = null,
+    val routing: RoutingProfile? = null,
+    val routingEnabled: Boolean? = null,
+    val fragment: Boolean? = null,
+    val dpiBypass: Boolean? = null,
+    val dpiBypassArgs: String? = null,
+    val dpiBypassRoute: String? = null,
+    val watchdogEternal: Boolean? = null
+) {
+    enum class PerAppMode {
+        /** Every app through the VPN. */
+        OFF,
+
+        /** Only the listed apps through the VPN. */
+        ON,
+
+        /** Every app but the listed ones. */
+        BYPASS
+    }
+
+    /** Which settings it sets, for the consent dialog and the screens' notes. */
+    val keys: List<Key>
+        get() = buildList {
+            if (vpnEnabled != null) add(Key.VPN)
+            if (perAppMode != null || perAppList != null) add(Key.PER_APP)
+            if (routing != null || routingEnabled != null) add(Key.ROUTING)
+            if (fragment != null) add(Key.FRAGMENT)
+            if (dpiBypass != null || dpiBypassArgs != null || dpiBypassRoute != null) add(Key.DPI_BYPASS)
+            if (watchdogEternal != null) add(Key.WATCHDOG)
+        }
+
+    val isEmpty: Boolean get() = keys.isEmpty()
+
+    /** The groups the settings screens show what a subscription sets in. */
+    enum class Key { VPN, PER_APP, ROUTING, FRAGMENT, DPI_BYPASS, WATCHDOG }
+
+    fun applyTo(v: VpnSettings): VpnSettings {
+        var out = v
+        vpnEnabled?.let { out = out.copy(enabled = it) }
+        when (perAppMode) {
+            PerAppMode.OFF -> out = out.copy(filteringEnabled = false)
+            PerAppMode.ON -> out = out.copy(filteringEnabled = true, bypassMode = false)
+            PerAppMode.BYPASS -> out = out.copy(filteringEnabled = true, bypassMode = true)
+            null -> {}
+        }
+        perAppList?.let { out = out.copy(excludedApps = it) }
+        return out
+    }
+
+    fun applyTo(x: XraySettings): XraySettings {
+        var out = x
+        // Routing off wins over a profile sent with it: everything into the tunnel.
+        if (routingEnabled == false) {
+            out = out.copy(routeDirect = "", routeBlock = "")
+        } else routing?.let { r ->
+            // As the Xray settings' own import applies one - the geo files it names stay the
+            // installed ones: switching those takes a download, not a profile switch.
+            out = out.copy(routeDirect = r.routeDirect, routeBlock = r.routeBlock)
+            r.remoteDnsIp?.let { out = out.copy(dns = it) }
+            r.fakeDns?.let { out = out.copy(fakeDns = it) }
+        }
+        fragment?.let { out = out.copy(fragment = it) }
+        dpiBypass?.let { out = out.copy(dpiBypass = it) }
+        dpiBypassArgs?.let { out = out.copy(dpiBypassArgs = it) }
+        dpiBypassRoute?.let { out = out.copy(dpiBypassRoute = it) }
+        return out
+    }
+
+    fun applyTo(w: WatchdogSettings): WatchdogSettings =
+        watchdogEternal?.let { w.copy(eternal = it) } ?: w
+
+    companion object {
+        const val VPN_ENABLE = "vpn-enable"
+        const val PER_APP_MODE = "per-app-proxy-mode"
+        const val PER_APP_LIST = "per-app-proxy-list"
+        const val ROUTING = "routing"
+        const val ROUTING_ENABLE = "routing-enable"
+        const val FRAGMENTATION_ENABLE = "fragmentation-enable"
+        const val DPI_BYPASS_ENABLE = "dpi-bypass-enable"
+        const val DPI_BYPASS_ARGS = "dpi-bypass-args"
+        const val DPI_BYPASS_ROUTE = "dpi-bypass-route"
+        const val WATCHDOG_ETERNAL = "watchdog-eternal"
+
+        /** Not an app setting: the subscription's own backup URL, see Subscription.fallbackUrl. */
+        const val FALLBACK_URL = "fallback-url"
+
+        val KEYS = listOf(
+            VPN_ENABLE, PER_APP_MODE, PER_APP_LIST, ROUTING, ROUTING_ENABLE, FRAGMENTATION_ENABLE,
+            DPI_BYPASS_ENABLE, DPI_BYPASS_ARGS, DPI_BYPASS_ROUTE, WATCHDOG_ETERNAL
+        )
+
+        private val PACKAGE = Regex("""^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$""")
+
+        /** [raw]: the keys as sent, lowercase - see Subscription.managedSettings. */
+        fun from(raw: Map<String, String>?): SubscriptionSettings {
+            if (raw.isNullOrEmpty()) return SubscriptionSettings()
+            fun value(key: String) = raw[key]?.trim()?.takeIf { it.isNotEmpty() }
+            fun flag(key: String) = value(key)?.let { it == "1" || it.equals("true", ignoreCase = true) }
+            return SubscriptionSettings(
+                vpnEnabled = flag(VPN_ENABLE),
+                perAppMode = when (value(PER_APP_MODE)?.lowercase()) {
+                    "off" -> PerAppMode.OFF
+                    "on" -> PerAppMode.ON
+                    "bypass" -> PerAppMode.BYPASS
+                    else -> null
+                },
+                perAppList = value(PER_APP_LIST)?.split(Regex("[,\\s]+"))
+                    ?.map { it.trim() }?.filter { PACKAGE.matches(it) }?.toSet()?.takeIf { it.isNotEmpty() },
+                routing = value(ROUTING)?.let(RoutingProfile::parse),
+                routingEnabled = flag(ROUTING_ENABLE),
+                fragment = flag(FRAGMENTATION_ENABLE),
+                dpiBypass = flag(DPI_BYPASS_ENABLE),
+                // ByeDpi.userArgs drops what would take over the process, as for the user's own.
+                dpiBypassArgs = value(DPI_BYPASS_ARGS),
+                dpiBypassRoute = value(DPI_BYPASS_ROUTE),
+                watchdogEternal = flag(WATCHDOG_ETERNAL)
+            )
+        }
+
+        /**
+         * A ProfileBundle's "settings" object as the raw keys: strings and numbers as they are,
+         * booleans as "true"/"false", arrays joined with commas. Keys WireTurn doesn't read are
+         * dropped; anything not an object is no settings at all.
+         */
+        fun rawFromJson(element: JsonElement?): Map<String, String> {
+            if (element == null || !element.isJsonObject) return emptyMap()
+            return element.asJsonObject.entrySet().mapNotNull { (k, v) ->
+                val key = k.trim().lowercase()
+                if (key !in KEYS && key != FALLBACK_URL) return@mapNotNull null
+                val value = when {
+                    v.isJsonPrimitive -> v.asJsonPrimitive.asString
+                    v.isJsonArray -> v.asJsonArray.filter { it.isJsonPrimitive }
+                        .joinToString(",") { it.asJsonPrimitive.asString }
+                    // A routing profile may come as its JSON object.
+                    v.isJsonObject && key == ROUTING -> v.toString()
+                    else -> null
+                }
+                value?.let { key to it }
+            }.toMap()
+        }
+    }
+}

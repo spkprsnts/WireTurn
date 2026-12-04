@@ -33,7 +33,8 @@ fun CoreTriggerController(
 ) {
     val context = LocalContext.current
     val coreState by viewModel.coreState.collectAsStateWithLifecycle()
-    val vpnSettings by viewModel.vpnSettings.collectAsStateWithLifecycle()
+    // What runs: a subscription may turn VPN mode on - its consent is asked for all the same.
+    val vpnSettings by viewModel.effectiveVpnSettings.collectAsStateWithLifecycle()
     val autoLaunchSettings by viewModel.autoLaunchSettings.collectAsStateWithLifecycle()
     val clientConfig by viewModel.clientConfig.collectAsStateWithLifecycle()
     val xrayConfig by viewModel.xrayConfig.collectAsStateWithLifecycle()

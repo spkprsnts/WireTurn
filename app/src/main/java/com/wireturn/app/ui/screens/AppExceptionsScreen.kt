@@ -135,6 +135,7 @@ fun AppExceptionsScreen(
     val scope = rememberCoroutineScope()
     val vpnSettings by viewModel.vpnSettings.collectAsStateWithLifecycle()
     val excludedApps = vpnSettings.excludedApps
+    val activeSubSettings by viewModel.activeSubscriptionSettings.collectAsStateWithLifecycle()
 
     var isAppsLoading by remember { mutableStateOf(true) }
     var appList by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
@@ -440,6 +441,11 @@ fun AppExceptionsScreen(
                 ) {
                     item {
                         Column(modifier = Modifier.padding(bottom = 16.dp)) {
+                            com.wireturn.app.ui.SubscriptionSettingsNote(
+                                active = activeSubSettings,
+                                keys = setOf(com.wireturn.app.data.SubscriptionSettings.Key.PER_APP),
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                            )
                             MainSwitchItem(
                                 label = stringResource(R.string.filtering_enabled),
                                 checked = vpnSettings.filteringEnabled,

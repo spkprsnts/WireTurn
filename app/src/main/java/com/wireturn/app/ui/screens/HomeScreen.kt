@@ -112,7 +112,10 @@ fun HomeScreen(
     val xraySettings by viewModel.xraySettings.collectAsStateWithLifecycle()
     val vlessConfig by viewModel.vlessConfig.collectAsStateWithLifecycle()
     val wgConfig by viewModel.wgConfig.collectAsStateWithLifecycle()
-    val vpnSettings by viewModel.vpnSettings.collectAsStateWithLifecycle()
+    // What runs: the selected profile's subscription may set VPN mode and the app filter.
+    val vpnSettings by viewModel.effectiveVpnSettings.collectAsStateWithLifecycle()
+    val activeSubSettings by viewModel.activeSubscriptionSettings.collectAsStateWithLifecycle()
+    val subAskingForSettings by viewModel.subscriptionAskingForSettings.collectAsStateWithLifecycle()
 
     val proxySession by CoreServiceState.session.collectAsStateWithLifecycle()
     val captchaSession by CoreServiceState.captchaSession.collectAsStateWithLifecycle()
@@ -154,6 +157,14 @@ fun HomeScreen(
         result.data?.getStringExtra(VkLoginActivity.EXTRA_TOKEN)?.takeIf { it.isNotBlank() }?.let {
             viewModel.saveClientConfig(viewModel.clientConfig.value.copy(defaultVkToken = it.trim()))
         }
+    }
+
+    // A subscription that sends app settings: asked once, whichever way it was added.
+    subAskingForSettings?.let { sub ->
+        com.wireturn.app.ui.SubscriptionSettingsConsentDialog(
+            sub = sub,
+            onAnswer = { allowed -> viewModel.answerSubscriptionSettings(sub.id, allowed) }
+        )
     }
 
     val isArchitectureSupported = viewModel.isArchitectureSupported
@@ -628,7 +639,17 @@ fun HomeScreen(
                 }
             }
 
-            val toggleVpnAction = { next: Boolean ->
+            val vpnSetBySub = activeSubSettings?.takeIf { it.settings.vpnEnabled != null }
+            val toggleVpnAction = toggle@{ next: Boolean ->
+                // The subscription's value would stay in effect over the user's - say so instead.
+                if (vpnSetBySub != null) {
+                    HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                    context.showExclusiveToast(
+                        context.getString(R.string.sub_settings_locked, vpnSetBySub.subscriptionName),
+                        android.widget.Toast.LENGTH_SHORT
+                    )
+                    return@toggle
+                }
                 HapticUtil.perform(
                     context,
                     if (next) HapticUtil.Pattern.TOGGLE_ON else HapticUtil.Pattern.TOGGLE_OFF

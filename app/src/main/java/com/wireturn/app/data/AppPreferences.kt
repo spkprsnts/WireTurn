@@ -178,7 +178,9 @@ class AppPreferences(val context: Context) {
         .distinctUntilChanged()
 
     val dynamicThemeFlow: Flow<Boolean> = appCtx.internalDataStore.data.mapPref(DYNAMIC_THEME, true)
-    val vpnSettingsFlow: Flow<VpnSettings> = appCtx.internalDataStore.data
+    // The user's own, as the settings screens edit them. What runs is vpnSettingsFlow: these
+    // with the selected profile's subscription's settings over them (activeSubscriptionSettingsFlow).
+    val userVpnSettingsFlow: Flow<VpnSettings> = appCtx.internalDataStore.data
         .map {
             VpnSettings(
                 enabled = it[VPN_ENABLED] ?: true,
@@ -320,7 +322,8 @@ class AppPreferences(val context: Context) {
             )
         }.distinctUntilChanged()
 
-    val watchdogSettingsFlow: Flow<WatchdogSettings> = appCtx.internalDataStore.data
+    // See userVpnSettingsFlow.
+    val userWatchdogSettingsFlow: Flow<WatchdogSettings> = appCtx.internalDataStore.data
         .map {
             WatchdogSettings(
                 eternal = it[WATCHDOG_ETERNAL] ?: false,
@@ -377,7 +380,8 @@ class AppPreferences(val context: Context) {
             )
         }.distinctUntilChanged()
 
-    val xraySettingsFlow: Flow<XraySettings> = appCtx.internalDataStore.data
+    // See userVpnSettingsFlow.
+    val userXraySettingsFlow: Flow<XraySettings> = appCtx.internalDataStore.data
         .map { p ->
             XraySettings(
                 socksBindAddress = p[XRAY_SOCKS_BIND] ?: XraySettings.DEFAULT_SOCKS_BIND_ADDRESS,
@@ -399,6 +403,34 @@ class AppPreferences(val context: Context) {
                     ?: XraySettings.DEFAULT_PING_CHECK_CONCURRENCY,
                 reloadOnNetworkChange = p[XRAY_RELOAD_ON_NETWORK_CHANGE] ?: true
             )
+        }.distinctUntilChanged()
+
+    /**
+     * The selected profile's subscription, when it sets app settings and the user allowed it
+     * (Subscription.settingsInEffect) - null for a profile of no subscription, or of one without.
+     */
+    val activeSubscriptionSettingsFlow: Flow<ActiveSubscriptionSettings?> =
+        combine(currentProfileIdFlow, profilesFlow, subscriptionsFlow) { id, profiles, subs ->
+            val subId = profiles.find { it.id == id }?.subscriptionId ?: return@combine null
+            val sub = subs.find { it.id == subId } ?: return@combine null
+            sub.settingsInEffect?.let { ActiveSubscriptionSettings(sub.id, sub.name, it) }
+        }.distinctUntilChanged()
+
+    // What runs: the user's settings with the active subscription's over them. The settings
+    // screens edit the user's own (user*Flow) - these would save the subscription's as theirs.
+    val vpnSettingsFlow: Flow<VpnSettings> =
+        combine(userVpnSettingsFlow, activeSubscriptionSettingsFlow) { v, sub ->
+            sub?.settings?.applyTo(v) ?: v
+        }.distinctUntilChanged()
+
+    val xraySettingsFlow: Flow<XraySettings> =
+        combine(userXraySettingsFlow, activeSubscriptionSettingsFlow) { x, sub ->
+            sub?.settings?.applyTo(x) ?: x
+        }.distinctUntilChanged()
+
+    val watchdogSettingsFlow: Flow<WatchdogSettings> =
+        combine(userWatchdogSettingsFlow, activeSubscriptionSettingsFlow) { w, sub ->
+            sub?.settings?.applyTo(w) ?: w
         }.distinctUntilChanged()
 
     val xrayConfigFlow: Flow<XrayConfig> = appCtx.internalDataStore.data

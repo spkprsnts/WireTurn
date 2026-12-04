@@ -96,6 +96,7 @@ fun SettingsScreen(
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val dynamicTheme by viewModel.dynamicTheme.collectAsStateWithLifecycle()
     val privacyMode by viewModel.privacyMode.collectAsStateWithLifecycle()
+    val activeSubSettings by viewModel.activeSubscriptionSettings.collectAsStateWithLifecycle()
     val profilesGestureEnabled by viewModel.profilesGestureEnabled.collectAsStateWithLifecycle()
     val allowUnstableUpdates by viewModel.allowUnstableUpdates.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
@@ -355,6 +356,11 @@ fun SettingsScreen(
                     }
                 }
 
+                com.wireturn.app.ui.SubscriptionSettingsNote(
+                    active = activeSubSettings,
+                    keys = setOf(com.wireturn.app.data.SubscriptionSettings.Key.WATCHDOG),
+                    modifier = Modifier.padding(bottom = 2.dp)
+                )
                 SectionItem(
                     position = if (watchdogSettings.eternal) ItemPosition.Top else ItemPosition.Single,
                     onClick = {

@@ -63,7 +63,8 @@ class HevVpnService : VpnService() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val prefs = AppPreferences(context)
-                if (prefs.vpnSettingsFlow.first().enabled) {
+                // The user's own setting - the one this changes.
+                if (prefs.userVpnSettingsFlow.first().enabled) {
                     prefs.setVpnEnabled(false)
                 }
             } catch (_: Exception) {
@@ -260,7 +261,7 @@ misc:
             val prefs = AppPreferences(applicationContext)
             // Always-on means the user wants the VPN - without VPN mode the supervisor would
             // just tear it down again.
-            if (!prefs.vpnSettingsFlow.first().enabled) prefs.setVpnEnabled(true)
+            if (!prefs.userVpnSettingsFlow.first().enabled) prefs.setVpnEnabled(true)
             val status = CoreServiceState.status.value
             if (status is CoreStatus.Idle || status is CoreStatus.Error) {
                 try {

@@ -6,6 +6,7 @@ import com.wireturn.app.data.AppPreferences
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.Profile
 import com.wireturn.app.data.Subscription
+import com.wireturn.app.data.SubscriptionSettings
 import com.wireturn.app.data.variant
 import com.wireturn.app.kernel.KernelRegistry
 import kotlinx.coroutines.CoroutineScope
@@ -828,6 +829,10 @@ class ProfileManager(
             }
         )
         val primaryUserAgent = SubscriptionUserAgents.resolve(chosenUserAgent, userAgent)
+        // The provider's backup address from an earlier refresh (Subscription.fallbackUrl).
+        val storedFallbackUrl = subIdToMark?.let { id ->
+            prefs.subscriptionsFlow.first().find { it.id == id }?.fallbackUrl
+        }?.takeIf { it != url }
 
         fun open(target: String, requestUserAgent: String = primaryUserAgent): HttpURLConnection = try {
             // First attempt with the calculated proxy
@@ -854,6 +859,18 @@ class ProfileManager(
             } else throw e
         }
 
+        // The fallback address, only if it answers 200 - otherwise the main one's failure stands.
+        fun openFallback(): HttpURLConnection? {
+            val fallback = storedFallbackUrl ?: return null
+            val candidate = runCatching { open(fallback) }.getOrNull() ?: return null
+            if (runCatching { candidate.responseCode == HttpURLConnection.HTTP_OK }.getOrDefault(false)) {
+                com.wireturn.app.AppLogsState.addLog("Subscription ($logLabel): main address failed, using the fallback one")
+                return candidate
+            }
+            candidate.disconnect()
+            return null
+        }
+
         var connection = try {
             // A CSQTT panel's page is fetched as its JSON (csqttPanelJsonUrl); the subscription keeps
             // the URL as the user gave it. Other panels' links can end the same way (Hiddify's
@@ -868,8 +885,10 @@ class ProfileManager(
             // Covers both "no proxy, direct attempt failed" and "proxy failed, direct fallback also failed" -
             // previously these could throw past this point uncaught, permanently killing the auto-update loop.
             com.wireturn.app.AppLogsState.addLog("Subscription Error ($logLabel): ${e.javaClass.simpleName} - ${e.message}")
-            subIdToMark?.let { id -> _updatingSubIds.update { it - id } }
-            return@withContext failureStatus(e)
+            openFallback() ?: run {
+                subIdToMark?.let { id -> _updatingSubIds.update { it - id } }
+                return@withContext failureStatus(e)
+            }
         }
 
         try {
@@ -883,7 +902,14 @@ class ProfileManager(
             }
 
             val result = try {
-                val responseCode = connection.responseCode
+                var responseCode = connection.responseCode
+                if (responseCode != HttpURLConnection.HTTP_OK) {
+                    openFallback()?.let { fallback ->
+                        connection.disconnect()
+                        connection = fallback
+                        responseCode = HttpURLConnection.HTTP_OK
+                    }
+                }
                 if (responseCode != HttpURLConnection.HTTP_OK) {
                     com.wireturn.app.AppLogsState.addLog("Subscription HTTP Error ($logLabel): $responseCode")
                     ImportStatus.ServerError(responseCode)
@@ -972,6 +998,22 @@ class ProfileManager(
                             val headerUpdateIntervalMinutes = subscriptionParser.parseUpdateIntervalHeader(
                                 connection.getHeaderField("Profile-Update-Interval")
                             )
+                            // App settings and the backup address (SubscriptionSettings): the body's
+                            // "#key:" lines / "settings" object, the headers over them.
+                            val rawSettings = SubscriptionSettings.rawFromJson(bundle.settings) +
+                                    (SubscriptionSettings.KEYS + SubscriptionSettings.FALLBACK_URL)
+                                        .mapNotNull { key ->
+                                            connection.getHeaderField(key)?.trim()
+                                                ?.takeIf { it.isNotEmpty() }?.let { key to it }
+                                        }
+                            val managedSettings = rawSettings
+                                .filterKeys { it in SubscriptionSettings.KEYS }.takeIf { it.isNotEmpty() }
+                            // HTTPS only: it's fetched without asking, like the main address once added.
+                            val fallbackUrl = rawSettings[SubscriptionSettings.FALLBACK_URL]?.trim()
+                                ?.takeIf {
+                                    it.startsWith("https://", ignoreCase = true) &&
+                                            com.wireturn.app.ui.ValidatorUtils.isValidUrl(it) && it != url
+                                }
 
                             kotlinx.coroutines.yield()
 
@@ -1019,7 +1061,15 @@ class ProfileManager(
                                     pinned = existingSub?.pinned ?: false,
                                     collapsed = existingSub?.collapsed ?: false,
                                     sortMode = existingSub?.sortMode ?: Subscription.SORT_SERVER,
-                                    userAgent = existingSub?.userAgent ?: chosenUserAgent
+                                    userAgent = existingSub?.userAgent ?: chosenUserAgent,
+                                    managedSettings = managedSettings,
+                                    // Consent covers what was asked about: a setting it didn't send
+                                    // then asks again, and stays off until the user answers.
+                                    settingsAllowed = existingSub?.settingsAllowed == true &&
+                                            !settingsGrew(existingSub, managedSettings),
+                                    settingsAsked = existingSub?.settingsAsked == true &&
+                                            !settingsGrew(existingSub, managedSettings),
+                                    fallbackUrl = fallbackUrl
                                 )
                             }
 
@@ -1060,6 +1110,10 @@ class ProfileManager(
             connection.disconnect()
         }
     }
+
+    // The refreshed subscription sets something the stored one didn't - see Subscription.settingsAsked.
+    private fun settingsGrew(existing: Subscription, managed: Map<String, String>?): Boolean =
+        !existing.settings.keys.containsAll(SubscriptionSettings.from(managed).keys)
 
     fun deleteSubscription(id: String, onFallback: (Profile) -> Unit = {}) {
         // Marked first: a refresh's write that gets in after this is dropped (see deletedSubIds),

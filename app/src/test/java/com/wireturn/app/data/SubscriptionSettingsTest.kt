@@ -1,0 +1,75 @@
+package com.wireturn.app.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SubscriptionSettingsTest {
+
+    @Test
+    fun flags_followHappsRule_blankLeavesItToTheUser() {
+        val s = SubscriptionSettings.from(
+            mapOf("vpn-enable" to "1", "fragmentation-enable" to "TRUE", "dpi-bypass-enable" to "0",
+                "watchdog-eternal" to "no", "routing-enable" to " ")
+        )
+        assertEquals(true, s.vpnEnabled)
+        assertEquals(true, s.fragment)
+        assertEquals(false, s.dpiBypass)
+        assertEquals(false, s.watchdogEternal)
+        assertNull(s.routingEnabled)
+    }
+
+    @Test
+    fun perApp_modeAndList_mapOntoTheVpnFilter() {
+        val user = VpnSettings(filteringEnabled = false, bypassMode = true, excludedApps = setOf("user.app"))
+
+        val only = SubscriptionSettings.from(
+            mapOf("per-app-proxy-mode" to "on", "per-app-proxy-list" to "org.telegram.messenger, com.whatsapp bad..name")
+        ).applyTo(user)
+        assertTrue(only.filteringEnabled)
+        assertFalse(only.bypassMode)
+        assertEquals(setOf("org.telegram.messenger", "com.whatsapp"), only.excludedApps)
+
+        val off = SubscriptionSettings.from(mapOf("per-app-proxy-mode" to "off"))
+            .applyTo(user.copy(filteringEnabled = true))
+        assertFalse(off.filteringEnabled)
+        // No list sent: the user's stays.
+        assertEquals(setOf("user.app"), off.excludedApps)
+    }
+
+    @Test
+    fun routing_profileSetsRoutesAndDns_routingOffClearsThem() {
+        val profile = """{"Name":"P","DirectSites":["geosite:ru"],"BlockSites":["geosite:ads"],"RemoteDNSIP":"9.9.9.9"}"""
+        val user = XraySettings(routeDirect = "mine", routeBlock = "mine", dns = "1.1.1.1")
+
+        val routed = SubscriptionSettings.from(mapOf("routing" to profile)).applyTo(user)
+        assertEquals("geosite:ru", routed.routeDirect)
+        assertEquals("geosite:ads", routed.routeBlock)
+        assertEquals("9.9.9.9", routed.dns)
+
+        val off = SubscriptionSettings.from(mapOf("routing" to profile, "routing-enable" to "0")).applyTo(user)
+        assertEquals("", off.routeDirect)
+        assertEquals("", off.routeBlock)
+        assertEquals("1.1.1.1", off.dns)
+    }
+
+    @Test
+    fun nothingSent_changesNothing() {
+        val s = SubscriptionSettings.from(mapOf("unknown" to "1"))
+        assertTrue(s.isEmpty)
+        val vpn = VpnSettings()
+        assertEquals(vpn, s.applyTo(vpn))
+        val watchdog = WatchdogSettings(eternal = true)
+        assertEquals(watchdog, s.applyTo(watchdog))
+    }
+
+    @Test
+    fun inEffect_onlyWhenAllowed() {
+        val sub = Subscription(id = "s", name = "S", url = "https://x", managedSettings = mapOf("watchdog-eternal" to "1"))
+        assertNull(sub.settingsInEffect)
+        assertEquals(true, sub.copy(settingsAllowed = true).settingsInEffect?.watchdogEternal)
+        assertEquals(listOf(SubscriptionSettings.Key.WATCHDOG), sub.settings.keys)
+    }
+}

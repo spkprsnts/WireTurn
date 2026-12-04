@@ -83,8 +83,24 @@ data class Subscription(
     @SerializedName("collapsed") val collapsed: Boolean = false,
     @SerializedName("sortMode") val sortMode: String = SORT_SERVER,
     // The User-Agent it's fetched with: null - automatic, see SubscriptionUserAgents.
-    @SerializedName("userAgent") val userAgent: String? = null
+    @SerializedName("userAgent") val userAgent: String? = null,
+    // The app settings it sends (SubscriptionSettings.KEYS, raw, lowercase keys) as of its last
+    // refresh - in effect only with [settingsAllowed], while one of its profiles is selected.
+    @SerializedName("managedSettings") val managedSettings: Map<String, String>? = null,
+    // The user's consent to [managedSettings]; [settingsAsked] once they've answered, so the
+    // home screen's question comes up once per subscription.
+    @SerializedName("settingsAllowed") val settingsAllowed: Boolean = false,
+    @SerializedName("settingsAsked") val settingsAsked: Boolean = false,
+    // The provider's backup address (Happ's fallback-url header): fetched when [url] fails.
+    @SerializedName("fallbackUrl") val fallbackUrl: String? = null
 ) {
+    /** What it sets, parsed - empty when it sends nothing. */
+    val settings: SubscriptionSettings get() = SubscriptionSettings.from(managedSettings)
+
+    /** Its settings, when the user allowed them and there are any. */
+    val settingsInEffect: SubscriptionSettings?
+        get() = if (settingsAllowed) settings.takeIf { !it.isEmpty } else null
+
     /**
      * Gson builds this without its constructor, so a field missing from JSON saved by an older
      * version comes back null despite its non-null type and default - copy() then throws on it.
@@ -119,5 +135,8 @@ data class ProfileBundle(
         alternate = ["activeProfileId"]
     ) val recommendedProfileId: String? = null,
     @SerializedName("updateIntervalMinutes") val updateIntervalMinutes: Int? = null,
-    @SerializedName("onlyUpdateIfSelected") val onlyUpdateIfSelected: Boolean? = null
+    @SerializedName("onlyUpdateIfSelected") val onlyUpdateIfSelected: Boolean? = null,
+    // App settings the subscription sets ({"vpn-enable": true, ...}) - see SubscriptionSettings.
+    // Any element: a "settings" of another shape in some panel's JSON mustn't fail the bundle.
+    @SerializedName("settings") val settings: com.google.gson.JsonElement? = null
 )

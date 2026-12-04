@@ -115,7 +115,9 @@ fun XraySettingsScreen(
     onDeleteGeoAssets: () -> Unit = {},
     customGeoSources: List<GeoResourceSet> = emptyList(),
     onSaveCustomGeoSource: (GeoResourceSet) -> Unit = {},
-    onDeleteCustomGeoSource: (String) -> Unit = {}
+    onDeleteCustomGeoSource: (String) -> Unit = {},
+    // The selected profile's subscription's settings in effect - a note on what it sets here.
+    activeSubscriptionSettings: com.wireturn.app.data.ActiveSubscriptionSettings? = null
 ) {
     val context = LocalContext.current
 
@@ -333,6 +335,14 @@ fun XraySettingsScreen(
                 .padding(bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(19.dp)
         ) {
+            com.wireturn.app.ui.SubscriptionSettingsNote(
+                active = activeSubscriptionSettings,
+                keys = setOf(
+                    com.wireturn.app.data.SubscriptionSettings.Key.ROUTING,
+                    com.wireturn.app.data.SubscriptionSettings.Key.FRAGMENT,
+                    com.wireturn.app.data.SubscriptionSettings.Key.DPI_BYPASS
+                )
+            )
             SectionGroup(title = stringResource(R.string.xray_settings_group_connection)) {
                 SectionItem(position = ItemPosition.Top) {
                     TextFieldRow(

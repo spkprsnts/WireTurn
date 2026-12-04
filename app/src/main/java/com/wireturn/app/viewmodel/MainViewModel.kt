@@ -186,6 +186,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val subscriptions: StateFlow<List<com.wireturn.app.data.Subscription>> =
         profileManager.subscriptions
     val updatingSubIds: StateFlow<Set<String>> = profileManager.updatingSubIds
+
+    // The selected profile's subscription's settings in effect - the screens note what it sets
+    // (see SubscriptionSettings). The settings flows above stay the user's own.
+    val activeSubscriptionSettings: StateFlow<com.wireturn.app.data.ActiveSubscriptionSettings?> =
+        prefs.activeSubscriptionSettingsFlow.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    // What runs - the user's VPN settings with the subscription's over them: what the home screen
+    // shows and what the VPN consent before a start goes by. vpnSettings is what the screens edit.
+    val effectiveVpnSettings: StateFlow<com.wireturn.app.data.VpnSettings> =
+        prefs.vpnSettingsFlow.stateIn(viewModelScope, SharingStarted.Eagerly, com.wireturn.app.data.VpnSettings())
+
+    // A subscription that sends app settings the user hasn't answered about yet - the home screen asks.
+    val subscriptionAskingForSettings: StateFlow<com.wireturn.app.data.Subscription?> =
+        profileManager.subscriptions
+            .map { subs -> subs.firstOrNull { !it.settingsAsked && !it.settings.isEmpty } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun answerSubscriptionSettings(id: String, allowed: Boolean) {
+        profileManager.updateSubscription(id) { it.copy(settingsAllowed = allowed, settingsAsked = true) }
+    }
     val profileCountries: StateFlow<Map<String, String>> = profileManager.profileCountries
     val profilePings: StateFlow<Map<String, Long>> = profileManager.profilePings
 
@@ -353,8 +373,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _xrayConfig.value = prefs.xrayConfigFlow.first()
             _wgConfig.value = prefs.wgConfigFlow.first()
             _vlessConfig.value = prefs.vlessConfigFlow.first()
-            _xraySettings.value = prefs.xraySettingsFlow.first()
-            _vpnSettings.value = prefs.vpnSettingsFlow.first()
+            // The user's own: what the settings screens show and save (see AppPreferences).
+            _xraySettings.value = prefs.userXraySettingsFlow.first()
+            _vpnSettings.value = prefs.userVpnSettingsFlow.first()
             _batteryNotificationDismissed.value = prefs.batteryNotificationDismissedFlow.first()
             _appsExclusionHintShown.value = prefs.appsExclusionHintShownFlow.first()
             _allowUnstableUpdates.value = prefs.allowUnstableUpdatesFlow.first()
@@ -370,7 +391,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             _appLanguage.value = prefs.appLanguageFlow.first()
             _autoLaunchSettings.value = prefs.autoLaunchSettingsFlow.first()
-            _watchdogSettings.value = prefs.watchdogSettingsFlow.first()
+            _watchdogSettings.value = prefs.userWatchdogSettingsFlow.first()
 
             updateAutoLaunchJob(_autoLaunchSettings.value)
             applyLanguage(_appLanguage.value)
@@ -390,13 +411,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             launch { prefs.onboardingDoneFlow.collect { _onboardingDone.value = it } }
             launch { prefs.themeModeFlow.collect { _themeMode.value = it } }
-            launch { prefs.vpnSettingsFlow.collect { _vpnSettings.value = it } }
+            launch { prefs.userVpnSettingsFlow.collect { _vpnSettings.value = it } }
             launch { prefs.dynamicThemeFlow.collect { _dynamicTheme.value = it } }
             launch { prefs.clientConfigFlow.collect { _clientConfig.value = it } }
             launch { prefs.xrayConfigFlow.collect { _xrayConfig.value = it } }
             launch { prefs.wgConfigFlow.collect { _wgConfig.value = it } }
             launch { prefs.vlessConfigFlow.collect { _vlessConfig.value = it } }
-            launch { prefs.xraySettingsFlow.collect { _xraySettings.value = it } }
+            launch { prefs.userXraySettingsFlow.collect { _xraySettings.value = it } }
             launch {
                 prefs.batteryNotificationDismissedFlow.collect {
                     _batteryNotificationDismissed.value = it
@@ -430,7 +451,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _autoLaunchSettings.value = it; updateAutoLaunchJob(it)
                 }
             }
-            launch { prefs.watchdogSettingsFlow.collect { _watchdogSettings.value = it } }
+            launch { prefs.userWatchdogSettingsFlow.collect { _watchdogSettings.value = it } }
 
             launch {
                 var isFirstEmission = true

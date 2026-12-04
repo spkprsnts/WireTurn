@@ -378,6 +378,8 @@ internal class SubscriptionParser(private val gson: Gson) {
         var subAnnounce: String? = null
         var subSupportUrl: String? = null
         var subWebPageUrl: String? = null
+        // "#vpn-enable: 1" and the rest of SubscriptionSettings' keys, as a bundle's "settings".
+        val subSettings = JsonObject()
 
         val profiles = mutableListOf<Profile>()
         var currentProfile: Profile? = null
@@ -635,6 +637,9 @@ internal class SubscriptionParser(private val gson: Gson) {
                             parseSubscriptionExpire(value)?.let { subExpiresAt = it }
                         }
                         "subscription-refill-date" -> parseRefillDate(value)?.let { subRefillAt = it }
+                        in com.wireturn.app.data.SubscriptionSettings.KEYS,
+                        com.wireturn.app.data.SubscriptionSettings.FALLBACK_URL ->
+                            subSettings.addProperty(key, value)
                     }
                 }
             }
@@ -653,7 +658,8 @@ internal class SubscriptionParser(private val gson: Gson) {
             refillAt = subRefillAt,
             announce = subAnnounce,
             supportUrl = subSupportUrl,
-            webPageUrl = subWebPageUrl
+            webPageUrl = subWebPageUrl,
+            settings = subSettings.takeIf { it.size() > 0 }
         )
     }
 
