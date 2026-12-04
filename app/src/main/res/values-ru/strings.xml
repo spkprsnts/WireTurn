@@ -604,6 +604,11 @@
     <string name="captcha_card_desc">Без неё туннель не подключится</string>
     <string name="captcha_partial_card_desc">Туннель работает, но не на всех соединениях. Пройдите проверку, чтобы вернуть остальные</string>
     <string name="captcha_card_action">Пройти</string>
+    <string name="vk_signin_card_title">Нужен вход в ВК</string>
+    <string name="vk_signin_card_desc">Профиль входит в звонки через аккаунт ВК</string>
+    <string name="vk_token_card_title">Нужен токен ВК</string>
+    <string name="vk_token_card_desc">CSQTT в режиме «Аккаунт ВК» работает по токену</string>
+    <string name="vk_signin_card_action">Войти</string>
     <string name="error_notification_title">Ошибка запуска</string>
     <string name="tile_active">Активен</string>
     <string name="tile_captcha">Капча!</string>

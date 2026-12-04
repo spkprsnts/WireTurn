@@ -1,0 +1,50 @@
+package com.wireturn.app.data
+
+import com.wireturn.app.data.kernel.CsqttConfig
+import com.wireturn.app.data.kernel.FreeTurnConfig
+import com.wireturn.app.data.kernel.QwdttConfig
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class VkSignInNeedTest {
+
+    private fun cfg(k: KernelConfig, defaultToken: String = "") =
+        ClientConfig(kernelConfig = k, defaultVkToken = defaultToken)
+
+    @Test
+    fun freeTurnOverVk_needsTheSession_directDoesNot() {
+        val vk = cfg(KernelConfig.FreeTurn(FreeTurnConfig()))
+        assertEquals(VkSignInNeed.Session, vk.vkSignInNeed(signedIn = false))
+        assertNull(vk.vkSignInNeed(signedIn = true))
+
+        val direct = cfg(KernelConfig.FreeTurn(FreeTurnConfig(provider = FreeTurnConfig.PROVIDER_DIRECT)))
+        assertNull(direct.vkSignInNeed(signedIn = false))
+    }
+
+    @Test
+    fun qwdtt_needsTheSessionOnlyInAccountMode() {
+        assertEquals(
+            VkSignInNeed.Session,
+            cfg(KernelConfig.Qwdtt(QwdttConfig(vkAccount = true))).vkSignInNeed(signedIn = false)
+        )
+        assertNull(cfg(KernelConfig.Qwdtt(QwdttConfig(vkAccount = true))).vkSignInNeed(signedIn = true))
+        assertNull(cfg(KernelConfig.Qwdtt(QwdttConfig(vkAccount = false))).vkSignInNeed(signedIn = false))
+    }
+
+    @Test
+    fun csqttAccount_needsATokenOfItsOwnOrTheSettings_notTheSession() {
+        val account = KernelConfig.Csqtt(CsqttConfig(vkAccount = true))
+        assertEquals(VkSignInNeed.Token, cfg(account).vkSignInNeed(signedIn = true))
+        assertNull(cfg(account, defaultToken = "shared").vkSignInNeed(signedIn = false))
+        assertNull(
+            cfg(KernelConfig.Csqtt(CsqttConfig(vkAccount = true, vkToken = "own"))).vkSignInNeed(signedIn = false)
+        )
+        assertNull(cfg(KernelConfig.Csqtt(CsqttConfig(vkAccount = false))).vkSignInNeed(signedIn = false))
+    }
+
+    @Test
+    fun otherKernels_needNothing() {
+        assertNull(cfg(KernelConfig.Turnable()).vkSignInNeed(signedIn = false))
+    }
+}

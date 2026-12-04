@@ -62,13 +62,17 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wireturn.app.CoreServiceState
 import com.wireturn.app.R
 import com.wireturn.app.VpnServiceState
 import com.wireturn.app.XrayServiceState
+import com.wireturn.app.data.VkSignInNeed
 import com.wireturn.app.data.XrayConfiguration
+import com.wireturn.app.data.vkSignInNeed
+import com.wireturn.app.ui.activities.kernel.VkLoginActivity
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ValidatorUtils
 import com.wireturn.app.ui.components.CoreToggleButton
@@ -132,6 +136,25 @@ fun HomeScreen(
     val activeXraySettings = xraySession?.settings ?: xraySettings
     val activeWgConfig = xraySession?.wg ?: wgConfig
     val activeVlessConfig = xraySession?.vless ?: vlessConfig
+
+    // The selected profile's missing VK sign-in/token - see vkSignInNeed. The session is the
+    // WebViews' cookie jar, which another screen may have changed: re-read on every resume.
+    var vkSignedIn by remember { mutableStateOf(VkLoginActivity.isSignedIn()) }
+    LifecycleResumeEffect(Unit) {
+        vkSignedIn = VkLoginActivity.isSignedIn()
+        onPauseOrDispose {}
+    }
+    val vkSignInNeed = clientConfig.vkSignInNeed(vkSignedIn)
+    val vkLoginLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        vkSignedIn = VkLoginActivity.isSignedIn()
+        // The settings' token, not the profile's: a subscription refresh would overwrite that one,
+        // and every CSQTT account profile without its own runs with this (withVkDefaults).
+        result.data?.getStringExtra(VkLoginActivity.EXTRA_TOKEN)?.takeIf { it.isNotBlank() }?.let {
+            viewModel.saveClientConfig(viewModel.clientConfig.value.copy(defaultVkToken = it.trim()))
+        }
+    }
 
     val isArchitectureSupported = viewModel.isArchitectureSupported
     val deviceArchitecture = viewModel.deviceArchitecture
@@ -478,6 +501,21 @@ fun HomeScreen(
                         ).apply {
                             putExtra("CAPTCHA_URL", url)
                             addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        }
+                    )
+                }
+            )
+
+            // --- Missing VK Sign-in ---
+            VkSignInCard(
+                need = vkSignInNeed,
+                onSignIn = { need ->
+                    HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                    vkLoginLauncher.launch(
+                        Intent(context, VkLoginActivity::class.java).apply {
+                            if (need == VkSignInNeed.Session) {
+                                putExtra(VkLoginActivity.EXTRA_SESSION_ONLY, true)
+                            }
                         }
                     )
                 }

@@ -1,0 +1,26 @@
+package com.wireturn.app.data
+
+/**
+ * What a profile still needs from VK before it can join a call, now that VK lets no anonymous
+ * guests in - shown on the home screen like a pending captcha, so a profile imported from a link
+ * or a subscription says so before the first connect fails on it.
+ */
+enum class VkSignInNeed {
+    /** The app WebViews' VK session: qWDTT's account mode, FreeTurn 5.0+ over VK. */
+    Session,
+
+    /** An access token: CSQTT's account mode, with none in the profile or the settings. */
+    Token
+}
+
+/** [signedIn]: VkLoginActivity.isSignedIn() - the session lives in the WebViews' cookie jar. */
+fun ClientConfig.vkSignInNeed(signedIn: Boolean): VkSignInNeed? = when (val k = kernelConfig) {
+    is KernelConfig.FreeTurn -> VkSignInNeed.Session.takeIf { !k.config.isDirect && !signedIn }
+    is KernelConfig.Qwdtt -> VkSignInNeed.Session.takeIf { k.config.vkAccount && !signedIn }
+    // withVkDefaults: a blank token runs with the settings' one.
+    is KernelConfig.Csqtt -> VkSignInNeed.Token.takeIf {
+        k.config.vkAccount &&
+                (withVkDefaults().kernelConfig as KernelConfig.Csqtt).config.profileToken().isEmpty()
+    }
+    else -> null
+}

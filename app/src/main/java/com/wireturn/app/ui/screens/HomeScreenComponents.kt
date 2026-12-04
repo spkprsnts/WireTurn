@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wireturn.app.CaptchaSession
 import com.wireturn.app.R
+import com.wireturn.app.data.VkSignInNeed
 import com.wireturn.app.domain.LocalAddresses
 import com.wireturn.app.domain.LocalInterfaceKind
 import com.wireturn.app.ui.ItemPosition
@@ -139,6 +140,67 @@ internal fun CaptchaCard(
                     ) {
                         Text(
                             stringResource(R.string.captcha_card_action),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// --- VK Sign-in Card ---
+// Like CaptchaCard: the selected profile can't join a VK call until this is done - see vkSignInNeed.
+@Composable
+internal fun VkSignInCard(
+    need: VkSignInNeed?,
+    onSignIn: (VkSignInNeed) -> Unit
+) {
+    var lastNeed by remember { mutableStateOf(need) }
+    if (need != null) lastNeed = need
+    val shown = need ?: lastNeed
+
+    AnimatedVisibility(
+        visible = need != null,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically()
+    ) {
+        val contentColor = MaterialTheme.colorScheme.onErrorContainer
+        val token = shown == VkSignInNeed.Token
+        SectionItem(
+            position = ItemPosition.Single,
+            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+            onClick = { shown?.let(onSignIn) },
+            modifier = Modifier.padding(top = 16.dp)
+        ) {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StandardLeadingIcon {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_vk),
+                            contentDescription = null,
+                            tint = contentColor
+                        )
+                    }
+                    LabelGroup(
+                        label = stringResource(if (token) R.string.vk_token_card_title else R.string.vk_signin_card_title),
+                        supportingText = stringResource(if (token) R.string.vk_token_card_desc else R.string.vk_signin_card_desc),
+                        labelColor = contentColor,
+                        supportingColor = contentColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Button(
+                        onClick = { shown?.let(onSignIn) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.vk_signin_card_action),
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
