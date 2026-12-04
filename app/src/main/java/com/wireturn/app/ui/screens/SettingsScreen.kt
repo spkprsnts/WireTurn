@@ -292,14 +292,14 @@ fun SettingsScreen(
             // What the selected profile's subscription sets here: shown, not editable - the
             // user's own values stay saved underneath.
             val subSettings = activeSubSettings?.settings
-            val waitForNetworkLock = subscriptionLockNote(activeSubSettings, subSettings?.waitForNetwork != null)
-            val eternalLock = subscriptionLockNote(activeSubSettings, subSettings?.watchdogEternal != null)
+            val waitForNetworkLock = subscriptionLockNote(activeSubSettings) { waitForNetwork != null }
+            val eternalLock = subscriptionLockNote(activeSubSettings) { watchdogEternal != null }
             val watchdogIntervalLock =
-                subscriptionLockNote(activeSubSettings, subSettings?.watchdogMaxInterval != null)
+                subscriptionLockNote(activeSubSettings) { watchdogMaxInterval != null }
             SectionGroup(title = stringResource(R.string.network_settings_title)) {
                 SectionItem(
                     position = ItemPosition.Top,
-                    enabled = waitForNetworkLock == null,
+                    lockedBy = waitForNetworkLock,
                     onClick = {
                         val next = !waitForNetwork
                         HapticUtil.perform(
@@ -311,10 +311,9 @@ fun SettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.wait_for_network_title),
-                        supportingText = waitForNetworkLock ?: stringResource(R.string.wait_for_network_desc),
+                        supportingText = stringResource(R.string.wait_for_network_desc),
                         checked = subSettings?.waitForNetwork ?: waitForNetwork,
-                        onCheckedChange = { viewModel.setWaitForNetwork(it) },
-                        enabled = waitForNetworkLock == null
+                        onCheckedChange = { viewModel.setWaitForNetwork(it) }
                     )
                 }
 
@@ -369,7 +368,7 @@ fun SettingsScreen(
                 val eternalShown = subSettings?.watchdogEternal ?: watchdogSettings.eternal
                 SectionItem(
                     position = if (eternalShown) ItemPosition.Top else ItemPosition.Single,
-                    enabled = eternalLock == null,
+                    lockedBy = eternalLock,
                     onClick = {
                         val next = !watchdogSettings.eternal
                         HapticUtil.perform(
@@ -385,9 +384,8 @@ fun SettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.settings_eternal_watchdog_title),
-                        supportingText = eternalLock ?: stringResource(R.string.settings_eternal_watchdog_desc),
+                        supportingText = stringResource(R.string.settings_eternal_watchdog_desc),
                         checked = eternalShown,
-                        enabled = eternalLock == null,
                         onCheckedChange = {
                             viewModel.updateWatchdogSettings(
                                 viewModel.watchdogSettings.value.copy(
@@ -400,19 +398,17 @@ fun SettingsScreen(
 
                 ExpandableSection(visible = eternalShown) {
                     SectionGroup {
-                        SectionItem(position = ItemPosition.Bottom, enabled = watchdogIntervalLock == null) {
+                        SectionItem(position = ItemPosition.Bottom, lockedBy = watchdogIntervalLock) {
                             TextFieldRow(
                                 label = stringResource(R.string.settings_eternal_watchdog_interval),
                                 value = subSettings?.watchdogMaxInterval?.toString() ?: localWatchdogInterval,
                                 inputTransformation = DigitsInput,
                                 onValueChange = {
-                                    if (watchdogIntervalLock == null) localWatchdogInterval = it.filter(Char::isDigit)
+                                    localWatchdogInterval = it.filter(Char::isDigit)
                                 },
-                                supportingText = watchdogIntervalLock
-                                    ?: stringResource(R.string.settings_eternal_watchdog_interval_desc),
-                                isError = watchdogIntervalLock == null && !isWatchdogIntervalValid &&
+                                supportingText = stringResource(R.string.settings_eternal_watchdog_interval_desc),
+                                isError = !isWatchdogIntervalValid &&
                                         localWatchdogInterval.isNotBlank(),
-                                enabled = watchdogIntervalLock == null,
                                 placeholder = WatchdogSettings.DEFAULT_MAX_INTERVAL_MINUTES.toString(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                             )

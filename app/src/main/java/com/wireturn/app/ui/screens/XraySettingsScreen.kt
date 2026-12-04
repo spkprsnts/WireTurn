@@ -347,27 +347,25 @@ fun XraySettingsScreen(
             val shown = remember(currentXraySettings, sub) {
                 sub?.applyTo(currentXraySettings) ?: currentXraySettings
             }
-            // Routing off, or a routing profile: the routes (and the presets/import that write
-            // them); the profile's DNS and FakeDNS only when it carries them.
-            val routeProfile = sub?.effectiveRouting
             // A profile's own Xray config wins over both: vless-client runs its routing, DNS and
             // fragmentation instead (see XrayService).
             val profileLock = activeXrayConfigProfile?.let {
                 stringResource(R.string.xray_settings_profile_lock, it.profileName)
             }
-            val routingLock = profileLock ?: subscriptionLockNote(
-                activeSubscriptionSettings,
-                sub?.routingEnabled == false || routeProfile != null
-            )
+            // Routing off, or a routing profile: the routes (and the presets/import that write
+            // them); the profile's DNS and FakeDNS only when it carries them.
+            val routingLock = profileLock ?: subscriptionLockNote(activeSubscriptionSettings) {
+                routingEnabled == false || effectiveRouting != null
+            }
             val dnsLock = profileLock?.takeIf { activeXrayConfigProfile?.hasDns == true }
-                ?: subscriptionLockNote(activeSubscriptionSettings, routeProfile?.remoteDnsIp != null)
-            val fakeDnsLock = subscriptionLockNote(activeSubscriptionSettings, routeProfile?.fakeDns != null)
-            val reloadLock = subscriptionLockNote(activeSubscriptionSettings, sub?.reloadOnNetworkChange != null)
+                ?: subscriptionLockNote(activeSubscriptionSettings) { effectiveRouting?.remoteDnsIp != null }
+            val fakeDnsLock = subscriptionLockNote(activeSubscriptionSettings) { effectiveRouting?.fakeDns != null }
+            val reloadLock = subscriptionLockNote(activeSubscriptionSettings) { reloadOnNetworkChange != null }
             val fragmentLock = profileLock
-                ?: subscriptionLockNote(activeSubscriptionSettings, sub?.fragment != null)
-            val dpiBypassLock = subscriptionLockNote(activeSubscriptionSettings, sub?.dpiBypass != null)
-            val dpiArgsLock = subscriptionLockNote(activeSubscriptionSettings, sub?.dpiBypassArgs != null)
-            val dpiRouteLock = subscriptionLockNote(activeSubscriptionSettings, sub?.dpiBypassRoute != null)
+                ?: subscriptionLockNote(activeSubscriptionSettings) { fragment != null }
+            val dpiBypassLock = subscriptionLockNote(activeSubscriptionSettings) { dpiBypass != null }
+            val dpiArgsLock = subscriptionLockNote(activeSubscriptionSettings) { dpiBypassArgs != null }
+            val dpiRouteLock = subscriptionLockNote(activeSubscriptionSettings) { dpiBypassRoute != null }
             SectionGroup(title = stringResource(R.string.xray_settings_group_connection)) {
                 SectionItem(position = ItemPosition.Top) {
                     TextFieldRow(
@@ -396,7 +394,7 @@ fun XraySettingsScreen(
                 }
 
                 SectionItem(
-                    enabled = reloadLock == null,
+                    lockedBy = reloadLock,
                     onClick = {
                         reloadOnNetworkChange = !reloadOnNetworkChange
                         HapticUtil.perform(
@@ -407,11 +405,9 @@ fun XraySettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.xray_settings_reload_on_network_change_label),
-                        supportingText = reloadLock
-                            ?: stringResource(R.string.xray_settings_reload_on_network_change_desc),
+                        supportingText = stringResource(R.string.xray_settings_reload_on_network_change_desc),
                         checked = shown.reloadOnNetworkChange,
                         onCheckedChange = { reloadOnNetworkChange = it },
-                        enabled = reloadLock == null,
                         isModified = reloadOnNetworkChange != initialXraySettings.reloadOnNetworkChange
                     )
                 }
@@ -467,15 +463,14 @@ fun XraySettingsScreen(
             }
 
             SectionGroup(title = stringResource(R.string.xray_settings_group_dns)) {
-                SectionItem(position = ItemPosition.Top, enabled = dnsLock == null) {
+                SectionItem(position = ItemPosition.Top, lockedBy = dnsLock) {
                     TextFieldRow(
                         label = stringResource(R.string.xray_settings_dns_label),
                         value = shown.dns.redact(privacyMode),
-                        onValueChange = { if (!privacyMode && dnsLock == null) dns = it },
+                        onValueChange = { if (!privacyMode) dns = it },
                         placeholder = XraySettings.DEFAULT_DNS,
-                        supportingText = dnsLock ?: stringResource(R.string.xray_settings_dns_desc),
+                        supportingText = stringResource(R.string.xray_settings_dns_desc),
                         readOnly = privacyMode,
-                        enabled = dnsLock == null,
                         isModified = dns != initialXraySettings.dns,
                         privacyMode = privacyMode,
                         singleLine = false,
@@ -486,7 +481,7 @@ fun XraySettingsScreen(
 
                 SectionItem(
                     position = ItemPosition.Bottom,
-                    enabled = fakeDnsLock == null,
+                    lockedBy = fakeDnsLock,
                     onClick = {
                         fakeDns = !fakeDns
                         HapticUtil.perform(
@@ -497,10 +492,9 @@ fun XraySettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.xray_settings_fakedns_label),
-                        supportingText = fakeDnsLock ?: stringResource(R.string.xray_settings_fakedns_desc),
+                        supportingText = stringResource(R.string.xray_settings_fakedns_desc),
                         checked = shown.fakeDns,
                         onCheckedChange = { fakeDns = it },
-                        enabled = fakeDnsLock == null,
                         isModified = fakeDns != initialXraySettings.fakeDns
                     )
                 }
@@ -601,7 +595,7 @@ fun XraySettingsScreen(
 
                 SectionItem(
                     position = ItemPosition.Middle,
-                    enabled = routingLock == null,
+                    lockedBy = routingLock,
                     onClick = {
                         if (privacyMode) return@SectionItem
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -618,7 +612,7 @@ fun XraySettingsScreen(
                         }
                         LabelGroup(
                             label = stringResource(R.string.routing_presets_title),
-                            supportingText = routingLock ?: RoutingPreset.matching(routeDirect)
+                            supportingText = RoutingPreset.matching(routeDirect)
                                 ?.let { stringResource(it.labelRes) }
                                 ?: stringResource(R.string.routing_preset_custom),
                             modifier = Modifier.weight(1f)
@@ -628,7 +622,7 @@ fun XraySettingsScreen(
 
                 SectionItem(
                     position = ItemPosition.Middle,
-                    enabled = routingLock == null,
+                    lockedBy = routingLock,
                     onClick = {
                         if (privacyMode) return@SectionItem
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -645,21 +639,20 @@ fun XraySettingsScreen(
                         }
                         LabelGroup(
                             label = stringResource(R.string.routing_import_title),
-                            supportingText = routingLock ?: stringResource(R.string.routing_import_desc),
+                            supportingText = stringResource(R.string.routing_import_desc),
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
 
-                SectionItem(position = ItemPosition.Middle, enabled = routingLock == null) {
+                SectionItem(position = ItemPosition.Middle, lockedBy = routingLock) {
                     TextFieldRow(
                         label = stringResource(R.string.xray_settings_route_direct_label),
                         value = shown.routeDirect.redact(privacyMode),
-                        onValueChange = { if (!privacyMode && routingLock == null) routeDirect = it },
+                        onValueChange = { if (!privacyMode) routeDirect = it },
                         placeholder = stringResource(R.string.xray_settings_route_direct_placeholder),
-                        supportingText = routingLock ?: stringResource(R.string.xray_settings_route_direct_desc),
+                        supportingText = stringResource(R.string.xray_settings_route_direct_desc),
                         readOnly = privacyMode,
-                        enabled = routingLock == null,
                         isModified = routeDirect != initialXraySettings.routeDirect,
                         privacyMode = privacyMode,
                         singleLine = false,
@@ -668,15 +661,14 @@ fun XraySettingsScreen(
                     )
                 }
 
-                SectionItem(position = ItemPosition.Bottom, enabled = routingLock == null) {
+                SectionItem(position = ItemPosition.Bottom, lockedBy = routingLock) {
                     TextFieldRow(
                         label = stringResource(R.string.xray_settings_route_block_label),
                         value = shown.routeBlock.redact(privacyMode),
-                        onValueChange = { if (!privacyMode && routingLock == null) routeBlock = it },
+                        onValueChange = { if (!privacyMode) routeBlock = it },
                         placeholder = stringResource(R.string.xray_settings_route_block_placeholder),
-                        supportingText = routingLock ?: stringResource(R.string.xray_settings_route_block_desc),
+                        supportingText = stringResource(R.string.xray_settings_route_block_desc),
                         readOnly = privacyMode,
-                        enabled = routingLock == null,
                         isModified = routeBlock != initialXraySettings.routeBlock,
                         privacyMode = privacyMode,
                         singleLine = false,
@@ -689,7 +681,7 @@ fun XraySettingsScreen(
             SectionGroup(title = stringResource(R.string.xray_settings_group_dpi)) {
                 SectionItem(
                     position = ItemPosition.Top,
-                    enabled = fragmentLock == null,
+                    lockedBy = fragmentLock,
                     onClick = {
                         fragment = !fragment
                         HapticUtil.perform(
@@ -700,17 +692,16 @@ fun XraySettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.xray_settings_fragment_label),
-                        supportingText = fragmentLock ?: stringResource(R.string.xray_settings_fragment_desc),
+                        supportingText = stringResource(R.string.xray_settings_fragment_desc),
                         checked = shown.fragment,
                         onCheckedChange = { fragment = it },
-                        enabled = fragmentLock == null,
                         isModified = fragment != initialXraySettings.fragment
                     )
                 }
 
                 SectionItem(
                     position = if (shown.dpiBypass) ItemPosition.Middle else ItemPosition.Bottom,
-                    enabled = dpiBypassLock == null,
+                    lockedBy = dpiBypassLock,
                     onClick = {
                         dpiBypass = !dpiBypass
                         HapticUtil.perform(
@@ -721,40 +712,35 @@ fun XraySettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.xray_settings_byedpi_label),
-                        supportingText = dpiBypassLock ?: stringResource(R.string.xray_settings_byedpi_desc),
+                        supportingText = stringResource(R.string.xray_settings_byedpi_desc),
                         checked = shown.dpiBypass,
                         onCheckedChange = { dpiBypass = it },
-                        enabled = dpiBypassLock == null,
                         isModified = dpiBypass != initialXraySettings.dpiBypass
                     )
                 }
 
                 ExpandableSection(visible = shown.dpiBypass) {
                     Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                        SectionItem(position = ItemPosition.Middle, enabled = dpiRouteLock == null) {
+                        SectionItem(position = ItemPosition.Middle, lockedBy = dpiRouteLock) {
                             TextFieldRow(
                                 label = stringResource(R.string.xray_settings_byedpi_route_label),
                                 value = shown.dpiBypassRoute,
-                                onValueChange = { if (dpiRouteLock == null) dpiBypassRoute = it },
+                                onValueChange = { dpiBypassRoute = it },
                                 placeholder = stringResource(R.string.xray_settings_byedpi_route_placeholder),
-                                supportingText = dpiRouteLock
-                                    ?: stringResource(R.string.xray_settings_byedpi_route_desc),
-                                enabled = dpiRouteLock == null,
+                                supportingText = stringResource(R.string.xray_settings_byedpi_route_desc),
                                 isModified = dpiBypassRoute != initialXraySettings.dpiBypassRoute,
                                 singleLine = false,
                                 minLines = 1,
                                 maxLines = 5
                             )
                         }
-                        SectionItem(position = ItemPosition.Middle, enabled = dpiArgsLock == null) {
+                        SectionItem(position = ItemPosition.Middle, lockedBy = dpiArgsLock) {
                             TextFieldRow(
                                 label = stringResource(R.string.xray_settings_byedpi_args_label),
                                 value = shown.dpiBypassArgs,
-                                onValueChange = { if (dpiArgsLock == null) dpiBypassArgs = it },
+                                onValueChange = { dpiBypassArgs = it },
                                 placeholder = ByeDpi.DEFAULT_ARGS,
-                                supportingText = dpiArgsLock
-                                    ?: stringResource(R.string.xray_settings_byedpi_args_desc),
-                                enabled = dpiArgsLock == null,
+                                supportingText = stringResource(R.string.xray_settings_byedpi_args_desc),
                                 isModified = dpiBypassArgs != initialXraySettings.dpiBypassArgs,
                                 singleLine = false,
                                 minLines = 1,

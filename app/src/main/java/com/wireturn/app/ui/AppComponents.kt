@@ -88,6 +88,14 @@ val LocalSettingsInteractionSource = compositionLocalOf<MutableInteractionSource
  */
 val LocalSectionToggle = compositionLocalOf<((Boolean?) -> Unit)?> { null }
 
+/**
+ * Provided by a [SectionItem] locked by something else (lockedBy - a subscription's settings, a
+ * profile's own config): the note why. A [LabelGroup] (a [SwitchRow]'s too), [TextFieldRow] or
+ * [LabeledButtonGroup] inside shows it in place of its description; switches and fields take no
+ * input (a button group's buttons are the caller's to disable). null in an item that isn't locked.
+ */
+val LocalSectionLock = compositionLocalOf<String?> { null }
+
 // The role and state a clickable item announces for the switch row it holds, if any.
 private fun Modifier.switchSemantics(checked: Boolean?): Modifier =
     if (checked == null) this
@@ -284,6 +292,8 @@ fun LabelGroup(
     labelPrefix: String? = null,
     supportingSingleLine: Boolean = false
 ) {
+    // In a locked item: why, in place of the description (see LocalSectionLock).
+    val supportingText = LocalSectionLock.current ?: supportingText
     Column(modifier = modifier, verticalArrangement = Arrangement.Center) {
         RowLabel(
             text = label,
@@ -426,8 +436,11 @@ fun SectionItem(
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
+    // Shown, not editable, and why (see LocalSectionLock): disabled, the note under its row.
+    lockedBy: String? = null,
     content: @Composable () -> Unit
 ) {
+    val enabled = enabled && lockedBy == null
     val isTop = position == ItemPosition.Top || position == ItemPosition.Single
     val isBottom = position == ItemPosition.Bottom || position == ItemPosition.Single
 
@@ -474,7 +487,10 @@ fun SectionItem(
         .fillMaxWidth()
         .heightIn(min = 72.dp)
 
-    CompositionLocalProvider(LocalSettingsInteractionSource provides internalInteractionSource) {
+    CompositionLocalProvider(
+        LocalSettingsInteractionSource provides internalInteractionSource,
+        LocalSectionLock provides lockedBy
+    ) {
         if (onClick != null) {
             var switchChecked by remember { mutableStateOf<Boolean?>(null) }
             val reportSwitch = remember { { checked: Boolean? -> switchChecked = checked } }

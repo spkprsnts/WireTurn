@@ -285,7 +285,8 @@ fun LabeledButtonGroup(
             },
             content = content
         )
-        SupportingText(text = supportingText)
+        // In a locked item: why, in place of the description (see LocalSectionLock).
+        SupportingText(text = LocalSectionLock.current ?: supportingText)
     }
 }
 
@@ -386,6 +387,8 @@ fun SwitchRow(
     labelPrefix: String? = null,
     supportingSingleLine: Boolean = false
 ) {
+    // In a locked item: no input - its LabelGroup shows why (see LocalSectionLock).
+    val enabled = enabled && LocalSectionLock.current == null
     val parentInteractionSource = LocalSettingsInteractionSource.current
     val internalInteractionSource =
         interactionSource ?: parentInteractionSource ?: remember { MutableInteractionSource() }
@@ -529,6 +532,12 @@ fun TextFieldRow(
     // takes no focus or input.
     enabled: Boolean = true
 ) {
+    // In a locked item: its note, no input and no error (see LocalSectionLock).
+    val lock = LocalSectionLock.current
+    val enabled = enabled && lock == null
+    val supportingText = lock ?: supportingText
+    val isError = isError && lock == null
+    val onValueChange: (String) -> Unit = if (lock == null) onValueChange else { _ -> }
     val context = LocalContext.current
     val state = rememberSyncedTextFieldState(value, onValueChange)
     var secretRevealed by rememberSaveable { mutableStateOf(false) }

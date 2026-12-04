@@ -191,9 +191,9 @@ fun VpnSettingsScreen(
         ) {
             // What the selected profile's subscription sets here: shown, not editable.
             val subSettings = activeSubscriptionSettings?.settings
-            val ipv6Lock = subscriptionLockNote(activeSubscriptionSettings, subSettings?.ipv6 != null)
+            val ipv6Lock = subscriptionLockNote(activeSubscriptionSettings) { ipv6 != null }
             val bypassLanLock =
-                subscriptionLockNote(activeSubscriptionSettings, subSettings?.bypassLan != null)
+                subscriptionLockNote(activeSubscriptionSettings) { bypassLan != null }
             SectionGroup {
                 SectionItem(position = ItemPosition.Top) {
                     TextFieldRow(
@@ -214,7 +214,7 @@ fun VpnSettingsScreen(
                 }
 
                 SectionItem(
-                    enabled = ipv6Lock == null,
+                    lockedBy = ipv6Lock,
                     onClick = {
                         ipv6 = !ipv6
                         HapticUtil.perform(
@@ -225,16 +225,15 @@ fun VpnSettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.vpn_settings_ipv6_label),
-                        supportingText = ipv6Lock ?: stringResource(R.string.vpn_settings_ipv6_desc),
+                        supportingText = stringResource(R.string.vpn_settings_ipv6_desc),
                         checked = subSettings?.ipv6 ?: ipv6,
                         onCheckedChange = { ipv6 = it },
-                        enabled = ipv6Lock == null,
                         isModified = ipv6 != initialVpnSettings.ipv6
                     )
                 }
 
                 SectionItem(
-                    enabled = bypassLanLock == null,
+                    lockedBy = bypassLanLock,
                     onClick = {
                         bypassLan = !bypassLan
                         HapticUtil.perform(
@@ -245,10 +244,9 @@ fun VpnSettingsScreen(
                 ) {
                     SwitchRow(
                         label = stringResource(R.string.vpn_settings_bypass_lan_label),
-                        supportingText = bypassLanLock ?: stringResource(R.string.vpn_settings_bypass_lan_desc),
+                        supportingText = stringResource(R.string.vpn_settings_bypass_lan_desc),
                         checked = subSettings?.bypassLan ?: bypassLan,
                         onCheckedChange = { bypassLan = it },
-                        enabled = bypassLanLock == null,
                         isModified = bypassLan != initialVpnSettings.bypassLan
                     )
                 }

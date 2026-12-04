@@ -141,7 +141,7 @@ fun AppExceptionsScreen(
     // filter switch and include/bypass) and the list. The user's own stay saved underneath.
     val subSettings = activeSubSettings?.settings
     val shownVpn = subSettings?.applyTo(vpnSettings) ?: vpnSettings
-    val modeLock = subscriptionLockNote(activeSubSettings, subSettings?.perAppMode != null)
+    val modeLock = subscriptionLockNote(activeSubSettings) { perAppMode != null }
     val listLocked = subSettings?.perAppList != null
     // The shown list: the clear/import actions that would write it are off while it's locked.
     val excludedApps = shownVpn.excludedApps
@@ -470,13 +470,12 @@ fun AppExceptionsScreen(
 
                             SectionItem(
                                 position = ItemPosition.Single,
-                                enabled = modeLock == null,
+                                lockedBy = modeLock,
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             ) {
                                 LabeledButtonGroup(
                                     label = stringResource(R.string.bypass_mode),
-                                    supportingText = modeLock
-                                        ?: if (shownVpn.bypassMode) stringResource(R.string.vpn_mode_bypass_desc)
+                                    supportingText = if (shownVpn.bypassMode) stringResource(R.string.vpn_mode_bypass_desc)
                                         else stringResource(R.string.vpn_mode_include_desc)
                                 ) {
                                     selectableButtonItem(

@@ -73,11 +73,11 @@ fun SubscriptionSettingsConsentDialog(
 }
 
 /**
- * The note under a settings item the selected profile's subscription sets ([setsIt]), in place
- * of its description - null when it doesn't. Such an item shows the subscription's value and
- * takes no input; the screen keeps the user's own in its state and saves that as before.
+ * The note for a settings item the selected profile's subscription sets ([setsIt]) - its
+ * SectionItem's lockedBy - or null when it doesn't. Such an item shows the subscription's value
+ * and takes no input; the screen keeps the user's own in its state and saves that as before.
  */
 @Composable
-fun subscriptionLockNote(active: ActiveSubscriptionSettings?, setsIt: Boolean): String? =
-    if (setsIt && active != null) stringResource(R.string.sub_settings_locked, active.subscriptionName)
+fun subscriptionLockNote(active: ActiveSubscriptionSettings?, setsIt: SubscriptionSettings.() -> Boolean): String? =
+    if (active != null && active.settings.setsIt()) stringResource(R.string.sub_settings_locked, active.subscriptionName)
     else null
