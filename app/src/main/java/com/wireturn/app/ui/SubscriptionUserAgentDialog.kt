@@ -96,6 +96,7 @@ fun SubscriptionUserAgentDialog(
             val supporting = when {
                 option.isCustom -> if (isCustomCurrent) normalized.orEmpty()
                 else stringResource(R.string.subscription_ua_custom_desc)
+
                 option.value == SubscriptionUserAgents.AUTO -> stringResource(R.string.subscription_ua_auto_desc)
                 option.value == SubscriptionUserAgents.WIRETURN -> stringResource(R.string.subscription_ua_wireturn_desc)
                 option.value == SubscriptionUserAgents.INCY -> stringResource(R.string.subscription_ua_incy_desc)

@@ -245,7 +245,8 @@ fun TurnableConfigScreen(
                                                 ?: ""
                                         val parsed = TurnableConfig.parse(text)
                                         if (parsed != null) {
-                                            config = parsed.copy(manualCaptcha = config.manualCaptcha)
+                                            config =
+                                                parsed.copy(manualCaptcha = config.manualCaptcha)
                                             context.showExclusiveToast(importSuccessMessage)
                                         } else if (text.isNotBlank()) {
                                             context.showExclusiveToast(importErrorMessage)

@@ -56,7 +56,10 @@ class XrayLinkTester(private val context: Context) {
                 useCustomCerts = useCustomCerts,
                 concurrency = concurrency,
                 // One link per line - a link never contains a line break, so the indexes line up.
-                input = links.joinToString("\n", postfix = "\n") { (it.value as Target.Link).link.trim() }
+                input = links.joinToString(
+                    "\n",
+                    postfix = "\n"
+                ) { (it.value as Target.Link).link.trim() }
             ) { i, result -> onResult(links[i].index, result) }
         }
         if (configs.isNotEmpty()) {
@@ -74,7 +77,11 @@ class XrayLinkTester(private val context: Context) {
                 fragment = false,
                 useCustomCerts = useCustomCerts,
                 concurrency = concurrency,
-                input = valid.joinToString(",", prefix = "[", postfix = "]") { (it.value as Target.Config).json }
+                input = valid.joinToString(
+                    ",",
+                    prefix = "[",
+                    postfix = "]"
+                ) { (it.value as Target.Config).json }
             ) { i, result -> onResult(valid[i].index, result) }
         }
     }

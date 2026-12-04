@@ -719,10 +719,18 @@ internal fun DeepLinkImportDialogs(
             val referrerHost = pendingDeepLink?.referrerHost
             AlertDialog(
                 onDismissRequest = { dismissDeepLink() },
-                icon = { Icon(painterResource(R.drawable.settings_24px), contentDescription = null) },
+                icon = {
+                    Icon(
+                        painterResource(R.drawable.settings_24px),
+                        contentDescription = null
+                    )
+                },
                 title = {
                     Text(
-                        if (referrerHost != null) stringResource(R.string.deep_link_settings_title_with_site, referrerHost)
+                        if (referrerHost != null) stringResource(
+                            R.string.deep_link_settings_title_with_site,
+                            referrerHost
+                        )
                         else stringResource(R.string.deep_link_settings_title)
                     )
                 },

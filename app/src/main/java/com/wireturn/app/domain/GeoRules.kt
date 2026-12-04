@@ -25,10 +25,14 @@ object GeoRules {
      * already in [custom] - or a new custom source (true), to be added to the list. Null when it
      * names none.
      */
-    fun sourceFor(profile: RoutingProfile, custom: List<GeoResourceSet>): Pair<GeoResourceSet, Boolean>? {
+    fun sourceFor(
+        profile: RoutingProfile,
+        custom: List<GeoResourceSet>
+    ): Pair<GeoResourceSet, Boolean>? {
         val geoip = profile.geoipUrl ?: return null
         val geosite = profile.geositeUrl ?: return null
-        fun same(a: String, b: String) = a.trim().trimEnd('/').equals(b.trim().trimEnd('/'), ignoreCase = true)
+        fun same(a: String, b: String) =
+            a.trim().trimEnd('/').equals(b.trim().trimEnd('/'), ignoreCase = true)
         (GeoResourceSet.BUILT_IN + custom)
             .find { same(it.geoipUrl, geoip) && same(it.geositeUrl, geosite) }
             ?.let { return it to false }

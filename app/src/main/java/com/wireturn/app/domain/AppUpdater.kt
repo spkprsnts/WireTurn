@@ -233,7 +233,8 @@ class AppUpdater(private val context: Context) {
     private fun launch(launcher: Context, intent: Intent) {
         // Compose's LocalContext may wrap the Activity (a themed ContextWrapper).
         var activity: Context? = launcher
-        while (activity is android.content.ContextWrapper && activity !is Activity) activity = activity.baseContext
+        while (activity is android.content.ContextWrapper && activity !is Activity) activity =
+            activity.baseContext
         val starter = activity as? Activity ?: launcher
         if (starter !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
@@ -360,8 +361,10 @@ class AppUpdater(private val context: Context) {
         private var latestApkUrl: String? = null
         private var lastCheckTime = 0L
         private var activeJob: Job? = null
+
         // The unknown-sources screen was opened for an install - see resumePendingInstall.
-        @Volatile private var pendingInstall = false
+        @Volatile
+        private var pendingInstall = false
 
         fun isNewer(remote: String, current: String, remoteBody: String = ""): Boolean {
             // "1.0.2-unstable" -> [1, 0, 2]

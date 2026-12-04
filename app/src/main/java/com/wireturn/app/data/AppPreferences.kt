@@ -190,6 +190,7 @@ class AppPreferences(val context: Context) {
         .distinctUntilChanged()
 
     val dynamicThemeFlow: Flow<Boolean> = appCtx.internalDataStore.data.mapPref(DYNAMIC_THEME, true)
+
     // The user's own, as the settings screens edit them. What runs is vpnSettingsFlow: these
     // with the selected profile's subscription's settings over them (activeSubscriptionSettingsFlow).
     val userVpnSettingsFlow: Flow<VpnSettings> = appCtx.internalDataStore.data
@@ -214,6 +215,7 @@ class AppPreferences(val context: Context) {
         appCtx.internalDataStore.data.mapPref(APPS_EXCLUSION_HINT_SHOWN, false)
     val allowUnstableUpdatesFlow: Flow<Boolean> =
         appCtx.internalDataStore.data.mapPref(ALLOW_UNSTABLE_UPDATES, false)
+
     // See userVpnSettingsFlow: what runs is waitForNetworkFlow.
     val userWaitForNetworkFlow: Flow<Boolean> =
         appCtx.internalDataStore.data.mapPref(WAIT_FOR_NETWORK, true)

@@ -32,9 +32,12 @@ internal object VkApiJoin {
     private const val TOKEN_RETRY_MS = 5 * 60_000L
 
     // The web token, kept for a while - every call link and every refresh would ask for it again.
-    @Volatile private var cachedToken: String? = null
-    @Volatile private var cachedTokenAt = 0L
-    @Volatile private var tokenFailedAt = 0L
+    @Volatile
+    private var cachedToken: String? = null
+    @Volatile
+    private var cachedTokenAt = 0L
+    @Volatile
+    private var tokenFailedAt = 0L
 
     /** Drops the cached web token and the retry gap - the WebViews' VK account changed. */
     fun forgetToken() {
@@ -42,62 +45,65 @@ internal object VkApiJoin {
         tokenFailedAt = 0L
     }
 
-    suspend fun join(context: Context, hash: String): Result<VkTurnCreds> = withContext(Dispatchers.IO) {
-        runCatching {
-            val ua = WebSettings.getDefaultUserAgent(context).replace("; wv)", ")")
-            val token = token(ua) ?: error("no VK web token - signed out of VK?")
+    suspend fun join(context: Context, hash: String): Result<VkTurnCreds> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val ua = WebSettings.getDefaultUserAgent(context).replace("; wv)", ")")
+                val token = token(ua) ?: error("no VK web token - signed out of VK?")
 
-            val call = post(
-                "https://api.vk.ru/method/messages.getCallToken?v=$API_VERSION",
-                mapOf("access_token" to token), ua
-            )
-            apiError(call)?.let {
-                // A token VK no longer takes: the next ask gets a fresh one.
-                cachedToken = null
-                error("getCallToken: $it")
+                val call = post(
+                    "https://api.vk.ru/method/messages.getCallToken?v=$API_VERSION",
+                    mapOf("access_token" to token), ua
+                )
+                apiError(call)?.let {
+                    // A token VK no longer takes: the next ask gets a fresh one.
+                    cachedToken = null
+                    error("getCallToken: $it")
+                }
+                val callResp = call.optJSONObject("response") ?: error("getCallToken: no response")
+                val callToken =
+                    callResp.optString("token").ifBlank { error("getCallToken: no token") }
+                val endpoint = okEndpoint(callResp.optString("api_base_url"))
+
+                val sessionData = JSONObject()
+                    .put("version", 3)
+                    .put("device_id", deviceId(context, hash))
+                    .put("client_version", 1.1)
+                    .put("client_type", "SDK_JS")
+                    .put("auth_token", callToken)
+                    .toString()
+                val login = post(
+                    endpoint,
+                    mapOf(
+                        "session_data" to sessionData,
+                        "method" to "auth.anonymLogin",
+                        "format" to "JSON",
+                        "application_key" to OK_APP_KEY
+                    ),
+                    ua
+                )
+                apiError(login)?.let { error("anonymLogin: $it") }
+                val sessionKey =
+                    login.optString("session_key").ifBlank { error("anonymLogin: no session_key") }
+
+                val joined = post(
+                    endpoint,
+                    mapOf(
+                        "joinLink" to hash,
+                        "isVideo" to "false",
+                        "protocolVersion" to "5",
+                        "capabilities" to "2F7F",
+                        "method" to "vchat.joinConversationByLink",
+                        "format" to "JSON",
+                        "application_key" to OK_APP_KEY,
+                        "session_key" to sessionKey
+                    ),
+                    ua
+                )
+                apiError(joined)?.let { error("join: $it") }
+                parseTurn(joined.optJSONObject("turn_server")) ?: error("join: no turn_server")
             }
-            val callResp = call.optJSONObject("response") ?: error("getCallToken: no response")
-            val callToken = callResp.optString("token").ifBlank { error("getCallToken: no token") }
-            val endpoint = okEndpoint(callResp.optString("api_base_url"))
-
-            val sessionData = JSONObject()
-                .put("version", 3)
-                .put("device_id", deviceId(context, hash))
-                .put("client_version", 1.1)
-                .put("client_type", "SDK_JS")
-                .put("auth_token", callToken)
-                .toString()
-            val login = post(
-                endpoint,
-                mapOf(
-                    "session_data" to sessionData,
-                    "method" to "auth.anonymLogin",
-                    "format" to "JSON",
-                    "application_key" to OK_APP_KEY
-                ),
-                ua
-            )
-            apiError(login)?.let { error("anonymLogin: $it") }
-            val sessionKey = login.optString("session_key").ifBlank { error("anonymLogin: no session_key") }
-
-            val joined = post(
-                endpoint,
-                mapOf(
-                    "joinLink" to hash,
-                    "isVideo" to "false",
-                    "protocolVersion" to "5",
-                    "capabilities" to "2F7F",
-                    "method" to "vchat.joinConversationByLink",
-                    "format" to "JSON",
-                    "application_key" to OK_APP_KEY,
-                    "session_key" to sessionKey
-                ),
-                ua
-            )
-            apiError(joined)?.let { error("join: $it") }
-            parseTurn(joined.optJSONObject("turn_server")) ?: error("join: no turn_server")
         }
-    }
 
     private fun token(ua: String): String? {
         val now = SystemClock.elapsedRealtime()
@@ -180,7 +186,8 @@ internal object VkApiJoin {
             connection.setRequestProperty("Referer", "$origin/")
             cookie?.let { connection.setRequestProperty("Cookie", it) }
             connection.outputStream.use { it.write(body) }
-            val stream = if (connection.responseCode < 400) connection.inputStream else connection.errorStream
+            val stream =
+                if (connection.responseCode < 400) connection.inputStream else connection.errorStream
             val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             return runCatching { JSONObject(text) }.getOrElse { error("not JSON (HTTP ${connection.responseCode})") }
         } finally {
@@ -190,7 +197,8 @@ internal object VkApiJoin {
 
     /** VK's or OK's error as "code message", with any token in it cut out. */
     fun apiError(json: JSONObject): String? {
-        val raw = json.optJSONObject("error")?.let { "${it.optInt("error_code")} ${it.optString("error_msg")}" }
+        val raw = json.optJSONObject("error")
+            ?.let { "${it.optInt("error_code")} ${it.optString("error_msg")}" }
             ?: if (json.has("error_code")) "${json.optInt("error_code")} ${json.optString("error_msg")}" else null
         return raw?.let { scrub(it).take(120) }
     }
@@ -207,7 +215,8 @@ internal object VkApiJoin {
         val pass = ts.optString("credential").ifBlank { ts.optString("password") }
         val urls = buildList {
             ts.optJSONArray("urls")?.let { arr ->
-                for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let(::add)
+                for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }
+                    ?.let(::add)
             }
             ts.optString("url").takeIf { it.isNotBlank() }?.let(::add)
         }

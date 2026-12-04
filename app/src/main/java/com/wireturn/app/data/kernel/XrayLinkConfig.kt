@@ -21,9 +21,12 @@ data class XrayLinkConfig(
         if (isJson) XrayJsonConfig.isValid(json) else ValidatorUtils.isValidVlessLink(link)
 
     fun sanitize(): XrayLinkConfig {
-        val safeJson = (json as Any?)?.toString()?.trim()?.takeIf { it.length <= XrayJsonConfig.MAX_LENGTH } ?: ""
+        val safeJson =
+            (json as Any?)?.toString()?.trim()?.takeIf { it.length <= XrayJsonConfig.MAX_LENGTH }
+                ?: ""
         return copy(
-            link = if (safeJson.isNotEmpty()) "" else (link as Any?)?.toString()?.trim()?.take(4096) ?: "",
+            link = if (safeJson.isNotEmpty()) "" else (link as Any?)?.toString()?.trim()?.take(4096)
+                ?: "",
             mux = (mux as Any?)?.toString()?.trim()?.takeIf { it.toIntOrNull() != null }?.take(20)
                 ?: "0",
             json = safeJson

@@ -475,7 +475,7 @@ fun AppExceptionsScreen(
                                 LabeledButtonGroup(
                                     label = stringResource(R.string.bypass_mode),
                                     supportingText = if (shownVpn.bypassMode) stringResource(R.string.vpn_mode_bypass_desc)
-                                        else stringResource(R.string.vpn_mode_include_desc)
+                                    else stringResource(R.string.vpn_mode_include_desc)
                                 ) {
                                     selectableButtonItem(
                                         selected = !shownVpn.bypassMode,
@@ -559,7 +559,11 @@ fun AppExceptionsScreen(
                                         R.string.sub_settings_list_locked,
                                         activeSubSettings!!.subscriptionName
                                     ),
-                                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp)
+                                    modifier = Modifier.padding(
+                                        start = 24.dp,
+                                        end = 24.dp,
+                                        top = 16.dp
+                                    )
                                 )
                             }
                         }

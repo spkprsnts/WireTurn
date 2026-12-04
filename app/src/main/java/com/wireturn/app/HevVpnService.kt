@@ -39,7 +39,13 @@ internal class HevSocks5Tunnel {
         // Called by hev (looked up in JNI_OnLoad) for every new TCP connection and UDP flow
         // from the tun - false drops it. See SplitTunnelGuard.
         @JvmStatic
-        fun checkConnection(proto: Int, src: ByteArray, srcPort: Int, dst: ByteArray, dstPort: Int): Boolean =
+        fun checkConnection(
+            proto: Int,
+            src: ByteArray,
+            srcPort: Int,
+            dst: ByteArray,
+            dstPort: Int
+        ): Boolean =
             try {
                 SplitTunnelGuard.allows(proto, src, srcPort, dst, dstPort)
             } catch (_: Throwable) {
@@ -431,13 +437,19 @@ misc:
                 // None of them added leaves the VPN on every app - so is the guard.
                 SplitTunnelGuard.update(
                     this,
-                    if (allowed.isEmpty()) SplitTunnelGuard.Policy(allowed = null, denied = emptySet())
+                    if (allowed.isEmpty()) SplitTunnelGuard.Policy(
+                        allowed = null,
+                        denied = emptySet()
+                    )
                     else SplitTunnelGuard.Policy(allowed = allowed, denied = emptySet())
                 )
             } else {
                 AppLogsState.addLog(getString(R.string.log_vpn_include_empty))
                 // No routes at all - nothing is meant to go through the tun.
-                SplitTunnelGuard.update(this, SplitTunnelGuard.Policy(allowed = emptySet(), denied = emptySet()))
+                SplitTunnelGuard.update(
+                    this,
+                    SplitTunnelGuard.Policy(allowed = emptySet(), denied = emptySet())
+                )
             }
         }
     }

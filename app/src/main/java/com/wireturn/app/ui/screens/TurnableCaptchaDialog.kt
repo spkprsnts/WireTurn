@@ -66,7 +66,8 @@ fun TurnableCaptchaDialog(
     val currentOnDismiss by rememberUpdatedState(onDismiss)
 
     LaunchedEffect(userScriptUrl) {
-        val userScript = withContext(Dispatchers.IO) { runCatching { httpGet(userScriptUrl) }.getOrNull() }
+        val userScript =
+            withContext(Dispatchers.IO) { runCatching { httpGet(userScriptUrl) }.getOrNull() }
         if (userScript == null) {
             failed = true
             loading = false
@@ -82,10 +83,15 @@ fun TurnableCaptchaDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+            Column(modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -113,14 +119,18 @@ fun TurnableCaptchaDialog(
                 if (loading) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                Box(modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()) {
                     val readyScript = script
                     when {
                         failed -> Text(
                             text = stringResource(R.string.turnable_captcha_script_failed),
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.align(Alignment.Center).padding(24.dp)
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(24.dp)
                         )
 
                         readyScript != null -> AndroidView(
@@ -139,7 +149,8 @@ fun TurnableCaptchaDialog(
                                     // with third-party cookies off, as WebView has them by default,
                                     // the anonymous join doesn't go through, and the page stays on
                                     // the call's preview. As Turnable's own app has it.
-                                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                                    CookieManager.getInstance()
+                                        .setAcceptThirdPartyCookies(this, true)
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
                                     // A desktop browser: phones get the call page's mobile layout,
@@ -159,17 +170,26 @@ fun TurnableCaptchaDialog(
                                         WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
                                     if (atDocumentStart) {
                                         WebViewCompat.addDocumentStartJavaScript(
-                                            this, readyScript, setOf("https://vk.com", "https://vk.ru")
+                                            this,
+                                            readyScript,
+                                            setOf("https://vk.com", "https://vk.ru")
                                         )
                                     }
 
                                     webChromeClient = object : WebChromeClient() {
-                                        override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                        override fun onProgressChanged(
+                                            view: WebView?,
+                                            newProgress: Int
+                                        ) {
                                             loading = newProgress < 100
                                         }
                                     }
                                     webViewClient = object : WebViewClient() {
-                                        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                        override fun onPageStarted(
+                                            view: WebView?,
+                                            url: String?,
+                                            favicon: Bitmap?
+                                        ) {
                                             super.onPageStarted(view, url, favicon)
                                             loading = true
                                         }

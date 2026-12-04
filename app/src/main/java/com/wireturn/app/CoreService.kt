@@ -106,6 +106,7 @@ class CoreService : Service() {
     // The primary network's label before the current debounce window started.
     @Volatile
     private var networkChangeFrom: String? = null
+
     @Volatile
     private var caBundlePath: String? = null
     private var restartCount = 0
@@ -185,7 +186,8 @@ class CoreService : Service() {
             }.getOrDefault("")
         override val webUserAgent: String
             get() = runCatching {
-                android.webkit.WebSettings.getDefaultUserAgent(this@CoreService).replace("; wv)", ")")
+                android.webkit.WebSettings.getDefaultUserAgent(this@CoreService)
+                    .replace("; wv)", ")")
             }.getOrDefault("")
     }
     private val logContext = object : KernelLogContext {
@@ -240,6 +242,7 @@ class CoreService : Service() {
             } catch (_: Exception) {
             }
         }
+
         override fun writeToKernel(line: String) = writeKernelStdin(line)
 
         override fun joinVkCall(link: String, onResult: (VkCallJoinResult) -> Unit) {

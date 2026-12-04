@@ -211,7 +211,11 @@ class VkLoginActivity : ComponentActivity() {
                                                 handleUrl(url)
                                                 return true
                                             }
-                                            if (request.url.scheme in setOf("https", "http")) return false
+                                            if (request.url.scheme in setOf(
+                                                    "https",
+                                                    "http"
+                                                )
+                                            ) return false
                                             openAppLink(view, url)
                                             return true
                                         }
@@ -283,9 +287,9 @@ class VkLoginActivity : ComponentActivity() {
         intent.selector = null
         // A page's link grants no access to this app's files (an intent: link can set any flags).
         intent.flags = intent.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or
-            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
-            Intent.FLAG_GRANT_PREFIX_URI_PERMISSION).inv()
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION).inv()
         // Its scheme and app only: the rest of the link may carry the sign-in's own keys.
         com.wireturn.app.AppLogsState.addLog(
             "VK sign-in: opening ${intent.data?.scheme ?: "intent"}:// in ${intent.`package` ?: "an app"}"
@@ -308,13 +312,15 @@ class VkLoginActivity : ComponentActivity() {
         const val EXTRA_SESSION_ONLY = "vk_session_only"
 
         private val VK_PAGE_HOST = Regex("""^(?:m\.)?vk\.(?:ru|com)$""", RegexOption.IGNORE_CASE)
-        private val SIGN_IN_PATHS = listOf("/login", "/join", "/restore", "/challenge", "/auth", "/blank")
+        private val SIGN_IN_PATHS =
+            listOf("/login", "/join", "/restore", "/challenge", "/auth", "/blank")
 
         // A page of VK itself (not id./login./oauth.vk) outside its sign-in flow - where a finished
         // sign-in lands. An unsigned visitor taken for signed in only meets the sign-in again, on
         // the OAuth page.
         private fun isPastSignIn(url: String?): Boolean {
-            val uri = runCatching { android.net.Uri.parse(url ?: return false) }.getOrNull() ?: return false
+            val uri = runCatching { android.net.Uri.parse(url ?: return false) }.getOrNull()
+                ?: return false
             if (!VK_PAGE_HOST.matches(uri.host.orEmpty())) return false
             val path = uri.path.orEmpty()
             return SIGN_IN_PATHS.none { path.startsWith(it) }

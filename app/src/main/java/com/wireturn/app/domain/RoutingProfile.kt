@@ -44,8 +44,13 @@ data class RoutingProfile(
             if (trimmed.isEmpty()) return null
             val payload = LINK.find(trimmed)?.groupValues?.get(1)?.trim() ?: trimmed
             // A link to the profile rather than the profile - fetching it is up to the caller.
-            if (payload.startsWith("http://", true) || payload.startsWith("https://", true)) return null
-            val json = if (payload.startsWith("{")) payload else decodeBase64(payload) ?: return null
+            if (payload.startsWith("http://", true) || payload.startsWith(
+                    "https://",
+                    true
+                )
+            ) return null
+            val json =
+                if (payload.startsWith("{")) payload else decodeBase64(payload) ?: return null
             val obj = runCatching { JsonParser.parseString(json) }.getOrNull()
                 ?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
             return fromJson(obj)
@@ -56,11 +61,13 @@ data class RoutingProfile(
             val fields = obj.entrySet().associate { (k, v) -> k.lowercase() to v }
             fun string(key: String): String? = fields[key.lowercase()]?.asStringOrNull()?.trim()
                 ?.takeIf { it.isNotEmpty() }
+
             fun bool(key: String): Boolean? = when (string(key)?.lowercase()) {
                 "true", "1" -> true
                 "false", "0" -> false
                 else -> null
             }
+
             fun list(key: String): List<String> {
                 val v = fields[key.lowercase()] ?: return emptyList()
                 val items = when {
@@ -69,6 +76,7 @@ data class RoutingProfile(
                 }
                 return items.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
             }
+
             fun url(key: String): String? = string(key)?.takeIf {
                 it.startsWith("https://", true) || it.startsWith("http://", true)
             }
@@ -85,7 +93,11 @@ data class RoutingProfile(
                 if (bool("GlobalProxy") == false) add("GlobalProxy: false")
                 if (list("ProxySites").isNotEmpty()) add("ProxySites")
                 if (list("ProxyIp").isNotEmpty()) add("ProxyIp")
-                if (string("RemoteDNSType").equals("DoH", ignoreCase = true) && string("RemoteDNSDomain") != null) {
+                if (string("RemoteDNSType").equals(
+                        "DoH",
+                        ignoreCase = true
+                    ) && string("RemoteDNSDomain") != null
+                ) {
                     add("RemoteDNSDomain (DoH)")
                 }
                 if (string("DomesticDNSIP") != null || string("DomesticDns") != null ||
@@ -122,7 +134,10 @@ data class RoutingProfile(
         private fun decodeBase64(value: String): String? = runCatching {
             val cleaned = value.replace(Regex("\\s"), "").replace('-', '+').replace('_', '/')
                 .trimEnd('=')
-            String(java.util.Base64.getDecoder().decode(cleaned.padEnd((cleaned.length + 3) / 4 * 4, '=')), Charsets.UTF_8)
+            String(
+                java.util.Base64.getDecoder()
+                    .decode(cleaned.padEnd((cleaned.length + 3) / 4 * 4, '=')), Charsets.UTF_8
+            )
         }.getOrNull()
     }
 }

@@ -49,17 +49,17 @@ data class SubscriptionSettings(
 
     /** Which settings it sets, for the consent dialog and the screens' notes. */
     val keys: List<Key> = buildList {
-            if (vpnEnabled != null) add(Key.VPN)
-            if (perAppMode != null || perAppList != null) add(Key.PER_APP)
-            if (routing != null || routingEnabled != null) add(Key.ROUTING)
-            if (fragment != null) add(Key.FRAGMENT)
-            if (dpiBypass != null || dpiBypassArgs != null || dpiBypassRoute != null) add(Key.DPI_BYPASS)
-            if (watchdogEternal != null || watchdogMaxInterval != null) add(Key.WATCHDOG)
-            if (bypassLan != null) add(Key.LAN)
-            if (ipv6 != null) add(Key.IPV6)
-            if (waitForNetwork != null) add(Key.WAIT_FOR_NETWORK)
-            if (reloadOnNetworkChange != null) add(Key.RELOAD_ON_NETWORK_CHANGE)
-        }
+        if (vpnEnabled != null) add(Key.VPN)
+        if (perAppMode != null || perAppList != null) add(Key.PER_APP)
+        if (routing != null || routingEnabled != null) add(Key.ROUTING)
+        if (fragment != null) add(Key.FRAGMENT)
+        if (dpiBypass != null || dpiBypassArgs != null || dpiBypassRoute != null) add(Key.DPI_BYPASS)
+        if (watchdogEternal != null || watchdogMaxInterval != null) add(Key.WATCHDOG)
+        if (bypassLan != null) add(Key.LAN)
+        if (ipv6 != null) add(Key.IPV6)
+        if (waitForNetwork != null) add(Key.WAIT_FOR_NETWORK)
+        if (reloadOnNetworkChange != null) add(Key.RELOAD_ON_NETWORK_CHANGE)
+    }
 
     val isEmpty: Boolean get() = keys.isEmpty()
 
@@ -159,7 +159,8 @@ data class SubscriptionSettings(
         fun from(raw: Map<String, String>?): SubscriptionSettings {
             if (raw.isNullOrEmpty()) return SubscriptionSettings()
             fun value(key: String) = raw[key]?.trim()?.takeIf { it.isNotEmpty() }
-            fun flag(key: String) = value(key)?.let { it == "1" || it.equals("true", ignoreCase = true) }
+            fun flag(key: String) =
+                value(key)?.let { it == "1" || it.equals("true", ignoreCase = true) }
             return SubscriptionSettings(
                 vpnEnabled = flag(VPN_ENABLE),
                 perAppMode = when (value(PER_APP_MODE)?.lowercase()) {
@@ -169,7 +170,8 @@ data class SubscriptionSettings(
                     else -> null
                 },
                 perAppList = value(PER_APP_LIST)?.split(Regex("[,\\s]+"))
-                    ?.map { it.trim() }?.filter { PACKAGE.matches(it) }?.toSet()?.takeIf { it.isNotEmpty() },
+                    ?.map { it.trim() }?.filter { PACKAGE.matches(it) }?.toSet()
+                    ?.takeIf { it.isNotEmpty() },
                 routing = value(ROUTING)?.let(RoutingProfile::parse),
                 routingEnabled = flag(ROUTING_ENABLE),
                 fragment = flag(FRAGMENTATION_ENABLE),

@@ -348,7 +348,9 @@ data class ClientConfig(
     fun withVkDefaults(): ClientConfig {
         val token = ((defaultVkToken as String?) ?: "").trim()
         val k0 = kernelConfig
-        if (k0 is KernelConfig.Csqtt && k0.config.vkAccount && k0.config.profileToken().isEmpty() && token.isNotEmpty()) {
+        if (k0 is KernelConfig.Csqtt && k0.config.vkAccount && k0.config.profileToken()
+                .isEmpty() && token.isNotEmpty()
+        ) {
             return copy(kernelConfig = KernelConfig.Csqtt(k0.config.copy(vkToken = token)))
         }
         val ids = defaultVkCallIds.takeIf { it.isNotEmpty() } ?: return this
@@ -687,10 +689,13 @@ data class Profile(
     // Prefer `uri` above for new integrations.
     @SerializedName("turnableUrl")
     private val turnableUrl: String? = null
+
     @SerializedName("olcrtcUrl")
     private val olcrtcUrl: String? = null
+
     @SerializedName("webdavUrl")
     private val webdavUrl: String? = null
+
     @SerializedName("freeturnUrl")
     private val freeturnUrl: String? = null
     // --- END STABLE INPUT FIELDS ---

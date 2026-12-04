@@ -229,8 +229,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun answerSubscriptionSettings(id: String, allowed: Boolean) {
-        profileManager.updateSubscription(id) { it.copy(settingsAllowed = allowed, settingsAsked = true) }
+        profileManager.updateSubscription(id) {
+            it.copy(
+                settingsAllowed = allowed,
+                settingsAsked = true
+            )
+        }
     }
+
     val profileCountries: StateFlow<Map<String, String>> = profileManager.profileCountries
     val profilePings: StateFlow<Map<String, Long>> = profileManager.profilePings
 
@@ -254,7 +260,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun testSubscriptionPings(subId: String) {
         val targets = xrayPingTargets(profiles.value.filter { it.subscriptionId == subId })
         val subName = subscriptions.value.find { it.id == subId }?.name.orEmpty()
-        runPingCheck(jobKey = subId, targets = targets, label = subName, subId = subId, settingsSubId = subId)
+        runPingCheck(
+            jobKey = subId,
+            targets = targets,
+            label = subName,
+            subId = subId,
+            settingsSubId = subId
+        )
     }
 
     /** One Xray-only profile's ping, from its own menu - the same check as for a subscription. */
@@ -276,7 +288,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val config = (p.kernelConfig as? KernelConfig.Xray)?.config ?: return@mapNotNull null
             when {
                 config.isJson -> p.id to com.wireturn.app.domain.XrayLinkTester.Target.Config(config.json)
-                config.link.isNotBlank() -> p.id to com.wireturn.app.domain.XrayLinkTester.Target.Link(config.link)
+                config.link.isNotBlank() -> p.id to com.wireturn.app.domain.XrayLinkTester.Target.Link(
+                    config.link
+                )
+
                 else -> null
             }
         }
@@ -1001,9 +1016,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // before either shows as Downloading - writing the same files. Its end runs them again.
     private val autoGeoBusy = MutableStateFlow(false)
 
-    private fun autoDownloadGeo(source: com.wireturn.app.domain.GeoResourceSet, log: String, before: suspend () -> Unit = {}) {
+    private fun autoDownloadGeo(
+        source: com.wireturn.app.domain.GeoResourceSet,
+        log: String,
+        before: suspend () -> Unit = {}
+    ) {
         val key = "${source.geoipUrl}|${source.geositeUrl}"
-        if (key in triedSubscriptionGeo || !autoGeoBusy.compareAndSet(expect = false, update = true)) return
+        if (key in triedSubscriptionGeo || !autoGeoBusy.compareAndSet(
+                expect = false,
+                update = true
+            )
+        ) return
         triedSubscriptionGeo += key
         AppLogsState.addLog(log)
         viewModelScope.launch {
@@ -1028,19 +1051,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val installedId = prefs.userXraySettingsFlow.first().geoVariant
             .takeIf { geoAssetsManager.installedFilesExist() }
         val custom = prefs.customGeoSourcesFlow.first()
-        val (source, isNew) = com.wireturn.app.domain.GeoRules.neededFor(routing, installedId, custom) ?: return
+        val (source, isNew) = com.wireturn.app.domain.GeoRules.neededFor(
+            routing,
+            installedId,
+            custom
+        ) ?: return
         download(source) { if (isNew) prefs.saveCustomGeoSources(custom + source) }
     }
 
     init {
         viewModelScope.launch {
-            combine(activeSubscriptionSettings, geoAssetsInstalledTick, geoAssetsState, autoGeoBusy) { active, _, state, busy ->
+            combine(
+                activeSubscriptionSettings,
+                geoAssetsInstalledTick,
+                geoAssetsState,
+                autoGeoBusy
+            ) { active, _, state, busy ->
                 Triple(active, state, busy)
             }.collect { (active, state, busy) ->
                 if (state is GeoAssetsState.Downloading || busy) return@collect
                 val settings = active?.settings ?: return@collect
                 ensureGeoFor(settings.effectiveRouting) { source, saveSource ->
-                    autoDownloadGeo(source, "Subscription routing needs geo files: downloading them", saveSource)
+                    autoDownloadGeo(
+                        source,
+                        "Subscription routing needs geo files: downloading them",
+                        saveSource
+                    )
                 }
             }
         }
@@ -1048,7 +1084,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // at all. Full configs are written for complete files - every v2fly category (INCY's
         // docs) - so Loyalsoldier's, built from those, rather than the default source.
         viewModelScope.launch {
-            combine(activeXrayConfigProfile, geoAssetsInstalledTick, geoAssetsState, autoGeoBusy) { active, _, state, busy ->
+            combine(
+                activeXrayConfigProfile,
+                geoAssetsInstalledTick,
+                geoAssetsState,
+                autoGeoBusy
+            ) { active, _, state, busy ->
                 Triple(active, state, busy)
             }.collect { (active, state, busy) ->
                 if (state is GeoAssetsState.Downloading || busy || active?.needsGeo != true) return@collect
@@ -1259,7 +1300,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         profileManager.importProfilesFromZip(s) { selectProfileAndRestart(it.id, it) }
 
     fun importProfiles(data: List<Pair<String?, String>>): com.wireturn.app.domain.ImportResult {
-        val (result, imported, _) = profileManager.importProfiles(data) { selectProfileAndRestart(it.id, it) }
+        val (result, imported, _) = profileManager.importProfiles(data) {
+            selectProfileAndRestart(
+                it.id,
+                it
+            )
+        }
         com.wireturn.app.ui.VkSignInPromptBus.request(imported.map { it.id })
         return result
     }

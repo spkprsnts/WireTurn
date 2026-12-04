@@ -749,7 +749,8 @@ private fun XrayProfilePicker(
         // A profile left over from a deleted subscription counts as the user's own.
         val own = profiles.filter { it.subscriptionId == null || it.subscriptionId !in known }
         val groups = subscriptions.sortedBy { !it.pinned }.mapNotNull { sub ->
-            profiles.filter { it.subscriptionId == sub.id }.takeIf { it.isNotEmpty() }?.let { sub to it }
+            profiles.filter { it.subscriptionId == sub.id }.takeIf { it.isNotEmpty() }
+                ?.let { sub to it }
         }
         own to groups
     }

@@ -40,42 +40,44 @@ internal class SubscriptionParser(private val gson: Gson) {
         // empty profiles - its "name" included - rather than failing on it.
         // Xray configs (a JSON subscription for Happ/v2rayNG) before WireTurn's own profile list:
         // Gson takes an array of any objects as profiles, every field left empty.
-        val bundle = tryParseCsqttPanelSubscription(content) ?: tryParseXrayConfigs(content) ?: try {
-            gson.fromJson(content, ProfileBundle::class.java)?.also {
-                @Suppress("SENSELESS_COMPARISON")
-                if (it.profiles == null) throw com.google.gson.JsonSyntaxException("missing profiles")
-            }
-        } catch (_: Exception) {
-            try {
-                val profiles = gson.fromJson<List<Profile>>(
-                    content,
-                    object : com.google.gson.reflect.TypeToken<List<Profile>>() {}.type
-                )
-                ProfileBundle(profiles = profiles)
+        val bundle =
+            tryParseCsqttPanelSubscription(content) ?: tryParseXrayConfigs(content) ?: try {
+                gson.fromJson(content, ProfileBundle::class.java)?.also {
+                    @Suppress("SENSELESS_COMPARISON")
+                    if (it.profiles == null) throw com.google.gson.JsonSyntaxException("missing profiles")
+                }
             } catch (_: Exception) {
-                tryParseOlcboxBundle(content) ?: run {
-                    val decoded = ProfileEncoder.decode(content)
-                    if (decoded != null) {
-                        val element = JsonParser.parseString(decoded)
-                        val profiles = if (element.isJsonArray) {
-                            gson.fromJson(
-                                element,
-                                object : com.google.gson.reflect.TypeToken<List<Profile>>() {}.type
-                            )
+                try {
+                    val profiles = gson.fromJson<List<Profile>>(
+                        content,
+                        object : com.google.gson.reflect.TypeToken<List<Profile>>() {}.type
+                    )
+                    ProfileBundle(profiles = profiles)
+                } catch (_: Exception) {
+                    tryParseOlcboxBundle(content) ?: run {
+                        val decoded = ProfileEncoder.decode(content)
+                        if (decoded != null) {
+                            val element = JsonParser.parseString(decoded)
+                            val profiles = if (element.isJsonArray) {
+                                gson.fromJson(
+                                    element,
+                                    object :
+                                        com.google.gson.reflect.TypeToken<List<Profile>>() {}.type
+                                )
+                            } else {
+                                listOf(gson.fromJson(element, Profile::class.java))
+                            }
+                            ProfileBundle(profiles = profiles)
                         } else {
-                            listOf(gson.fromJson(element, Profile::class.java))
+                            // Raw line-based subscription first (as-is, the common case), then as a
+                            // last resort try decoding it as plain (non-deflated) base64 - some panels
+                            // (e.g. 3x-ui) base64-encode their line-based subscription body directly.
+                            tryParseTextSubscription(content)
+                                ?: base64Decoded?.let(::tryParseTextSubscription)
                         }
-                        ProfileBundle(profiles = profiles)
-                    } else {
-                        // Raw line-based subscription first (as-is, the common case), then as a
-                        // last resort try decoding it as plain (non-deflated) base64 - some panels
-                        // (e.g. 3x-ui) base64-encode their line-based subscription body directly.
-                        tryParseTextSubscription(content)
-                            ?: base64Decoded?.let(::tryParseTextSubscription)
                     }
                 }
             }
-        }
         return bundle?.let { Result.Parsed(it) } ?: Result.Unrecognized
     }
 
@@ -649,18 +651,28 @@ internal class SubscriptionParser(private val gson: Gson) {
                         // The panels' response headers as body lines (Happ, INCY: "#announce: ..."),
                         // for providers that put them in the body - read the way the headers are.
                         "profile-title" -> decodeProfileTitle(value)?.let { subName = it }
-                        "profile-description" -> decodeProfileTitle(value)?.let { subDescription = it }
+                        "profile-description" -> decodeProfileTitle(value)?.let {
+                            subDescription = it
+                        }
+
                         "announce" -> decodeProfileTitle(value)?.let { subAnnounce = it }
                         "support-url" -> parseLinkHeader(value)?.let { subSupportUrl = it }
                         "profile-web-page-url" -> parseLinkHeader(value)?.let { subWebPageUrl = it }
-                        "profile-update-interval" -> parseUpdateIntervalHeader(value)?.let { subInterval = it }
+                        "profile-update-interval" -> parseUpdateIntervalHeader(value)?.let {
+                            subInterval = it
+                        }
+
                         "subscription-userinfo" -> {
                             val (used, total) = parseSubscriptionUserinfo(value)
                             used?.let { subBytesUsed = it }
                             total?.let { subBytesTotal = it }
                             parseSubscriptionExpire(value)?.let { subExpiresAt = it }
                         }
-                        "subscription-refill-date" -> parseRefillDate(value)?.let { subRefillAt = it }
+
+                        "subscription-refill-date" -> parseRefillDate(value)?.let {
+                            subRefillAt = it
+                        }
+
                         in com.wireturn.app.data.SubscriptionSettings.ALL_KEYS ->
                             subSettings.addProperty(key, value)
                     }

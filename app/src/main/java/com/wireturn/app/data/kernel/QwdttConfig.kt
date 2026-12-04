@@ -54,7 +54,9 @@ data class QwdttConfig(
 
     /** [accountPerHash] within what VK gives an account per call; unset (0) is the default. */
     fun accountStreamsPerCall(): Int =
-        if (accountPerHash <= 0) DEFAULT_ACCOUNT_PER_HASH else accountPerHash.coerceAtMost(MAX_ACCOUNT_PER_HASH)
+        if (accountPerHash <= 0) DEFAULT_ACCOUNT_PER_HASH else accountPerHash.coerceAtMost(
+            MAX_ACCOUNT_PER_HASH
+        )
 
     /** What goes to -n: [workers], or in account mode [accountStreamsPerCall] for each call link. */
     fun workerCount(): Int =

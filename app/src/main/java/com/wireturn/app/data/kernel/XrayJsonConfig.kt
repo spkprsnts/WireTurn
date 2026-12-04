@@ -15,7 +15,15 @@ object XrayJsonConfig {
 
     // Outbound protocols that reach a server - not freedom/blackhole/dns/loopback.
     private val PROXY_PROTOCOLS = setOf(
-        "vless", "vmess", "trojan", "shadowsocks", "hysteria", "hysteria2", "wireguard", "socks", "http"
+        "vless",
+        "vmess",
+        "trojan",
+        "shadowsocks",
+        "hysteria",
+        "hysteria2",
+        "wireguard",
+        "socks",
+        "http"
     )
 
     // A config is kept as the JSON it came as; this is its size limit in a profile.
@@ -80,14 +88,16 @@ object XrayJsonConfig {
 
     /** The name a config carries for its server (Happ's and v2rayNG's "remarks"). */
     fun remarks(config: JsonObject): String? =
-        config.get("remarks")?.takeIf { it.isJsonPrimitive }?.asString?.trim()?.takeIf { it.isNotEmpty() }
+        config.get("remarks")?.takeIf { it.isJsonPrimitive }?.asString?.trim()
+            ?.takeIf { it.isNotEmpty() }
 
     /**
      * The outbound that reaches the server: the one tagged "proxy" (the usual name), else the
      * first one with a server protocol. The same choice vless-client's -test-configs makes.
      */
     fun proxyOutbound(config: JsonObject): JsonObject? {
-        val outbounds = (config.get("outbounds") as? JsonArray)?.filterIsInstance<JsonObject>().orEmpty()
+        val outbounds =
+            (config.get("outbounds") as? JsonArray)?.filterIsInstance<JsonObject>().orEmpty()
         return outbounds.firstOrNull { it.str("tag") == "proxy" }
             ?: outbounds.firstOrNull { it.str("protocol")?.lowercase() in PROXY_PROTOCOLS }
     }

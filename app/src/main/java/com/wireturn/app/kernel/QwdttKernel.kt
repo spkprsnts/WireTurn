@@ -138,7 +138,14 @@ object QwdttKernel : Kernel {
             )
         )
         if (o.vkAccount) {
-            cmdArgs.addAll(listOf("-vk-auth", "account", "-account-per-hash", o.accountStreamsPerCall().toString()))
+            cmdArgs.addAll(
+                listOf(
+                    "-vk-auth",
+                    "account",
+                    "-account-per-hash",
+                    o.accountStreamsPerCall().toString()
+                )
+            )
         }
         if (o.turnTcp) cmdArgs.add("-turn-tcp")
         if (o.noTls) cmdArgs.add("-notls")
@@ -201,7 +208,14 @@ object QwdttKernel : Kernel {
         }
 
         // VK lets no anonymous guests into calls: the profile's "VK account" mode is the way in.
-        if (stopOnVkAnonymousBlocked(line, lower, state, ctx, R.string.error_vk_anon_blocked_account)) return true
+        if (stopOnVkAnonymousBlocked(
+                line,
+                lower,
+                state,
+                ctx,
+                R.string.error_vk_anon_blocked_account
+            )
+        ) return true
 
         // 0a. Account mode ("-vk-auth account"): "VK_AUTH_REQUIRED|<call link>" - the core waits (up
         // to 5 min) for "TURN_CREDS|<link>|<base64 JSON>" on stdin, the TURN server VK gives the
@@ -215,12 +229,19 @@ object QwdttKernel : Kernel {
             }
             ctx.joinVkCall(link) { result ->
                 when (result) {
-                    is VkCallJoinResult.Joined -> ctx.writeToKernel(turnCredsLine(link, result.creds))
+                    is VkCallJoinResult.Joined -> ctx.writeToKernel(
+                        turnCredsLine(
+                            link,
+                            result.creds
+                        )
+                    )
+
                     VkCallJoinResult.SignInNeeded -> {
                         AppLogsState.addLog("VK: the call page asked to sign in - signed out of VK")
                         state.vkSignInNeeded = true
                         ctx.writeToKernel(TURN_CREDS_CANCELLED)
                     }
+
                     is VkCallJoinResult.Failed -> {
                         AppLogsState.addLog("VK: couldn't join the call as the account: ${result.reason}")
                         ctx.writeToKernel(TURN_CREDS_CANCELLED)
@@ -385,7 +406,8 @@ object QwdttKernel : Kernel {
             .put("u", creds.username)
             .put("p", creds.password)
             .put("urls", JSONArray(creds.urls))
-        return "TURN_CREDS|$link|" + Base64.getEncoder().encodeToString(json.toString().toByteArray(Charsets.UTF_8))
+        return "TURN_CREDS|$link|" + Base64.getEncoder()
+            .encodeToString(json.toString().toByteArray(Charsets.UTF_8))
     }
 
     private const val TURN_CREDS_CANCELLED = "TURN_CREDS|error:cancelled"

@@ -214,7 +214,14 @@ object CsqttKernel : Kernel {
         cfg: ClientConfig
     ): Boolean {
         // VK lets no anonymous guests into calls: the profile's "VK account" mode is the way in.
-        if (stopOnVkAnonymousBlocked(line, lower, state, ctx, R.string.error_vk_anon_blocked_account)) return true
+        if (stopOnVkAnonymousBlocked(
+                line,
+                lower,
+                state,
+                ctx,
+                R.string.error_vk_anon_blocked_account
+            )
+        ) return true
 
         if (line.startsWith(EVENT_PREFIX)) return handleEvent(
             line.removePrefix(EVENT_PREFIX),

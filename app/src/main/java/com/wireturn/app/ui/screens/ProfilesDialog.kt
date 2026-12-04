@@ -335,6 +335,7 @@ fun ProfilesDialog(
     } else {
         spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset(1, 1))
     }
+
     // The dragged row itself never animates to its new slot: its drag offset is measured from
     // the slot it's laid out in, so a placement spring after each swap would fling it a
     // neighbour's height away from the finger and back - a jump at every profile it passes.
@@ -1228,7 +1229,10 @@ private fun ProfileItemRow(
         } else {
             releaseOffset.animateTo(
                 0f,
-                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+                spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium
+                )
             )
         }
     }
@@ -1246,6 +1250,7 @@ private fun ProfileItemRow(
                 is PressInteraction.Press -> activePress[0] = interaction
                 is PressInteraction.Release ->
                     if (activePress[0] == interaction.press) activePress[0] = null
+
                 is PressInteraction.Cancel ->
                     if (activePress[0] == interaction.press) activePress[0] = null
             }
@@ -1742,8 +1747,20 @@ private fun SubscriptionHeaderRow(
                                 // Expressive items, each shaped by its place in the group; the ping test
                                 // is only there with a handler for it.
                                 val providerLinks = listOfNotNull(
-                                    sub.supportUrl?.let { Triple(R.string.subscription_support, R.drawable.support_agent_24px, it) },
-                                    sub.webPageUrl?.let { Triple(R.string.subscription_web_page, R.drawable.language_24px, it) }
+                                    sub.supportUrl?.let {
+                                        Triple(
+                                            R.string.subscription_support,
+                                            R.drawable.support_agent_24px,
+                                            it
+                                        )
+                                    },
+                                    sub.webPageUrl?.let {
+                                        Triple(
+                                            R.string.subscription_web_page,
+                                            R.drawable.language_24px,
+                                            it
+                                        )
+                                    }
                                 )
                                 // The subscription's own actions, then - past a divider - the provider's
                                 // links; each part shapes its items on its own (MenuDefaults.itemShape).
@@ -1767,7 +1784,10 @@ private fun SubscriptionHeaderRow(
                                         text = {
                                             Text(stringResource(if (isTestingPings) R.string.subscription_test_ping_stop else R.string.subscription_test_ping))
                                         },
-                                        shape = MenuDefaults.itemShape(itemIndex++, itemCount).shape,
+                                        shape = MenuDefaults.itemShape(
+                                            itemIndex++,
+                                            itemCount
+                                        ).shape,
                                         leadingIcon = {
                                             Icon(
                                                 painterResource(if (isTestingPings) R.drawable.stop_24px else R.drawable.wifi_24px),
@@ -1828,7 +1848,10 @@ private fun SubscriptionHeaderRow(
                                                 runCatching { uriHandler.openUri(link) }
                                             },
                                             text = { Text(stringResource(labelRes)) },
-                                            shape = MenuDefaults.itemShape(linkIndex, providerLinks.size).shape,
+                                            shape = MenuDefaults.itemShape(
+                                                linkIndex,
+                                                providerLinks.size
+                                            ).shape,
                                             leadingIcon = {
                                                 Icon(
                                                     painterResource(iconRes),
@@ -1929,7 +1952,11 @@ private fun SubscriptionAnnounce(
 
     Column(modifier = Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
         if (expanded) {
-            SubscriptionDescriptionText(text = compact, color = color, stuckProgress = stuckProgress)
+            SubscriptionDescriptionText(
+                text = compact,
+                color = color,
+                stuckProgress = stuckProgress
+            )
         } else {
             Text(
                 text = compact,
@@ -1972,7 +1999,9 @@ private fun SubscriptionAnnounce(
 
 // The year only for a date in another one - "Dec 6", not "Dec 6, 2026".
 private fun noYearIfThisYear(millis: Long): Int {
-    val year = { t: Long -> java.util.Calendar.getInstance().apply { timeInMillis = t }.get(java.util.Calendar.YEAR) }
+    val year = { t: Long ->
+        java.util.Calendar.getInstance().apply { timeInMillis = t }.get(java.util.Calendar.YEAR)
+    }
     return if (year(millis) == year(System.currentTimeMillis())) android.text.format.DateUtils.FORMAT_NO_YEAR else 0
 }
 
@@ -1985,13 +2014,19 @@ private data class SubscriptionQuota(
 ) {
     val hasLimit: Boolean get() = total > 0
     val fraction: Float get() = if (total > 0) (used.toFloat() / total).coerceIn(0f, 1f) else 0f
+
     // The last 10% (or past the limit) - the bar and its line turn to the error color.
     val nearlyOut: Boolean get() = hasLimit && used >= total * 0.9
 }
 
 private fun Subscription.quotaOrNull(): SubscriptionQuota? =
     if (bytesTotal > 0 || bytesUsed > 0 || expiresAt > 0) {
-        SubscriptionQuota(used = bytesUsed, total = bytesTotal, expiresAt = expiresAt, refillAt = refillAt)
+        SubscriptionQuota(
+            used = bytesUsed,
+            total = bytesTotal,
+            expiresAt = expiresAt,
+            refillAt = refillAt
+        )
     } else null
 
 private data class QuotaColors(val bar: Color, val track: Color)
@@ -2005,6 +2040,7 @@ private fun quotaColors(quota: SubscriptionQuota, isAnyChildSelected: Boolean): 
             scheme.onSecondaryContainer,
             scheme.onSecondaryContainer.copy(alpha = 0.24f)
         )
+
         quota.nearlyOut -> QuotaColors(scheme.error, scheme.errorContainer)
         else -> QuotaColors(scheme.primary, ProgressIndicatorDefaults.linearTrackColor)
     }
@@ -2049,7 +2085,12 @@ private fun SubscriptionQuotaRow(
             formatBytes(quota.used),
             formatBytes(quota.total)
         )
-        quota.used > 0 -> stringResource(R.string.subscription_traffic_used, formatBytes(quota.used))
+
+        quota.used > 0 -> stringResource(
+            R.string.subscription_traffic_used,
+            formatBytes(quota.used)
+        )
+
         else -> null
     }
     val trafficColor =

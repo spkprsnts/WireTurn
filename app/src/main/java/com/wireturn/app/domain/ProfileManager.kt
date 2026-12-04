@@ -777,7 +777,15 @@ class ProfileManager(
         // auto-update loop, or a screen refreshing several subscriptions in one.
         return kotlinx.coroutines.coroutineScope {
             val download =
-                async { downloadSubscription(url, subId, allowInsecureHttp, userAgent, onAutoSelect) }
+                async {
+                    downloadSubscription(
+                        url,
+                        subId,
+                        allowInsecureHttp,
+                        userAgent,
+                        onAutoSelect
+                    )
+                }
             subscriptionFetches[subId] = download
             try {
                 download.await()
@@ -828,44 +836,50 @@ class ProfileManager(
 
         val proxy = activeLocalSocksProxy()
 
-        val storedSub = subIdToMark?.let { id -> prefs.subscriptionsFlow.first().find { it.id == id } }
+        val storedSub =
+            subIdToMark?.let { id -> prefs.subscriptionsFlow.first().find { it.id == id } }
         // The subscription's own choice, or - while adding one - the one it's added with.
-        val chosenUserAgent = SubscriptionUserAgents.normalize(requestedUserAgent ?: storedSub?.userAgent)
+        val chosenUserAgent =
+            SubscriptionUserAgents.normalize(requestedUserAgent ?: storedSub?.userAgent)
         val primaryUserAgent = SubscriptionUserAgents.resolve(chosenUserAgent, userAgent)
         // The provider's backup address from an earlier refresh (Subscription.fallbackUrl).
         val storedFallbackUrl = storedSub?.fallbackUrl?.takeIf { it != url }
 
-        fun open(target: String, requestUserAgent: String = primaryUserAgent): HttpURLConnection = try {
-            // First attempt with the calculated proxy
-            val conn = (URL(target).openConnection(proxy) as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 10000
-                readTimeout = 10000
-                setRequestProperty("User-Agent", requestUserAgent)
-                setRequestProperty("Accept", "application/json, text/plain, */*")
-            }
-            // Trigger connection to check if it works
-            conn.responseCode
-            conn
-        } catch (e: Exception) {
-            // If proxy failed and it wasn't already NO_PROXY, try direct connection
-            if (proxy != java.net.Proxy.NO_PROXY) {
-                (URL(target).openConnection(java.net.Proxy.NO_PROXY) as HttpURLConnection).apply {
+        fun open(target: String, requestUserAgent: String = primaryUserAgent): HttpURLConnection =
+            try {
+                // First attempt with the calculated proxy
+                val conn = (URL(target).openConnection(proxy) as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 10000
                     readTimeout = 10000
                     setRequestProperty("User-Agent", requestUserAgent)
                     setRequestProperty("Accept", "application/json, text/plain, */*")
                 }
-            } else throw e
-        }
+                // Trigger connection to check if it works
+                conn.responseCode
+                conn
+            } catch (e: Exception) {
+                // If proxy failed and it wasn't already NO_PROXY, try direct connection
+                if (proxy != java.net.Proxy.NO_PROXY) {
+                    (URL(target).openConnection(java.net.Proxy.NO_PROXY) as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 10000
+                        readTimeout = 10000
+                        setRequestProperty("User-Agent", requestUserAgent)
+                        setRequestProperty("Accept", "application/json, text/plain, */*")
+                    }
+                } else throw e
+            }
 
         // The fallback address, only if it answers 200 - otherwise the main one's failure stands.
         var servedByFallback = false
         fun openFallback(): HttpURLConnection? {
             val fallback = storedFallbackUrl ?: return null
             val candidate = runCatching { open(fallback) }.getOrNull() ?: return null
-            if (runCatching { candidate.responseCode == HttpURLConnection.HTTP_OK }.getOrDefault(false)) {
+            if (runCatching { candidate.responseCode == HttpURLConnection.HTTP_OK }.getOrDefault(
+                    false
+                )
+            ) {
                 com.wireturn.app.AppLogsState.addLog("Subscription ($logLabel): main address failed, using the fallback one")
                 servedByFallback = true
                 return candidate
@@ -993,7 +1007,8 @@ class ProfileManager(
                             val userinfo = connection.getHeaderField("Subscription-Userinfo")
                             val (headerBytesUsed, headerBytesTotal) =
                                 subscriptionParser.parseSubscriptionUserinfo(userinfo)
-                            val headerExpiresAt = subscriptionParser.parseSubscriptionExpire(userinfo)
+                            val headerExpiresAt =
+                                subscriptionParser.parseSubscriptionExpire(userinfo)
                             val headerRefillAt = subscriptionParser.parseRefillDate(
                                 connection.getHeaderField("Subscription-Refill-Date")
                             )
@@ -1007,9 +1022,10 @@ class ProfileManager(
                             val headerWebPageUrl = subscriptionParser.parseLinkHeader(
                                 connection.getHeaderField("Profile-Web-Page-Url")
                             )
-                            val headerUpdateIntervalMinutes = subscriptionParser.parseUpdateIntervalHeader(
-                                connection.getHeaderField("Profile-Update-Interval")
-                            )
+                            val headerUpdateIntervalMinutes =
+                                subscriptionParser.parseUpdateIntervalHeader(
+                                    connection.getHeaderField("Profile-Update-Interval")
+                                )
                             // App settings and the backup address (SubscriptionSettings): the body's
                             // "#key:" lines / "settings" object, the headers over them.
                             val rawSettings = SubscriptionSettings.rawFromJson(bundle.settings) +
@@ -1019,12 +1035,15 @@ class ProfileManager(
                                                 ?.takeIf { it.isNotEmpty() }?.let { key to it }
                                         }
                             val managedSettings = rawSettings
-                                .filterKeys { it in SubscriptionSettings.KEYS }.takeIf { it.isNotEmpty() }
+                                .filterKeys { it in SubscriptionSettings.KEYS }
+                                .takeIf { it.isNotEmpty() }
+
                             // HTTPS only: they're fetched without asking, like the main address once added.
                             fun subscriptionUrl(key: String) = rawSettings[key]?.trim()?.takeIf {
                                 it.startsWith("https://", ignoreCase = true) &&
                                         com.wireturn.app.ui.ValidatorUtils.isValidUrl(it) && it != url
                             }
+
                             val fallbackUrl = subscriptionUrl(SubscriptionSettings.FALLBACK_URL)
                             // The provider moved it (a blocked domain): the next refresh goes there.
                             val newUrl = subscriptionUrl(SubscriptionSettings.NEW_URL)
@@ -1047,7 +1066,10 @@ class ProfileManager(
                             fun subscriptionOf(existingSub: Subscription?): Subscription {
                                 // Consent covers what was asked about: a setting it didn't send
                                 // then asks again, and stays off until the user answers.
-                                val settingsGrew = existingSub != null && settingsGrew(existingSub, managedSettings)
+                                val settingsGrew = existingSub != null && settingsGrew(
+                                    existingSub,
+                                    managedSettings
+                                )
                                 val bestActiveId = resolvedActiveId
                                     ?: existingSub?.activeProfileId?.takeIf { id -> importedProfiles.any { it.id == id } }
                                     ?: importedProfiles.firstOrNull()?.id
@@ -1061,7 +1083,8 @@ class ProfileManager(
                                     bytesTotal = headerBytesTotal ?: bundle.bytesTotal ?: 0,
                                     expiresAt = headerExpiresAt ?: bundle.expiresAt ?: 0,
                                     refillAt = headerRefillAt ?: bundle.refillAt ?: 0,
-                                    announce = headerAnnounce ?: bundle.announce?.trim()?.ifBlank { null },
+                                    announce = headerAnnounce ?: bundle.announce?.trim()
+                                        ?.ifBlank { null },
                                     supportUrl = headerSupportUrl
                                         ?: subscriptionParser.parseLinkHeader(bundle.supportUrl),
                                     webPageUrl = headerWebPageUrl

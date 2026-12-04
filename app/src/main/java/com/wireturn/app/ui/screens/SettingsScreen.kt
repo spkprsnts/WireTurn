@@ -292,7 +292,8 @@ fun SettingsScreen(
             // What the selected profile's subscription sets here: shown, not editable - the
             // user's own values stay saved underneath.
             val subSettings = activeSubSettings?.settings
-            val waitForNetworkLock = subscriptionLockNote(activeSubSettings) { it.waitForNetwork != null }
+            val waitForNetworkLock =
+                subscriptionLockNote(activeSubSettings) { it.waitForNetwork != null }
             val eternalLock = subscriptionLockNote(activeSubSettings) { it.watchdogEternal != null }
             val watchdogIntervalLock =
                 subscriptionLockNote(activeSubSettings) { it.watchdogMaxInterval != null }
@@ -398,10 +399,14 @@ fun SettingsScreen(
 
                 ExpandableSection(visible = eternalShown) {
                     SectionGroup {
-                        SectionItem(position = ItemPosition.Bottom, lockedBy = watchdogIntervalLock) {
+                        SectionItem(
+                            position = ItemPosition.Bottom,
+                            lockedBy = watchdogIntervalLock
+                        ) {
                             TextFieldRow(
                                 label = stringResource(R.string.settings_eternal_watchdog_interval),
-                                value = subSettings?.watchdogMaxInterval?.toString() ?: localWatchdogInterval,
+                                value = subSettings?.watchdogMaxInterval?.toString()
+                                    ?: localWatchdogInterval,
                                 inputTransformation = DigitsInput,
                                 onValueChange = {
                                     localWatchdogInterval = it.filter(Char::isDigit)

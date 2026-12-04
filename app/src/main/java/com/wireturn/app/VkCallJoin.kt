@@ -156,7 +156,10 @@ internal class VkCallJoin(private val context: Context) {
                 }
 
                 // VK's app links (intent://, vk://) stay unopened.
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                override fun shouldOverrideUrlLoading(
+                    view: WebView,
+                    request: WebResourceRequest
+                ): Boolean =
                     request.url.scheme !in setOf("https", "http")
             }
             // Never attached to a window: laid out at a phone's size so the page renders its buttons.
@@ -190,22 +193,27 @@ internal class VkCallJoin(private val context: Context) {
             "https://m.vk.com/call/join/",
             "https://vk.com/call/join/"
         )
-        private val VK_ORIGINS = setOf("https://m.vk.ru", "https://vk.ru", "https://m.vk.com", "https://vk.com")
+        private val VK_ORIGINS =
+            setOf("https://m.vk.ru", "https://vk.ru", "https://m.vk.com", "https://vk.com")
 
         private val CALL_HASH = Regex("""^[A-Za-z0-9_-]{8,}$""")
 
         /** The call's id in [link]: a bare id, or the id at the end of a call/join address. */
         fun callHash(link: String): String? {
-            val id = link.trim().substringAfterLast("/join/").substringBefore('?').substringBefore('#')
-                .trimEnd('/')
+            val id =
+                link.trim().substringAfterLast("/join/").substringBefore('?').substringBefore('#')
+                    .trimEnd('/')
             return id.takeIf { CALL_HASH.matches(it) }
         }
 
         /** VK's sign-in pages - where a call page sends a WebView with no VK session. */
         fun isSignInPage(url: String?): Boolean {
-            val uri = runCatching { android.net.Uri.parse(url ?: return false) }.getOrNull() ?: return false
+            val uri = runCatching { android.net.Uri.parse(url ?: return false) }.getOrNull()
+                ?: return false
             val host = uri.host.orEmpty().lowercase()
-            return !(!host.endsWith("vk.ru") && !host.endsWith("vk.com")) && (host.startsWith("id.") || host.startsWith("login.") ||
+            return !(!host.endsWith("vk.ru") && !host.endsWith("vk.com")) && (host.startsWith("id.") || host.startsWith(
+                "login."
+            ) ||
                     uri.path.orEmpty().startsWith("/login"))
         }
 

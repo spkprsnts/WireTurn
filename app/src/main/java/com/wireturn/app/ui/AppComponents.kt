@@ -217,7 +217,7 @@ fun VerticalAnimatedText(
                         slideInVertically(initialOffsetY = { h -> h / 2 }))
                     .togetherWith(
                         fadeOut(animationSpec = fadeSpec) +
-                            slideOutVertically(targetOffsetY = { h -> -h / 2 })
+                                slideOutVertically(targetOffsetY = { h -> -h / 2 })
                     )
             }
         },
@@ -540,7 +540,9 @@ fun MainSwitchItem(
     CompositionLocalProvider(LocalSettingsInteractionSource provides interactionSource) {
         Card(
             // The card is the switch - the one below takes no input of its own.
-            modifier = modifier.fillMaxWidth().switchSemantics(checked),
+            modifier = modifier
+                .fillMaxWidth()
+                .switchSemantics(checked),
             shape = CircleShape,
             onClick = { onCheckedChange(!checked) },
             enabled = enabled,

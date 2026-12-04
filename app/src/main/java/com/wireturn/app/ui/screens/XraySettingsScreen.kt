@@ -359,13 +359,18 @@ fun XraySettingsScreen(
             }
             val dnsLock = profileLock?.takeIf { activeXrayConfigProfile.hasDns }
                 ?: subscriptionLockNote(activeSubscriptionSettings) { it.effectiveRouting?.remoteDnsIp != null }
-            val fakeDnsLock = subscriptionLockNote(activeSubscriptionSettings) { it.effectiveRouting?.fakeDns != null }
-            val reloadLock = subscriptionLockNote(activeSubscriptionSettings) { it.reloadOnNetworkChange != null }
+            val fakeDnsLock =
+                subscriptionLockNote(activeSubscriptionSettings) { it.effectiveRouting?.fakeDns != null }
+            val reloadLock =
+                subscriptionLockNote(activeSubscriptionSettings) { it.reloadOnNetworkChange != null }
             val fragmentLock = profileLock
                 ?: subscriptionLockNote(activeSubscriptionSettings) { it.fragment != null }
-            val dpiBypassLock = subscriptionLockNote(activeSubscriptionSettings) { it.dpiBypass != null }
-            val dpiArgsLock = subscriptionLockNote(activeSubscriptionSettings) { it.dpiBypassArgs != null }
-            val dpiRouteLock = subscriptionLockNote(activeSubscriptionSettings) { it.dpiBypassRoute != null }
+            val dpiBypassLock =
+                subscriptionLockNote(activeSubscriptionSettings) { it.dpiBypass != null }
+            val dpiArgsLock =
+                subscriptionLockNote(activeSubscriptionSettings) { it.dpiBypassArgs != null }
+            val dpiRouteLock =
+                subscriptionLockNote(activeSubscriptionSettings) { it.dpiBypassRoute != null }
             SectionGroup(title = stringResource(R.string.xray_settings_group_connection)) {
                 SectionItem(position = ItemPosition.Top) {
                     TextFieldRow(
@@ -539,9 +544,11 @@ fun XraySettingsScreen(
                         val configNeedsGeo = activeXrayConfigProfile?.needsGeo == true
                         val routesNeedGeo = if (activeXrayConfigProfile != null) configNeedsGeo
                         else GeoRules.needsGeo(shown.routeDirect) || GeoRules.needsGeo(shown.routeBlock)
-                        val subRoutesNeedGeo = activeXrayConfigProfile == null && routingLock != null && routesNeedGeo
-                        val geoNeeded = !geoAssetsInstalled && geoAssetsState !is GeoAssetsState.Downloading &&
-                                (routesNeedGeo || (shown.dpiBypass && GeoRules.needsGeo(shown.dpiBypassRoute)))
+                        val subRoutesNeedGeo =
+                            activeXrayConfigProfile == null && routingLock != null && routesNeedGeo
+                        val geoNeeded =
+                            !geoAssetsInstalled && geoAssetsState !is GeoAssetsState.Downloading &&
+                                    (routesNeedGeo || (shown.dpiBypass && GeoRules.needsGeo(shown.dpiBypassRoute)))
                         LabelGroup(
                             label = stringResource(R.string.xray_settings_group_geo),
                             supportingText = when {
@@ -550,15 +557,18 @@ fun XraySettingsScreen(
                                     missingNow.take(5).joinToString(", ") +
                                             if (missingNow.size > 5) ", …" else ""
                                 )
+
                                 !geoNeeded -> "$installedVariantLabel · $geoStatusText"
                                 configNeedsGeo -> stringResource(
                                     R.string.geo_resources_needed_profile,
                                     activeXrayConfigProfile.profileName
                                 )
+
                                 subRoutesNeedGeo -> stringResource(
                                     R.string.geo_resources_needed_sub,
                                     activeSubscriptionSettings!!.subscriptionName
                                 )
+
                                 else -> stringResource(R.string.geo_resources_needed)
                             },
                             supportingColor = if (geoNeeded || missingNow.isNotEmpty()) MaterialTheme.colorScheme.error
@@ -1314,14 +1324,24 @@ private fun RoutingProfileImportDialog(
                         }
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 4),
+                    lineLimits = TextFieldLineLimits.MultiLine(
+                        minHeightInLines = 1,
+                        maxHeightInLines = 4
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 if (profile != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         val lines = buildList {
-                            profile.name?.let { add(stringResource(R.string.routing_import_name, it)) }
+                            profile.name?.let {
+                                add(
+                                    stringResource(
+                                        R.string.routing_import_name,
+                                        it
+                                    )
+                                )
+                            }
                             add(
                                 stringResource(
                                     R.string.routing_import_direct,
@@ -1334,7 +1354,14 @@ private fun RoutingProfileImportDialog(
                                     profile.blockSites.size + profile.blockIp.size
                                 )
                             )
-                            profile.remoteDnsIp?.let { add(stringResource(R.string.routing_import_dns, it)) }
+                            profile.remoteDnsIp?.let {
+                                add(
+                                    stringResource(
+                                        R.string.routing_import_dns,
+                                        it
+                                    )
+                                )
+                            }
                             profile.fakeDns?.let {
                                 add(
                                     stringResource(

@@ -163,7 +163,12 @@ data class CsqttConfig(
                     )
                     when {
                         token != null -> base.copy(vkAccount = true, vkToken = token)
-                        hashes != null -> base.copy(vkHashes = hashes, vkAccount = false, vkToken = "")
+                        hashes != null -> base.copy(
+                            vkHashes = hashes,
+                            vkAccount = false,
+                            vkToken = ""
+                        )
+
                         else -> base
                     }
                 } else {

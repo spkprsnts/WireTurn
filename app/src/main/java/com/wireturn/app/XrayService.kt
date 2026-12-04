@@ -51,6 +51,7 @@ class XrayService : Service() {
     // starts the watchdog's count over, as in CoreService.
     @Volatile
     private var runStartedAt = 0L
+
     @Volatile
     private var watchdogSettings = WatchdogSettings()
 
@@ -58,6 +59,7 @@ class XrayService : Service() {
     @Volatile
     private var pendingRestart: Runnable? = null
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
     @Volatile
     private var caBundlePath: String? = null
 
@@ -269,9 +271,15 @@ class XrayService : Service() {
             fun routes(value: String): String {
                 if (geoFiles) return value
                 val (kept, skipped) = com.wireturn.app.domain.GeoRules.withoutGeo(value)
-                if (skipped > 0) AppLogsState.addLog(getString(R.string.log_xray_geo_rules_skipped, skipped))
+                if (skipped > 0) AppLogsState.addLog(
+                    getString(
+                        R.string.log_xray_geo_rules_skipped,
+                        skipped
+                    )
+                )
                 return kept
             }
+
             val routeDirect = if (xrayJson != null) "" else routes(xraySettings.routeDirect)
             val routeBlock = if (xrayJson != null) "" else routes(xraySettings.routeBlock)
             if (routeDirect.isNotBlank()) {
@@ -741,6 +749,7 @@ class XrayService : Service() {
         const val ACTION_RELOAD = "RELOAD"
         private const val MAX_RESTARTS = 3
         private const val XRAY_JSON_FILE = "xray-config.json"
+
         // vless-client's one machine-readable line: "geo: missing geoip:bar,geosite:foo".
         private val GEO_MISSING = Regex("""geo: missing (\S+)""")
         private const val STABLE_RUN_MS = 300_000L

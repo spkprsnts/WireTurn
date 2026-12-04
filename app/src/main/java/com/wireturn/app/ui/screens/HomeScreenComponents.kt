@@ -156,7 +156,9 @@ private fun AlertActionCard(
     val contentColor = if (tertiary) colors.onTertiaryContainer else colors.onErrorContainer
     SectionItem(
         position = ItemPosition.Single,
-        containerColor = if (tertiary) colors.tertiaryContainer else colors.errorContainer.copy(alpha = 0.7f),
+        containerColor = if (tertiary) colors.tertiaryContainer else colors.errorContainer.copy(
+            alpha = 0.7f
+        ),
         onClick = onClick,
         modifier = Modifier.padding(top = 16.dp)
     ) {

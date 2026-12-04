@@ -634,7 +634,10 @@ fun TextFieldRow(
                 // PasswordVisualTransformation had it.
                 textObfuscationMode = if (secretRevealed) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
                 keyboardOptions = if (keyboardOptions == KeyboardOptions.Default) {
-                    KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
+                    KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        autoCorrectEnabled = false
+                    )
                 } else keyboardOptions,
                 shape = MaterialTheme.shapes.small,
                 colors = fieldColors

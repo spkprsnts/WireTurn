@@ -333,13 +333,15 @@ object FreeTurnKernel : Kernel {
     }
 
     private fun sha256(text: String): String =
-        MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
+            .joinToString("") { "%02x".format(it) }
 
     private const val VK_SESSION_FILE = "freeturn_vk_session.json"
 
     // internal/provider/vk/internal/vkauth's ErrSessionRequired/ErrSessionExpired and
     // ErrInvalidCookies, as the core's last error line has them.
-    private val VK_SESSION_ERRORS = listOf("vk_session_required", "vk_session_expired", "empty or invalid cookies")
+    private val VK_SESSION_ERRORS =
+        listOf("vk_session_required", "vk_session_expired", "empty or invalid cookies")
     private val DTLS_ESTABLISHED_REGEX = Regex("""\[STREAM \d+] Established DTLS connection""")
     private val DTLS_CLOSED_REGEX = Regex("""\[STREAM \d+] Closed DTLS connection""")
     private val TCP_ACTIVE_REGEX =
