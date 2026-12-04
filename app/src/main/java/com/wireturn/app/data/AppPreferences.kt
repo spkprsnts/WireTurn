@@ -73,6 +73,18 @@ class AppPreferences(val context: Context) {
         .create()
 
     companion object {
+        // The last decoded profiles and subscriptions, by the stored JSON they came from - for
+        // the whole process: AppPreferences is made anew at most call sites, and every one of
+        // its flows that reads them (the settings in effect read the selected profile's
+        // subscription) would decode the same list again - a dozen long-lived collectors, and a
+        // .first() at every start, each decoding every profile, full Xray configs included.
+        // Keyed by the text, so a read right after a write still sees what was written.
+        @Volatile
+        private var decodedProfiles: Pair<String, List<Profile>>? = null
+
+        @Volatile
+        private var decodedSubscriptions: Pair<String, List<Subscription>>? = null
+
         // Kernels removed from the app, by their stored profile "type" and active-snapshot variant -
         // see removeDiscontinuedKernelProfiles.
         private val DISCONTINUED_KERNEL_TYPES = setOf("paperflux")
@@ -258,7 +270,12 @@ class AppPreferences(val context: Context) {
         .map(::decodeSubscriptions)
         .distinctUntilChanged().flowOn(Dispatchers.Default)
 
-    private fun decodeProfiles(json: String): List<Profile> = try {
+    private fun decodeProfiles(json: String): List<Profile> {
+        decodedProfiles?.let { (text, list) -> if (text == json) return list }
+        return decodeProfilesNow(json).also { decodedProfiles = json to it }
+    }
+
+    private fun decodeProfilesNow(json: String): List<Profile> = try {
         val list =
             gson.fromJson<List<Any>>(json, object : TypeToken<List<Any>>() {}.type) ?: emptyList()
         val defaultName = appCtx.getString(R.string.profile_default_name)
@@ -284,7 +301,12 @@ class AppPreferences(val context: Context) {
         emptyList()
     }
 
-    private fun decodeSubscriptions(json: String): List<Subscription> = try {
+    private fun decodeSubscriptions(json: String): List<Subscription> {
+        decodedSubscriptions?.let { (text, list) -> if (text == json) return list }
+        return decodeSubscriptionsNow(json).also { decodedSubscriptions = json to it }
+    }
+
+    private fun decodeSubscriptionsNow(json: String): List<Subscription> = try {
         gson.fromJson<List<Subscription>>(json, object : TypeToken<List<Subscription>>() {}.type)
             ?.map { it.withDefaults() } ?: emptyList()
     } catch (_: Exception) {
