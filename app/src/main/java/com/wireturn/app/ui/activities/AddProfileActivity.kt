@@ -186,6 +186,21 @@ class AddProfileActivity : ComponentActivity() {
                     context.showExclusiveToast(errorNoLink)
                     return
                 }
+                // A settings link (wireturn://settings?...): confirmed and applied the way the
+                // deep link is - by the home screen, this screen giving way to it.
+                if (com.wireturn.app.domain.SettingsLink.parse(text) != null) {
+                    com.wireturn.app.ui.DeepLinkBus.submit(com.wireturn.app.ui.DeepLinkRequest(text.trim()))
+                    // Back to it, or brought up if this screen was opened on its own.
+                    startActivity(
+                        android.content.Intent(this@AddProfileActivity, MainActivity::class.java)
+                            .addFlags(
+                                android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                        android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            )
+                    )
+                    finish()
+                    return
+                }
                 if (!userAgentChosen) {
                     importUserAgent = null
                     // A subscription not added yet: which User-Agent to fetch it with, first.

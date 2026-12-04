@@ -167,6 +167,44 @@ fun HomeScreen(
         )
     }
 
+    // Profiles just added that need a VK sign-in (VkSignInPromptBus): offered right away, after
+    // the subscription's settings question if it asks one. With the settings' token or session.
+    val vkPromptIds by com.wireturn.app.ui.VkSignInPromptBus.pending.collectAsStateWithLifecycle()
+    val vkPromptNeed = vkPromptIds?.let { ids ->
+        val added = profiles.filter { it.id in ids }
+        // Not all in the list yet: wait for them rather than decide on a part.
+        if (added.size < ids.toSet().size) return@let null
+        val needs = added.mapNotNull { clientConfig.copy(kernelConfig = it.kernelConfig).vkSignInNeed(vkSignedIn) }
+        if (needs.isEmpty()) {
+            com.wireturn.app.ui.VkSignInPromptBus.clear()
+            null
+        } else needs.firstOrNull { it == VkSignInNeed.Session } ?: needs.first()
+    }
+    if (vkPromptNeed != null && subAskingForSettings == null) {
+        val token = vkPromptNeed == VkSignInNeed.Token
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { com.wireturn.app.ui.VkSignInPromptBus.clear() },
+            icon = { Icon(painterResource(R.drawable.ic_vk), contentDescription = null) },
+            title = { Text(stringResource(if (token) R.string.vk_token_card_title else R.string.vk_signin_card_title)) },
+            text = { Text(stringResource(if (token) R.string.vk_prompt_token_desc else R.string.vk_prompt_signin_desc)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    com.wireturn.app.ui.VkSignInPromptBus.clear()
+                    vkLoginLauncher.launch(
+                        Intent(context, VkLoginActivity::class.java).apply {
+                            if (!token) putExtra(VkLoginActivity.EXTRA_SESSION_ONLY, true)
+                        }
+                    )
+                }) { Text(stringResource(R.string.vk_signin_card_action)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    com.wireturn.app.ui.VkSignInPromptBus.clear()
+                }) { Text(stringResource(R.string.vk_prompt_later)) }
+            }
+        )
+    }
+
     val isArchitectureSupported = viewModel.isArchitectureSupported
     val deviceArchitecture = viewModel.deviceArchitecture
     val showArchWarning = rememberSaveable { mutableStateOf(!isArchitectureSupported) }

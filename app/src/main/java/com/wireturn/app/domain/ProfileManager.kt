@@ -72,6 +72,9 @@ sealed class DeepLinkPreview {
         DeepLinkPreview()
 
     data class SubscriptionLink(val url: String) : DeepLinkPreview()
+
+    /** App settings to apply to the user's own (see SettingsLink). */
+    data class Settings(val settings: com.wireturn.app.data.SubscriptionSettings) : DeepLinkPreview()
     object Invalid : DeepLinkPreview()
 }
 
@@ -82,6 +85,9 @@ sealed class DeepLinkPreview {
  */
 fun previewDeepLink(link: String): DeepLinkPreview {
     val trimmed = link.trim()
+    SettingsLink.parse(trimmed)?.let { settings ->
+        return if (settings.isEmpty) DeepLinkPreview.Invalid else DeepLinkPreview.Settings(settings)
+    }
     val encoded = when {
         trimmed.startsWith("wireturn://", ignoreCase = true) -> trimmed.substringAfter("://")
         trimmed.startsWith("wt://", ignoreCase = true) -> trimmed.substringAfter("://")

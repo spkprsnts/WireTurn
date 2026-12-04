@@ -108,6 +108,11 @@
     <string name="deep_link_import_subscription_desc">It will be added and kept up to date automatically.</string>
     <string name="deep_link_import_invalid_title">Invalid link</string>
     <string name="deep_link_import_invalid">This link doesn\'t contain a valid WireTurn profile or subscription</string>
+    <string name="deep_link_settings_title">Change settings?</string>
+    <string name="deep_link_settings_title_with_site">%1$s suggests changing settings</string>
+    <string name="deep_link_settings_desc">Will change: %1$s. Current values of these settings will be replaced</string>
+    <string name="deep_link_settings_apply">Apply</string>
+    <string name="deep_link_settings_applied">Settings applied</string>
     <string name="btn_add">Add</string>
 
     <string name="subscription_update_no_changes">No changes in subscription</string>
@@ -668,6 +673,9 @@
     <string name="vk_token_card_title">VK token needed</string>
     <string name="vk_token_card_desc">CSQTT in VK account mode runs on a token</string>
     <string name="vk_signin_card_action">Sign in</string>
+    <string name="vk_prompt_signin_desc">The added profiles join calls with a VK account. Without signing in they will not connect</string>
+    <string name="vk_prompt_token_desc">The added CSQTT profiles need a VK token. Without it they will not connect</string>
+    <string name="vk_prompt_later">Later</string>
     <string name="sub_setting_vpn">VPN mode</string>
     <string name="sub_setting_per_app">apps in the VPN</string>
     <string name="sub_setting_routing">Xray routing</string>

@@ -2,8 +2,29 @@ package com.wireturn.app.ui
 
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+
+/**
+ * Profiles just added - from a link, a subscription, a file - for the home screen to check whether
+ * any needs a VK sign-in and offer it right away, rather than leave it to the card of the selected
+ * one (see vkSignInNeed). A state, not an event: the adding may happen in another activity, before
+ * the home screen is back to see it.
+ */
+object VkSignInPromptBus {
+    private val _pending = MutableStateFlow<List<String>?>(null)
+    val pending = _pending.asStateFlow()
+
+    fun request(profileIds: List<String>) {
+        if (profileIds.isNotEmpty()) _pending.value = profileIds
+    }
+
+    fun clear() {
+        _pending.value = null
+    }
+}
 
 /**
  * A simple event bus for transient UI signals across activities.

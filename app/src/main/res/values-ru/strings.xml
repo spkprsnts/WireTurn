@@ -105,6 +105,11 @@
     <string name="deep_link_import_subscription_desc">Она будет добавлена и станет обновляться автоматически.</string>
     <string name="deep_link_import_invalid_title">Некорректная ссылка</string>
     <string name="deep_link_import_invalid">Эта ссылка не содержит корректный профиль или подписку WireTurn</string>
+    <string name="deep_link_settings_title">Изменить настройки?</string>
+    <string name="deep_link_settings_title_with_site">%1$s предлагает изменить настройки</string>
+    <string name="deep_link_settings_desc">Будут изменены: %1$s. Текущие значения этих настроек заменятся</string>
+    <string name="deep_link_settings_apply">Применить</string>
+    <string name="deep_link_settings_applied">Настройки применены</string>
     <string name="btn_add">Добавить</string>
 
     <string name="subscription_update_no_changes">В подписке нет изменений</string>
@@ -614,6 +619,9 @@
     <string name="vk_token_card_title">Нужен токен ВК</string>
     <string name="vk_token_card_desc">CSQTT в режиме «Аккаунт ВК» работает по токену</string>
     <string name="vk_signin_card_action">Войти</string>
+    <string name="vk_prompt_signin_desc">Добавленные профили входят в звонки через аккаунт ВК. Без входа они не подключатся</string>
+    <string name="vk_prompt_token_desc">Добавленным профилям CSQTT нужен токен ВК. Без него они не подключатся</string>
+    <string name="vk_prompt_later">Позже</string>
     <string name="sub_setting_vpn">режим VPN</string>
     <string name="sub_setting_per_app">приложения в VPN</string>
     <string name="sub_setting_routing">маршрутизация Xray</string>

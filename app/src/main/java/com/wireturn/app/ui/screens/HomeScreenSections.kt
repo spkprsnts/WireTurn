@@ -713,6 +713,40 @@ internal fun DeepLinkImportDialogs(
             }
         }
 
+        is com.wireturn.app.domain.DeepLinkPreview.Settings -> {
+            // Written into the user's own settings: what changes is listed, nothing else is.
+            val referrerHost = pendingDeepLink?.referrerHost
+            AlertDialog(
+                onDismissRequest = { dismissDeepLink() },
+                icon = { Icon(painterResource(R.drawable.settings_24px), contentDescription = null) },
+                title = {
+                    Text(
+                        if (referrerHost != null) stringResource(R.string.deep_link_settings_title_with_site, referrerHost)
+                        else stringResource(R.string.deep_link_settings_title)
+                    )
+                },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.deep_link_settings_desc,
+                            com.wireturn.app.ui.subscriptionSettingsList(deepLinkPreview.settings.keys)
+                        )
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                        viewModel.applyLinkSettings(deepLinkPreview.settings)
+                        context.showExclusiveToast(context.getString(R.string.deep_link_settings_applied))
+                        dismissDeepLink()
+                    }) { Text(stringResource(R.string.deep_link_settings_apply)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { dismissDeepLink() }) { Text(stringResource(R.string.cancel)) }
+                }
+            )
+        }
+
         com.wireturn.app.domain.DeepLinkPreview.Invalid -> {
             AlertDialog(
                 onDismissRequest = { pendingDeepLink = null },

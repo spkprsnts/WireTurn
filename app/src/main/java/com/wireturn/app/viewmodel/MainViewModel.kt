@@ -1053,6 +1053,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * A settings link's settings (SettingsLink), confirmed: written into the user's own, as if
+     * set on the screens - a subscription's in effect still go over them. A routing profile's
+     * geo files are downloaded as its import in the Xray settings does.
+     */
+    fun applyLinkSettings(s: com.wireturn.app.data.SubscriptionSettings) {
+        ProcessLifecycleOwner.get().lifecycleScope.launch {
+            prefs.saveVpnSettings(s.applyTo(prefs.userVpnSettingsFlow.first()))
+            updateXraySettings(s.applyTo(prefs.userXraySettingsFlow.first()))
+            prefs.updateWatchdogSettings(s.applyTo(prefs.userWatchdogSettingsFlow.first()))
+            s.waitForNetwork?.let { prefs.setWaitForNetwork(it) }
+            AppLogsState.addLog("Settings applied from a link: ${s.keys.joinToString { it.name.lowercase() }}")
+
+            val routing = s.routing?.takeIf { s.routingEnabled != false } ?: return@launch
+            val installedId = prefs.userXraySettingsFlow.first().geoVariant
+                .takeIf { geoAssetsManager.installedFilesExist() }
+            val custom = prefs.customGeoSourcesFlow.first()
+            val (source, isNew) = com.wireturn.app.domain.GeoRules.neededFor(routing, installedId, custom)
+                ?: return@launch
+            if (isNew) prefs.saveCustomGeoSources(custom + source)
+            downloadGeoAssets(source)
+        }
+    }
+
     fun saveVpnSettings(s: VpnSettings) {
         viewModelScope.launch { prefs.saveVpnSettings(s) }
     }
@@ -1188,8 +1212,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun importProfilesFromZip(s: java.io.InputStream) =
         profileManager.importProfilesFromZip(s) { selectProfileAndRestart(it.id, it) }
 
-    fun importProfiles(data: List<Pair<String?, String>>) =
-        profileManager.importProfiles(data) { selectProfileAndRestart(it.id, it) }.first
+    fun importProfiles(data: List<Pair<String?, String>>): com.wireturn.app.domain.ImportResult {
+        val (result, imported, _) = profileManager.importProfiles(data) { selectProfileAndRestart(it.id, it) }
+        com.wireturn.app.ui.VkSignInPromptBus.request(imported.map { it.id })
+        return result
+    }
 
     /** Like [importProfiles], but also returns the freshly-imported profiles (with their newly
      * assigned local ids) so a caller can scroll/highlight to what was just added. */
@@ -1200,6 +1227,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it
             )
         }
+        com.wireturn.app.ui.VkSignInPromptBus.request(imported.map { it.id })
         return result to imported
     }
 
@@ -1211,6 +1239,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         text: String,
         allowInsecureHttp: Boolean = false,
         userAgent: String? = null
+    ): com.wireturn.app.domain.ImportStatus {
+        val status = smartImportOf(text, allowInsecureHttp, userAgent)
+        // A subscription added: its profiles, for the VK sign-in they may need (profiles imported
+        // as such already asked, see importProfilesWithResult).
+        val subId = (status as? com.wireturn.app.domain.ImportStatus.Success)?.id
+        if (subId != null && profileManager.subscriptions.value.any { it.id == subId }) {
+            com.wireturn.app.ui.VkSignInPromptBus.request(
+                profileManager.profiles.value.filter { it.subscriptionId == subId }.map { it.id }
+            )
+        }
+        return status
+    }
+
+    private suspend fun smartImportOf(
+        text: String,
+        allowInsecureHttp: Boolean,
+        userAgent: String?
     ): com.wireturn.app.domain.ImportStatus {
         val trimmed = text.trim()
 
