@@ -70,11 +70,11 @@ import com.wireturn.app.ui.SectionGroup
 import com.wireturn.app.ui.SectionItem
 import com.wireturn.app.ui.ShareDropdownMenu
 import com.wireturn.app.ui.TextFieldRow
+import com.wireturn.app.ui.TrimmedInput
 import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.redact
 import com.wireturn.app.ui.screens.QrScannerDialog
 import com.wireturn.app.ui.showExclusiveToast
-import com.wireturn.app.ui.TrimmedInput
 import kotlinx.coroutines.launch
 
 // The Xray-only profile (XrayKernel): just the link, which vless-client parses itself.

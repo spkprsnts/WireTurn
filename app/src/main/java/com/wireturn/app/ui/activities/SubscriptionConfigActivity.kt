@@ -45,6 +45,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wireturn.app.R
 import com.wireturn.app.ui.AppTopAppBar
+import com.wireturn.app.ui.DigitsInput
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ItemPosition
 import com.wireturn.app.ui.LabelGroup
@@ -55,7 +56,6 @@ import com.wireturn.app.ui.SubscriptionUserAgentDialog
 import com.wireturn.app.ui.SwitchRow
 import com.wireturn.app.ui.TextFieldRow
 import com.wireturn.app.ui.ValidatorUtils
-import com.wireturn.app.ui.DigitsInput
 import com.wireturn.app.ui.subscriptionSettingsList
 import com.wireturn.app.ui.subscriptionUserAgentLabel
 import com.wireturn.app.ui.theme.WireturnTheme

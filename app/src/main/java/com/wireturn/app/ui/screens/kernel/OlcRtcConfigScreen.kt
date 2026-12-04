@@ -67,6 +67,7 @@ import com.wireturn.app.R
 import com.wireturn.app.data.kernel.OlcrtcConfig
 import com.wireturn.app.ui.AppDropdownMenu
 import com.wireturn.app.ui.AppTopAppBar
+import com.wireturn.app.ui.DigitsInput
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ItemPosition
 import com.wireturn.app.ui.LargeLeadingIcon
@@ -87,7 +88,6 @@ import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.redact
 import com.wireturn.app.ui.screens.QrScannerDialog
 import com.wireturn.app.ui.showExclusiveToast
-import com.wireturn.app.ui.DigitsInput
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 

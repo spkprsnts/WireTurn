@@ -43,7 +43,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -134,11 +133,11 @@ import com.wireturn.app.ui.activities.SubscriptionConfigActivity
 import com.wireturn.app.ui.showExclusiveToast
 import com.wireturn.app.ui.trackGestureStartedAtBoundary
 import com.wireturn.app.viewmodel.MainViewModel
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.roundToInt
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
 /** How many profiles to keep visible above the selected one when the sheet first opens. */

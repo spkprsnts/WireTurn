@@ -72,9 +72,9 @@ import com.wireturn.app.XrayServiceState
 import com.wireturn.app.data.VkSignInNeed
 import com.wireturn.app.data.XrayConfiguration
 import com.wireturn.app.data.vkSignInNeed
-import com.wireturn.app.ui.activities.kernel.VkLoginActivity
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ValidatorUtils
+import com.wireturn.app.ui.activities.kernel.VkLoginActivity
 import com.wireturn.app.ui.components.CoreToggleButton
 import com.wireturn.app.ui.showExclusiveToast
 import com.wireturn.app.ui.trackGestureStartedAtBoundary

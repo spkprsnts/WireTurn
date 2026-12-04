@@ -65,6 +65,7 @@ import com.wireturn.app.R
 import com.wireturn.app.data.ThemeMode
 import com.wireturn.app.data.WatchdogSettings
 import com.wireturn.app.ui.AppTopAppBar
+import com.wireturn.app.ui.DigitsInput
 import com.wireturn.app.ui.ExpandableSection
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.IconTextButton
@@ -76,12 +77,11 @@ import com.wireturn.app.ui.SectionItem
 import com.wireturn.app.ui.SelectionDialog
 import com.wireturn.app.ui.SupportingText
 import com.wireturn.app.ui.SwitchRow
-import com.wireturn.app.ui.subscriptionLockNote
 import com.wireturn.app.ui.TextFieldRow
 import com.wireturn.app.ui.UpdateBlock
 import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.selectableButtonItem
-import com.wireturn.app.ui.DigitsInput
+import com.wireturn.app.ui.subscriptionLockNote
 import com.wireturn.app.viewmodel.MainViewModel
 import com.wireturn.app.viewmodel.UpdateState
 import kotlinx.coroutines.delay

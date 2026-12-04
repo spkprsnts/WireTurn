@@ -64,7 +64,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -94,10 +93,10 @@ import com.wireturn.app.ui.SectionHeader
 import com.wireturn.app.ui.SectionItem
 import com.wireturn.app.ui.SupportingText
 import com.wireturn.app.ui.SwitchRow
-import com.wireturn.app.ui.subscriptionLockNote
 import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.selectableButtonItem
 import com.wireturn.app.ui.showExclusiveToast
+import com.wireturn.app.ui.subscriptionLockNote
 import com.wireturn.app.ui.theme.ContentAlpha
 import com.wireturn.app.viewmodel.MainViewModel
 import kotlinx.coroutines.Dispatchers

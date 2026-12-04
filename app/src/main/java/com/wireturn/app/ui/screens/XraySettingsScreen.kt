@@ -82,6 +82,7 @@ import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.IconTextButton
 import com.wireturn.app.ui.ItemPosition
 import com.wireturn.app.ui.LabelGroup
+import com.wireturn.app.ui.PortInput
 import com.wireturn.app.ui.SectionGroup
 import com.wireturn.app.ui.SectionItem
 import com.wireturn.app.ui.SelectionDialog
@@ -89,17 +90,16 @@ import com.wireturn.app.ui.SliderRow
 import com.wireturn.app.ui.StandardLeadingIcon
 import com.wireturn.app.ui.SupportingText
 import com.wireturn.app.ui.SwitchRow
-import com.wireturn.app.ui.subscriptionLockNote
 import com.wireturn.app.ui.TextFieldRow
 import com.wireturn.app.ui.ValidatorUtils
 import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.redact
-import com.wireturn.app.ui.PortInput
+import com.wireturn.app.ui.subscriptionLockNote
 import com.wireturn.app.viewmodel.GeoAssetsState
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 @Composable
 fun XraySettingsScreen(

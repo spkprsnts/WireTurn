@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.wireturn.app.R
 import com.wireturn.app.data.VpnSettings
 import com.wireturn.app.ui.AppTopAppBar
+import com.wireturn.app.ui.Digits4Input
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ItemPosition
 import com.wireturn.app.ui.LabelGroup
@@ -56,10 +57,9 @@ import com.wireturn.app.ui.SectionGroup
 import com.wireturn.app.ui.SectionItem
 import com.wireturn.app.ui.StandardLeadingIcon
 import com.wireturn.app.ui.SwitchRow
-import com.wireturn.app.ui.subscriptionLockNote
 import com.wireturn.app.ui.TextFieldRow
 import com.wireturn.app.ui.noFlingExpandConnection
-import com.wireturn.app.ui.Digits4Input
+import com.wireturn.app.ui.subscriptionLockNote
 
 @Composable
 fun VpnSettingsScreen(
