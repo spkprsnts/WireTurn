@@ -37,6 +37,34 @@ class SubscriptionParserTest {
     private fun base64(text: String): String =
         java.util.Base64.getEncoder().encodeToString(text.toByteArray(Charsets.UTF_8))
 
+    // --- Xray JSON subscription (Happ/v2rayNG) ---
+
+    @Test
+    fun xrayConfigArray_becomesConfigProfiles() {
+        fun config(remarks: String, host: String) = """
+            {"remarks": "$remarks", "inbounds": [{"tag": "socks", "port": 10808, "protocol": "socks"}],
+             "outbounds": [{"tag": "proxy", "protocol": "vless",
+                            "settings": {"vnext": [{"address": "$host", "port": 443, "users": [{"id": "u"}]}]}},
+                           {"tag": "direct", "protocol": "freedom"}]}
+        """
+        val body = "[${config("NL", "a.example")}, ${config("NL", "b.example")}, ${config("DE", "c.example")}]"
+        val profiles = parsed(body).profiles
+        assertEquals(listOf("NL", "NL", "DE"), profiles.map { it.name })
+        profiles.forEach { p ->
+            val xray = (p.kernelConfig as KernelConfig.Xray).config
+            assertTrue(xray.isJson)
+            assertTrue(xray.isValid())
+        }
+        assertTrue((profiles[1].kernelConfig as KernelConfig.Xray).config.json.contains("b.example"))
+        // Equal names get ids of their own - and the same ones on the next refresh, whatever the
+        // server changes in a config.
+        assertEquals(3, profiles.map { it.id }.toSet().size)
+        assertEquals(
+            profiles.map { it.id },
+            parsed(body.replace("a.example", "z.example")).profiles.map { it.id }
+        )
+    }
+
     // --- qWDTT's own subscription JSON ---
 
     @Test

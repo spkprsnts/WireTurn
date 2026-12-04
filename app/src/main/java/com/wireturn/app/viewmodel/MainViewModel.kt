@@ -192,6 +192,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val activeSubscriptionSettings: StateFlow<com.wireturn.app.data.ActiveSubscriptionSettings?> =
         prefs.activeSubscriptionSettingsFlow.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    // The selected profile, when it's a full Xray config (a JSON subscription's) - the settings
+    // its config overrides are shown as such.
+    val activeXrayConfigProfile: StateFlow<com.wireturn.app.data.kernel.ActiveXrayConfigProfile?> =
+        combine(currentProfileId, profiles) { id, list ->
+            val profile = list.find { it.id == id } ?: return@combine null
+            val json = (profile.kernelConfig as? KernelConfig.Xray)?.config?.json
+                ?.takeIf { it.isNotBlank() } ?: return@combine null
+            val config = com.wireturn.app.data.kernel.XrayJsonConfig.parse(json) ?: return@combine null
+            com.wireturn.app.data.kernel.ActiveXrayConfigProfile(
+                profileName = profile.name,
+                hasDns = com.wireturn.app.data.kernel.XrayJsonConfig.hasDns(config),
+                needsGeo = com.wireturn.app.data.kernel.XrayJsonConfig.needsGeo(json)
+            )
+        }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    // Geo categories the last Xray run went without (see XrayServiceState.MissingGeo).
+    val missingGeo: StateFlow<com.wireturn.app.XrayServiceState.MissingGeo?> =
+        com.wireturn.app.XrayServiceState.missingGeo
+
     // What runs - the user's VPN settings with the subscription's over them: what the home screen
     // shows and what the VPN consent before a start goes by. vpnSettings is what the screens edit.
     val effectiveVpnSettings: StateFlow<com.wireturn.app.data.VpnSettings> =
@@ -245,15 +264,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    private fun xrayPingTargets(list: List<Profile>): List<Pair<String, String>> =
+    private fun xrayPingTargets(list: List<Profile>): List<Pair<String, com.wireturn.app.domain.XrayLinkTester.Target>> =
         list.mapNotNull { p ->
-            val link = (p.kernelConfig as? KernelConfig.Xray)?.config?.link
-            if (!link.isNullOrBlank()) p.id to link else null
+            val config = (p.kernelConfig as? KernelConfig.Xray)?.config ?: return@mapNotNull null
+            when {
+                config.isJson -> p.id to com.wireturn.app.domain.XrayLinkTester.Target.Config(config.json)
+                config.link.isNotBlank() -> p.id to com.wireturn.app.domain.XrayLinkTester.Target.Link(config.link)
+                else -> null
+            }
         }
 
     private fun runPingCheck(
         jobKey: String,
-        targets: List<Pair<String, String>>,
+        targets: List<Pair<String, com.wireturn.app.domain.XrayLinkTester.Target>>,
         label: String,
         subId: String?
     ) {
@@ -268,7 +291,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             var failed = 0
             try {
                 xrayLinkTester.test(
-                    links = targets.map { it.second },
+                    targets = targets.map { it.second },
                     pingUrl = _pingUrl.value.ifBlank { DEFAULT_PING_URL },
                     settings = xraySettings.value,
                     useCustomCerts = clientConfig.value.useCustomCerts,
@@ -971,6 +994,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (!triedSubscriptionGeo.add(key)) return@collect
                 AppLogsState.addLog("Subscription routing needs geo files: downloading them")
                 if (isNew) prefs.saveCustomGeoSources(custom + source)
+                downloadGeoAssets(source)
+            }
+        }
+        // A profile's full Xray config with geosite:/geoip: entries won't start without geo files
+        // at all. Full configs are written for complete files - every v2fly category (INCY's
+        // docs) - so Loyalsoldier's, built from those, rather than the default source.
+        viewModelScope.launch {
+            combine(activeXrayConfigProfile, geoAssetsInstalledTick, geoAssetsState) { active, _, state ->
+                active to state
+            }.collect { (active, state) ->
+                if (state is GeoAssetsState.Downloading || active?.needsGeo != true) return@collect
+                if (geoAssetsManager.installedFilesExist()) return@collect
+                val source = com.wireturn.app.domain.GeoResourceSet.LOYALSOLDIER
+                if (!triedSubscriptionGeo.add("${source.geoipUrl}|${source.geositeUrl}")) return@collect
+                AppLogsState.addLog("Profile's Xray config needs geo files: downloading them")
                 downloadGeoAssets(source)
             }
         }

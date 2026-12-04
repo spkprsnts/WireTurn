@@ -28,9 +28,10 @@ class SubscriptionUserAgentsTest {
     }
 
     @Test
-    fun autoFallbacks_areThePresetsAfterWireTurn() {
+    fun autoFallbacks_areTheKernelClientPresets() {
+        // INCY's gets Xray configs, not an HTML page - nothing AUTO falls back to.
         assertEquals(
-            SubscriptionUserAgents.presets.drop(2),
+            SubscriptionUserAgents.presets.drop(2) - SubscriptionUserAgents.INCY,
             SubscriptionUserAgents.autoFallbacks
         )
     }

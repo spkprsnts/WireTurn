@@ -194,6 +194,9 @@
     <string name="kernel_xray" translatable="false">Xray</string>
     <string name="xray_link_label">URI</string>
     <string name="xray_link_desc">vless://, trojan://, hysteria2:// or hy2:// link</string>
+    <string name="xray_json_label">Xray config (JSON)</string>
+    <string name="xray_json_desc">%1$s · %2$s. Routing, DNS and mux come from the config</string>
+    <string name="xray_json_description">Xray config · %1$s</string>
     <string name="openflux_platform_label">Platform</string>
     <string name="openflux_yandex_settings_title">Yandex.Docs</string>
     <string name="openflux_vyandex_settings_title">Volga Yandex.Docs</string>
@@ -550,6 +553,7 @@
 
     <string name="log_xray_starting">* [Xray] Starting: %1$s</string>
     <string name="log_xray_geo_rules_skipped">* [Xray] Geo files not downloaded: %1$d geosite:/geoip: rules skipped</string>
+    <string name="log_xray_json_geo_missing">* [Xray] Profile config uses geosite:/geoip:, but geo files are not downloaded</string>
     <string name="log_xray_exited">* [Xray] Process exited with code %1$d</string>
     <string name="log_xray_error">* [Xray] Error: %1$s</string>
     <string name="log_byedpi_starting">* [ByeDPI] Starting: %1$s</string>
@@ -682,6 +686,7 @@
     <string name="sub_settings_allow_label">Allow it to change settings</string>
     <string name="sub_settings_allow_desc">While one of its profiles is selected: %1$s</string>
     <string name="sub_settings_locked">Set by subscription “%1$s”</string>
+    <string name="xray_settings_profile_lock">Set by profile “%1$s” config</string>
     <string name="sub_settings_list_locked">App list set by subscription “%1$s”</string>
     <string name="error_notification_title">Startup failed</string>
     <string name="tile_active">Active</string>
@@ -877,6 +882,10 @@
     <string name="geo_resources_updated_at">Updated %1$s</string>
     <string name="geo_resources_not_downloaded">Not downloaded</string>
     <string name="geo_resources_needed_sub">Needed for subscription “%1$s” routing</string>
+    <string name="geo_resources_needed_profile">Needed for profile “%1$s” config</string>
+    <string name="geo_missing_categories">Missing categories: %1$s. Rules with them are skipped</string>
+    <string name="geo_install_full">Install Loyalsoldier</string>
+    <string name="geo_install_full_desc">Full set of v2fly categories</string>
     <string name="geo_resources_needed">Needed for the geosite:/geoip: rules below</string>
     <string name="geo_source_add">Add source</string>
     <string name="geo_source_edit">Edit source</string>
@@ -960,6 +969,7 @@
     <string name="subscription_ua_auto_desc">WireTurn; if the panel answers with a web page, the kernels\' clients in turn</string>
     <string name="subscription_ua_wireturn">WireTurn</string>
     <string name="subscription_ua_wireturn_desc">WireTurn only, nothing tried after it</string>
+    <string name="subscription_ua_incy_desc">Xray configs with per-server routing</string>
     <string name="subscription_ua_custom">Custom</string>
     <string name="subscription_ua_custom_desc">Type it in</string>
     <string name="subscription_ua_custom_title">Custom User-Agent</string>

@@ -356,10 +356,11 @@ class CoreService : Service() {
 
         val kernelInfo = currentRunningCfg.get()
             ?.let { KernelRegistry.get(it.kernelVariant).logLabel(it.kernelConfig) } ?: "-"
-        val xrayLink = (currentRunningCfg.get()?.kernelConfig as? KernelConfig.Xray)?.config?.link
-        val xrayInfo = if (xrayLink != null) {
-            // The profile is Xray itself - say which protocol its link speaks.
-            getString(com.wireturn.app.ui.ValidatorUtils.uriProtocolStringRes(xrayLink))
+        val xrayOnly = (currentRunningCfg.get()?.kernelConfig as? KernelConfig.Xray)?.config
+        val xrayInfo = if (xrayOnly != null) {
+            // The profile is Xray itself - say which protocol its link (or config) speaks.
+            KernelRegistry.get(com.wireturn.app.data.KernelVariant.XRAY)
+                .description(this, KernelConfig.Xray(xrayOnly))
         } else if (xrayConfig.enabled) {
             val isXrayVless = xrayConfig.protocol == com.wireturn.app.data.XrayConfiguration.VLESS
             "${xrayConfig.protocol.name}${if (isXrayVless && vlessConfig.isDualRoute) " (Dual-route)" else ""}"

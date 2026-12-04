@@ -59,7 +59,7 @@ class XrayEditActivity : ComponentActivity() {
                     kernelVariant = targetProfile?.kernelVariant ?: clientConfig.kernelVariant,
                     kernelConfig = targetProfile?.kernelConfig ?: clientConfig.kernelConfig,
                     profileName = targetProfile?.name,
-                    xrayProfiles = profiles.filter { it.kernelConfig is com.wireturn.app.data.KernelConfig.Xray },
+                    xrayProfiles = profiles.filter { (it.kernelConfig as? com.wireturn.app.data.KernelConfig.Xray)?.config?.isJson == false },
                     subscriptions = subscriptions,
                     onBack = { finish() },
                     onSave = { type, wg, vless ->

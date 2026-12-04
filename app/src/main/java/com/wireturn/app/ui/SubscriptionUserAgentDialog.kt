@@ -38,6 +38,7 @@ fun subscriptionUserAgentLabel(value: String?): String =
         SubscriptionUserAgents.CSQTT -> "CSQTT"
         SubscriptionUserAgents.TURNABLE -> "Turnable"
         SubscriptionUserAgents.FREETURN -> "FreeTurn"
+        SubscriptionUserAgents.INCY -> "INCY"
         else -> v.orEmpty()
     }
 
@@ -97,6 +98,7 @@ fun SubscriptionUserAgentDialog(
                 else stringResource(R.string.subscription_ua_custom_desc)
                 option.value == SubscriptionUserAgents.AUTO -> stringResource(R.string.subscription_ua_auto_desc)
                 option.value == SubscriptionUserAgents.WIRETURN -> stringResource(R.string.subscription_ua_wireturn_desc)
+                option.value == SubscriptionUserAgents.INCY -> stringResource(R.string.subscription_ua_incy_desc)
                 else -> option.value.orEmpty()
             }
             SupportingText(

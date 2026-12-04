@@ -38,7 +38,9 @@ internal class SubscriptionParser(private val gson: Gson) {
         // A CSQTT panel's JSON before WireTurn's own: it's an object too, and ProfileBundle (every
         // field defaulted, so Gson gets a no-arg constructor) takes any object as a bundle with
         // empty profiles - its "name" included - rather than failing on it.
-        val bundle = tryParseCsqttPanelSubscription(content) ?: try {
+        // Xray configs (a JSON subscription for Happ/v2rayNG) before WireTurn's own profile list:
+        // Gson takes an array of any objects as profiles, every field left empty.
+        val bundle = tryParseCsqttPanelSubscription(content) ?: tryParseXrayConfigs(content) ?: try {
             gson.fromJson(content, ProfileBundle::class.java)?.also {
                 @Suppress("SENSELESS_COMPARISON")
                 if (it.profiles == null) throw com.google.gson.JsonSyntaxException("missing profiles")
@@ -75,6 +77,30 @@ internal class SubscriptionParser(private val gson: Gson) {
             }
         }
         return bundle?.let { Result.Parsed(it) } ?: Result.Unrecognized
+    }
+
+    /**
+     * An Xray JSON subscription: a config per server, each a profile vless-client runs as is (see
+     * XrayJsonConfig), named by its "remarks". The id comes from the name - and its count among
+     * equal names - not from the config, so a profile keeps its identity when the server's
+     * config changes.
+     */
+    private fun tryParseXrayConfigs(content: String): ProfileBundle? {
+        val configs = com.wireturn.app.data.kernel.XrayJsonConfig.parseList(content) ?: return null
+        val seen = mutableMapOf<String, Int>()
+        val profiles = configs.mapNotNull { config ->
+            val json = config.toString()
+            if (json.length > com.wireturn.app.data.kernel.XrayJsonConfig.MAX_LENGTH) return@mapNotNull null
+            val name = com.wireturn.app.data.kernel.XrayJsonConfig.remarks(config)
+                ?: com.wireturn.app.kernel.XrayKernel.defaultProfileName
+            val n = seen.merge(name, 1, Int::plus)!!
+            Profile(
+                id = stableTextSubEntryId("xray-json#$name#$n"),
+                name = name,
+                kernelConfig = KernelConfig.Xray(com.wireturn.app.data.kernel.XrayLinkConfig(json = json))
+            )
+        }
+        return ProfileBundle(profiles = profiles).takeIf { profiles.isNotEmpty() }
     }
 
     // Reads olcbox's (github.com/alananisimov/olcbox) native LocationBundleV4 JSON subscription/export

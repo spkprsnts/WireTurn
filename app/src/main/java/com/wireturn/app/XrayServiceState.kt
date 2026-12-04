@@ -27,6 +27,21 @@ object XrayServiceState {
     private val _session = MutableStateFlow<RunningSession?>(null)
     val session = _session.asStateFlow()
 
+    /**
+     * Geo categories the last Xray run's rules named but the installed geo files lack -
+     * vless-client's "geo: missing" line; it ran without those rules. [geoVariant] is the geo
+     * set installed then: another one since makes this stale. Kept past the run, for the Xray
+     * settings to show; cleared when the next run starts.
+     */
+    data class MissingGeo(val geoVariant: String, val entries: List<String>)
+
+    private val _missingGeo = MutableStateFlow<MissingGeo?>(null)
+    val missingGeo = _missingGeo.asStateFlow()
+
+    fun setMissingGeo(value: MissingGeo?) {
+        _missingGeo.value = value
+    }
+
     fun updateStatus(newStatus: XrayState) {
         _state.value = newStatus
         if (newStatus == XrayState.Idle) {

@@ -23,11 +23,16 @@ object SubscriptionUserAgents {
     const val TURNABLE = "Turnable-Android/1.0"
     const val FREETURN = "Go-http-client/1.1"
 
+    // INCY's ("INCY/<version>/<platform>", docs.incy.cc): Xray panels (Remnawave and others)
+    // serve it full Xray configs, each server's own routing included (XrayJsonConfig), rather
+    // than links. Not among AUTO's fallbacks: a panel that knows it answers with JSON, not HTML.
+    const val INCY = "INCY/1.0/Android"
+
     /** What [AUTO] tries after WireTurn's own when the panel answers with a web page. */
     val autoFallbacks = listOf(QWDTT, CSQTT, TURNABLE, FREETURN)
 
     /** The presets offered for a subscription, [AUTO] first; any other value is a custom one. */
-    val presets: List<String?> = listOf(AUTO, WIRETURN, QWDTT, CSQTT, TURNABLE, FREETURN)
+    val presets: List<String?> = listOf(AUTO, WIRETURN, QWDTT, CSQTT, TURNABLE, FREETURN, INCY)
 
     /** [value] as it goes out, with WireTurn's own UA for [AUTO] and [WIRETURN]. */
     fun resolve(value: String?, wireTurnUserAgent: String): String =

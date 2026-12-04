@@ -57,11 +57,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.wireturn.app.R
+import com.wireturn.app.data.kernel.XrayJsonConfig
 import com.wireturn.app.data.kernel.XrayLinkConfig
 import com.wireturn.app.ui.AppDropdownMenu
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ItemPosition
+import com.wireturn.app.ui.LabelGroup
 import com.wireturn.app.ui.QrCodeDialog
 import com.wireturn.app.ui.ScreenSubtitle
 import com.wireturn.app.ui.SectionGroup
@@ -122,9 +124,14 @@ fun XrayLinkConfigScreen(
 
     fun importText(text: String, silentIfBlank: Boolean = false) {
         val parsed = XrayLinkConfig.parse(text)
+        // A full Xray config too: its first one, if the text holds several.
+        val parsedJson = if (parsed == null) XrayJsonConfig.parseList(text)?.firstOrNull() else null
         if (parsed != null) {
             // Only the link comes from outside - mux stays as set here.
-            config = config.copy(link = parsed.link)
+            config = config.copy(link = parsed.link, json = "")
+            context.showExclusiveToast(importSuccessMessage)
+        } else if (parsedJson != null && parsedJson.toString().length <= XrayJsonConfig.MAX_LENGTH) {
+            config = config.copy(link = "", json = parsedJson.toString())
             context.showExclusiveToast(importSuccessMessage)
         } else if (!silentIfBlank || text.isNotBlank()) {
             context.showExclusiveToast(importErrorMessage)
@@ -235,7 +242,8 @@ fun XrayLinkConfigScreen(
                         }
                     }
 
-                    if (isEditMode) {
+                    // A config is no link to share - nor fits in a QR code.
+                    if (isEditMode && !config.isJson) {
                         Box {
                             IconButton(onClick = { showMenu.value = true }) {
                                 Icon(
@@ -313,7 +321,25 @@ fun XrayLinkConfigScreen(
                 ScreenSubtitle(profileName)
             }
 
-            SectionGroup(title = stringResource(R.string.connection_details)) {
+            val jsonConfig = remember(config.json) { XrayJsonConfig.parse(config.json) }
+            if (config.isJson) SectionGroup(title = stringResource(R.string.connection_details)) {
+                // Run as is: the server, its routing, DNS and mux are the config's (see
+                // XrayService) - nothing here to edit; importing a link replaces it.
+                SectionItem(position = ItemPosition.Single) {
+                    LabelGroup(
+                        label = stringResource(R.string.xray_json_label),
+                        supportingText = jsonConfig?.let {
+                            stringResource(
+                                R.string.xray_json_desc,
+                                XrayJsonConfig.protocolLabel(it) ?: "-",
+                                (XrayJsonConfig.serverAddress(it) ?: "-").redact(isPrivacyActive)
+                            )
+                        } ?: stringResource(R.string.error_settings_empty),
+                        supportingColor = if (jsonConfig == null) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else SectionGroup(title = stringResource(R.string.connection_details)) {
                 SectionItem(position = ItemPosition.Top) {
                     TextFieldRow(
                         label = stringResource(R.string.xray_link_label),

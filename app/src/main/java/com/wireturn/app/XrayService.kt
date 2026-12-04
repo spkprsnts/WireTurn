@@ -186,6 +186,9 @@ class XrayService : Service() {
             val xrayOnly =
                 (runningClientConfig.kernelConfig as? com.wireturn.app.data.KernelConfig.Xray)?.config
             val xrayOnlyLink = xrayOnly?.link
+            // A full Xray config (from a JSON subscription): vless-client runs it as is - its own
+            // routing, DNS and mux - so the link, mux, routes and fragment settings stay out.
+            val xrayJson = xrayOnly?.json?.takeIf { it.isNotBlank() }
             val xrayConfig = if (xrayOnly != null) {
                 XrayConfig(enabled = true, protocol = com.wireturn.app.data.XrayConfiguration.VLESS)
             } else snapshot.xray
@@ -198,7 +201,9 @@ class XrayService : Service() {
 
             val isSocks5Native = runningClientConfig.kernelVariant.isSocks5Native
 
-            val isConfigValid = if (isSocks5Native) {
+            val isConfigValid = if (xrayJson != null) {
+                com.wireturn.app.data.kernel.XrayJsonConfig.isValid(xrayJson)
+            } else if (isSocks5Native) {
                 // For OLCRTC/WebDAV, VLESS/WG config is optional, unless DualRoute or Socks5Chain is enabled
                 if (isXrayVless && (vlessConfig.isDualRoute || vlessConfig.isSocks5Chain)) {
                     vlessConfig.isValid()
@@ -267,8 +272,8 @@ class XrayService : Service() {
                 if (skipped > 0) AppLogsState.addLog(getString(R.string.log_xray_geo_rules_skipped, skipped))
                 return kept
             }
-            val routeDirect = routes(xraySettings.routeDirect)
-            val routeBlock = routes(xraySettings.routeBlock)
+            val routeDirect = if (xrayJson != null) "" else routes(xraySettings.routeDirect)
+            val routeBlock = if (xrayJson != null) "" else routes(xraySettings.routeBlock)
             if (routeDirect.isNotBlank()) {
                 cmdArgs.add("-route-direct")
                 cmdArgs.add(routeDirect)
@@ -283,7 +288,7 @@ class XrayService : Service() {
             // packets,length,delay of Xray's finalmask "fragment" TCP mask: the ClientHello in
             // 100-200 byte pieces 10-20 ms apart. vless-client only applies it to connections
             // going straight to the server - not the kernel's local address or a chained hop.
-            if (xraySettings.fragment) {
+            if (xraySettings.fragment && xrayJson == null) {
                 cmdArgs.addAll(listOf("-fragment", "tlshello,100-200,10-20"))
             }
             // The DPI bypass route: vless-client sends dpiBypassRoute through ByeDPI while its own
@@ -310,7 +315,14 @@ class XrayService : Service() {
                 cmdArgs.add(com.wireturn.app.domain.GeoAssetsManager.assetsDir(this@XrayService).absolutePath)
             }
 
-            if (isSocks5Native) {
+            if (xrayJson != null) {
+                if (!geoFiles && com.wireturn.app.data.kernel.XrayJsonConfig.needsGeo(xrayJson)) {
+                    AppLogsState.addLog(getString(R.string.log_xray_json_geo_missing))
+                }
+                val file = java.io.File(noBackupFilesDir, XRAY_JSON_FILE)
+                withContext(Dispatchers.IO) { file.writeText(xrayJson) }
+                cmdArgs.addAll(listOf("-xray-json", file.absolutePath))
+            } else if (isSocks5Native) {
                 cmdArgs.add("-local-socks5")
                 // socksAddr may be bound to 0.0.0.0; Xray needs a literal destination.
                 val connectableSocksAddr =
@@ -333,7 +345,9 @@ class XrayService : Service() {
                 cmdArgs.add(runningClientConfig.connectableAddress)
             }
 
-            if (isXrayVless) {
+            if (xrayJson != null) {
+                // Everything else is in the config.
+            } else if (isXrayVless) {
                 val shouldAddLink = !isSocks5Native ||
                         ((vlessConfig.isDualRoute || vlessConfig.isSocks5Chain) && vlessConfig.vlessLink.isNotBlank())
 
@@ -380,6 +394,7 @@ class XrayService : Service() {
             }
 
             AppLogsState.addLog(getString(R.string.log_xray_starting, redactedCommandLog(cmdArgs)))
+            XrayServiceState.setMissingGeo(null)
             val proc = withContext(Dispatchers.IO) {
                 val builder = ProcessBuilder(cmdArgs).redirectErrorStream(true)
                 if (snapshot.client.useCustomCerts) {
@@ -400,6 +415,15 @@ class XrayService : Service() {
                     val cleanLine = AppLogsState.stripAnsi(rawLine)
                     AppLogsState.addLog("* [Xray] $cleanLine", xrayLogLevel(cleanLine))
                     linesProcessed++
+                    // Categories the geo files lack: vless-client dropped the rules naming them.
+                    GEO_MISSING.find(cleanLine)?.let { m ->
+                        XrayServiceState.setMissingGeo(
+                            XrayServiceState.MissingGeo(
+                                xraySettings.geoVariant,
+                                m.groupValues[1].split(',').filter { it.isNotBlank() }
+                            )
+                        )
+                    }
 
                     if (!started && (cleanLine.contains("Xray started") ||
                                 cleanLine.contains("proxy on") ||
@@ -699,6 +723,8 @@ class XrayService : Service() {
         xrayJob?.cancel()
         process.getAndSet(null)?.destroyForcibly()
         stopByeDpi()
+        // The config holds the server's keys - not kept past the run.
+        java.io.File(noBackupFilesDir, XRAY_JSON_FILE).delete()
 
         // CoreService.startVpnSupervisor() reacts to this and either falls back to the
         // OLCRTC/WEBDAV core's own socks5 (if eligible) or stops VPN mode - not decided here.
@@ -715,6 +741,9 @@ class XrayService : Service() {
         // Restarts the running Xray in place - see reload().
         const val ACTION_RELOAD = "RELOAD"
         private const val MAX_RESTARTS = 3
+        private const val XRAY_JSON_FILE = "xray-config.json"
+        // vless-client's one machine-readable line: "geo: missing geoip:bar,geosite:foo".
+        private val GEO_MISSING = Regex("""geo: missing (\S+)""")
         private const val STABLE_RUN_MS = 300_000L
         private val XRAY_ACCESS_LOG = Regex(""" from \S+ (accepted|rejected) """)
     }

@@ -1183,6 +1183,13 @@ private fun ProfileItemRow(
     var menuExpanded by remember { mutableStateOf(false) }
     var editMenuExpanded by remember { mutableStateOf(false) }
     var itemExportActionMenuExpanded by remember { mutableStateOf(false) }
+    val openProfileConfig = {
+        val intent = Intent(context, configActivityClassFor(profile.kernelVariant))
+        intent.putExtra("EXTRA_EDIT_MODE", true)
+        intent.putExtra("EXTRA_PROFILE_NAME", profile.name)
+        intent.putExtra("EXTRA_PROFILE_ID", profile.id)
+        context.startActivity(intent)
+    }
 
     val itemShape = when {
         totalInGroup == 1 && !isInsideSubscription -> MaterialTheme.shapes.medium
@@ -1399,7 +1406,13 @@ private fun ProfileItemRow(
                             onClick = {
                                 menuExpanded = false
                                 HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                                editMenuExpanded = true
+                                // An Xray profile is its own Xray connection - no overlay to pick
+                                // between, so straight to its config.
+                                if (profile.kernelConfig is com.wireturn.app.data.KernelConfig.Xray) {
+                                    openProfileConfig()
+                                } else {
+                                    editMenuExpanded = true
+                                }
                             }
                         )
                         DropdownMenuItem(
@@ -1471,12 +1484,7 @@ private fun ProfileItemRow(
                             onClick = {
                                 editMenuExpanded = false
                                 HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                                val intent =
-                                    Intent(context, configActivityClassFor(profile.kernelVariant))
-                                intent.putExtra("EXTRA_EDIT_MODE", true)
-                                intent.putExtra("EXTRA_PROFILE_NAME", profile.name)
-                                intent.putExtra("EXTRA_PROFILE_ID", profile.id)
-                                context.startActivity(intent)
+                                openProfileConfig()
                             }
                         )
                         DropdownMenuItem(

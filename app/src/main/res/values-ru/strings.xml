@@ -167,6 +167,9 @@
     <string name="openflux_avito_url_desc" tools:ignore="TypographyDashes">Base64-список комнат, который exit-node печатает при запуске (--transport avito)</string>
     <string name="xray_link_label">URI</string>
     <string name="xray_link_desc">Ссылка vless://, trojan://, hysteria2:// или hy2://</string>
+    <string name="xray_json_label">Конфиг Xray (JSON)</string>
+    <string name="xray_json_desc">%1$s · %2$s. Маршрутизация, DNS и mux берутся из конфига</string>
+    <string name="xray_json_description">Конфиг Xray · %1$s</string>
     <string name="openflux_cups_room_label">Комната</string>
     <string name="openflux_cups_room_desc">Ссылка на комнату cups.online со страницы PHP-ноды (?room=)</string>
     <string name="openflux_stream_mode_label">Без сервера</string>
@@ -499,6 +502,7 @@
 
     <string name="log_xray_starting">* [Xray] Запуск: %1$s</string>
     <string name="log_xray_geo_rules_skipped">* [Xray] Гео-файлы не скачаны: пропущено правил geosite:/geoip: — %1$d</string>
+    <string name="log_xray_json_geo_missing">* [Xray] Конфиг профиля использует geosite:/geoip:, а гео-файлы не скачаны</string>
     <string name="log_xray_exited">* [Xray] Процесс завершился с кодом %1$d</string>
     <string name="log_xray_error">* [Xray] Ошибка: %1$s</string>
     <string name="log_byedpi_starting">* [ByeDPI] Запуск: %1$s</string>
@@ -628,6 +632,7 @@
     <string name="sub_settings_allow_label">Разрешить менять настройки</string>
     <string name="sub_settings_allow_desc">Пока выбран её профиль: %1$s</string>
     <string name="sub_settings_locked">Задано подпиской «%1$s»</string>
+    <string name="xray_settings_profile_lock">Задано конфигом профиля «%1$s»</string>
     <string name="sub_settings_list_locked">Список приложений задан подпиской «%1$s»</string>
     <string name="error_notification_title">Ошибка запуска</string>
     <string name="tile_active">Активен</string>
@@ -800,6 +805,10 @@
     <string name="geo_resources_updated_at">Обновлено %1$s</string>
     <string name="geo_resources_not_downloaded">Не скачано</string>
     <string name="geo_resources_needed_sub">Нужны для маршрутизации подписки «%1$s»</string>
+    <string name="geo_resources_needed_profile">Нужны для конфига профиля «%1$s»</string>
+    <string name="geo_missing_categories">Нет категорий: %1$s. Правила с ними пропущены</string>
+    <string name="geo_install_full">Установить Loyalsoldier</string>
+    <string name="geo_install_full_desc">Полный набор категорий v2fly</string>
     <string name="geo_resources_needed">Нужны для правил geosite:/geoip: ниже</string>
     <string name="geo_source_add">Добавить источник</string>
     <string name="geo_source_edit">Изменить источник</string>
@@ -881,6 +890,7 @@
     <string name="subscription_ua_auto_desc">WireTurn, а если панель вернёт веб-страницу — по очереди клиенты ядер</string>
     <string name="subscription_ua_wireturn">WireTurn</string>
     <string name="subscription_ua_wireturn_desc">Только WireTurn, без перебора</string>
+    <string name="subscription_ua_incy_desc">Конфиги Xray с маршрутизацией серверов</string>
     <string name="subscription_ua_custom">Свой</string>
     <string name="subscription_ua_custom_desc">Ввести вручную</string>
     <string name="subscription_ua_custom_title">Свой User-Agent</string>

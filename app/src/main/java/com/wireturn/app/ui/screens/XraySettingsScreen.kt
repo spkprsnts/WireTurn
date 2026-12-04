@@ -119,7 +119,11 @@ fun XraySettingsScreen(
     onSaveCustomGeoSource: (GeoResourceSet) -> Unit = {},
     onDeleteCustomGeoSource: (String) -> Unit = {},
     // The selected profile's subscription's settings in effect - a note on what it sets here.
-    activeSubscriptionSettings: com.wireturn.app.data.ActiveSubscriptionSettings? = null
+    activeSubscriptionSettings: com.wireturn.app.data.ActiveSubscriptionSettings? = null,
+    // The selected profile when it's a full Xray config - what its config sets instead.
+    activeXrayConfigProfile: com.wireturn.app.data.kernel.ActiveXrayConfigProfile? = null,
+    // Categories the last run's rules named but the installed geo files lack.
+    missingGeo: com.wireturn.app.XrayServiceState.MissingGeo? = null
 ) {
     val context = LocalContext.current
 
@@ -346,14 +350,21 @@ fun XraySettingsScreen(
             // Routing off, or a routing profile: the routes (and the presets/import that write
             // them); the profile's DNS and FakeDNS only when it carries them.
             val routeProfile = sub?.routing?.takeIf { sub.routingEnabled != false }
-            val routingLock = subscriptionLockNote(
+            // A profile's own Xray config wins over both: vless-client runs its routing, DNS and
+            // fragmentation instead (see XrayService).
+            val profileLock = activeXrayConfigProfile?.let {
+                stringResource(R.string.xray_settings_profile_lock, it.profileName)
+            }
+            val routingLock = profileLock ?: subscriptionLockNote(
                 activeSubscriptionSettings,
                 sub?.routingEnabled == false || routeProfile != null
             )
-            val dnsLock = subscriptionLockNote(activeSubscriptionSettings, routeProfile?.remoteDnsIp != null)
+            val dnsLock = profileLock?.takeIf { activeXrayConfigProfile?.hasDns == true }
+                ?: subscriptionLockNote(activeSubscriptionSettings, routeProfile?.remoteDnsIp != null)
             val fakeDnsLock = subscriptionLockNote(activeSubscriptionSettings, routeProfile?.fakeDns != null)
             val reloadLock = subscriptionLockNote(activeSubscriptionSettings, sub?.reloadOnNetworkChange != null)
-            val fragmentLock = subscriptionLockNote(activeSubscriptionSettings, sub?.fragment != null)
+            val fragmentLock = profileLock
+                ?: subscriptionLockNote(activeSubscriptionSettings, sub?.fragment != null)
             val dpiBypassLock = subscriptionLockNote(activeSubscriptionSettings, sub?.dpiBypass != null)
             val dpiArgsLock = subscriptionLockNote(activeSubscriptionSettings, sub?.dpiBypassArgs != null)
             val dpiRouteLock = subscriptionLockNote(activeSubscriptionSettings, sub?.dpiBypassRoute != null)
@@ -495,6 +506,14 @@ fun XraySettingsScreen(
                 }
             }
 
+            // Categories the last run went without, while those geo files are still installed -
+            // the full v2fly set (Loyalsoldier's) offered unless it's the one installed.
+            val missingNow = missingGeo
+                ?.takeIf { geoAssetsInstalled && it.geoVariant == initialXraySettings.geoVariant }
+                ?.entries.orEmpty()
+            val offerFullGeo = missingNow.isNotEmpty() &&
+                    initialXraySettings.geoVariant != GeoResourceSet.LOYALSOLDIER.id &&
+                    geoAssetsState !is GeoAssetsState.Downloading
             // The geo files first: the geosite:/geoip: entries below (and the presets) need them.
             SectionGroup(title = stringResource(R.string.xray_settings_group_routing)) {
                 SectionItem(
@@ -522,25 +541,61 @@ fun XraySettingsScreen(
                         // Missing files the rules in effect need: Xray runs without those rules
                         // until they're downloaded (see XrayService) - said here, not just "not
                         // downloaded".
-                        val subRoutesNeedGeo = routingLock != null &&
-                                (GeoRules.needsGeo(shown.routeDirect) || GeoRules.needsGeo(shown.routeBlock))
+                        // With a profile's config, its own rules instead of the routes here.
+                        val configNeedsGeo = activeXrayConfigProfile?.needsGeo == true
+                        val routesNeedGeo = if (activeXrayConfigProfile != null) configNeedsGeo
+                        else GeoRules.needsGeo(shown.routeDirect) || GeoRules.needsGeo(shown.routeBlock)
+                        val subRoutesNeedGeo = activeXrayConfigProfile == null && routingLock != null && routesNeedGeo
                         val geoNeeded = !geoAssetsInstalled && geoAssetsState !is GeoAssetsState.Downloading &&
-                                (GeoRules.needsGeo(shown.routeDirect) || GeoRules.needsGeo(shown.routeBlock) ||
-                                        (shown.dpiBypass && GeoRules.needsGeo(shown.dpiBypassRoute)))
+                                (routesNeedGeo || (shown.dpiBypass && GeoRules.needsGeo(shown.dpiBypassRoute)))
                         LabelGroup(
                             label = stringResource(R.string.xray_settings_group_geo),
                             supportingText = when {
+                                !geoNeeded && missingNow.isNotEmpty() -> stringResource(
+                                    R.string.geo_missing_categories,
+                                    missingNow.take(5).joinToString(", ") +
+                                            if (missingNow.size > 5) ", …" else ""
+                                )
                                 !geoNeeded -> "$installedVariantLabel · $geoStatusText"
+                                configNeedsGeo -> stringResource(
+                                    R.string.geo_resources_needed_profile,
+                                    activeXrayConfigProfile!!.profileName
+                                )
                                 subRoutesNeedGeo -> stringResource(
                                     R.string.geo_resources_needed_sub,
                                     activeSubscriptionSettings!!.subscriptionName
                                 )
                                 else -> stringResource(R.string.geo_resources_needed)
                             },
-                            supportingColor = if (geoNeeded) MaterialTheme.colorScheme.error
+                            supportingColor = if (geoNeeded || missingNow.isNotEmpty()) MaterialTheme.colorScheme.error
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+
+                if (offerFullGeo) {
+                    SectionItem(
+                        position = ItemPosition.Middle,
+                        onClick = {
+                            HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                            onDownloadGeoAssets(GeoResourceSet.LOYALSOLDIER)
+                        }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            StandardLeadingIcon {
+                                Icon(
+                                    painter = painterResource(R.drawable.sync_24px),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            LabelGroup(
+                                label = stringResource(R.string.geo_install_full),
+                                supportingText = stringResource(R.string.geo_install_full_desc),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
 
