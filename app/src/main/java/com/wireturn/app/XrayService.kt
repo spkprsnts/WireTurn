@@ -135,19 +135,21 @@ class XrayService : Service() {
             val rawVless = prefs.vlessConfigFlow.first()
             val rawClient =
                 CoreServiceState.session.value?.clientConfig ?: prefs.clientConfigFlow.first()
-            val rawXraySettings = prefs.xraySettingsFlow.first()
             val vpnIpv6 = prefs.vpnSettingsFlow.first().ipv6
 
             val wgConfig = rawWg.fillDefaults()
             val vlessConfig = rawVless.fillDefaults()
             val clientConfig = rawClient.fillDefaults()
-            val xraySettings = rawXraySettings.fillDefaults()
 
             prefs.saveWgConfig(wgConfig)
             prefs.saveXrayConfig(rawXray)
             prefs.saveVlessConfig(vlessConfig)
             prefs.saveClientConfig(clientConfig)
-            prefs.saveXraySettings(xraySettings)
+            // The defaults are filled into the user's own settings - what runs is read after it:
+            // those with the selected profile's subscription's on top (see AppPreferences), which
+            // must not be written back as the user's.
+            prefs.saveXraySettings(prefs.userXraySettingsFlow.first().fillDefaults())
+            val xraySettings = prefs.xraySettingsFlow.first().fillDefaults()
 
             val snapshot = XrayConfigsSnapshot(
                 wg = wgConfig,
