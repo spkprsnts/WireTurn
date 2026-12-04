@@ -355,17 +355,17 @@ fun XraySettingsScreen(
             // Routing off, or a routing profile: the routes (and the presets/import that write
             // them); the profile's DNS and FakeDNS only when it carries them.
             val routingLock = profileLock ?: subscriptionLockNote(activeSubscriptionSettings) {
-                routingEnabled == false || effectiveRouting != null
+                it.routingEnabled == false || it.effectiveRouting != null
             }
-            val dnsLock = profileLock?.takeIf { activeXrayConfigProfile?.hasDns == true }
-                ?: subscriptionLockNote(activeSubscriptionSettings) { effectiveRouting?.remoteDnsIp != null }
-            val fakeDnsLock = subscriptionLockNote(activeSubscriptionSettings) { effectiveRouting?.fakeDns != null }
-            val reloadLock = subscriptionLockNote(activeSubscriptionSettings) { reloadOnNetworkChange != null }
+            val dnsLock = profileLock?.takeIf { activeXrayConfigProfile.hasDns }
+                ?: subscriptionLockNote(activeSubscriptionSettings) { it.effectiveRouting?.remoteDnsIp != null }
+            val fakeDnsLock = subscriptionLockNote(activeSubscriptionSettings) { it.effectiveRouting?.fakeDns != null }
+            val reloadLock = subscriptionLockNote(activeSubscriptionSettings) { it.reloadOnNetworkChange != null }
             val fragmentLock = profileLock
-                ?: subscriptionLockNote(activeSubscriptionSettings) { fragment != null }
-            val dpiBypassLock = subscriptionLockNote(activeSubscriptionSettings) { dpiBypass != null }
-            val dpiArgsLock = subscriptionLockNote(activeSubscriptionSettings) { dpiBypassArgs != null }
-            val dpiRouteLock = subscriptionLockNote(activeSubscriptionSettings) { dpiBypassRoute != null }
+                ?: subscriptionLockNote(activeSubscriptionSettings) { it.fragment != null }
+            val dpiBypassLock = subscriptionLockNote(activeSubscriptionSettings) { it.dpiBypass != null }
+            val dpiArgsLock = subscriptionLockNote(activeSubscriptionSettings) { it.dpiBypassArgs != null }
+            val dpiRouteLock = subscriptionLockNote(activeSubscriptionSettings) { it.dpiBypassRoute != null }
             SectionGroup(title = stringResource(R.string.xray_settings_group_connection)) {
                 SectionItem(position = ItemPosition.Top) {
                     TextFieldRow(
@@ -553,7 +553,7 @@ fun XraySettingsScreen(
                                 !geoNeeded -> "$installedVariantLabel · $geoStatusText"
                                 configNeedsGeo -> stringResource(
                                     R.string.geo_resources_needed_profile,
-                                    activeXrayConfigProfile!!.profileName
+                                    activeXrayConfigProfile.profileName
                                 )
                                 subRoutesNeedGeo -> stringResource(
                                     R.string.geo_resources_needed_sub,

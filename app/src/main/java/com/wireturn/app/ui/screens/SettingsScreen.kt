@@ -292,10 +292,10 @@ fun SettingsScreen(
             // What the selected profile's subscription sets here: shown, not editable - the
             // user's own values stay saved underneath.
             val subSettings = activeSubSettings?.settings
-            val waitForNetworkLock = subscriptionLockNote(activeSubSettings) { waitForNetwork != null }
-            val eternalLock = subscriptionLockNote(activeSubSettings) { watchdogEternal != null }
+            val waitForNetworkLock = subscriptionLockNote(activeSubSettings) { it.waitForNetwork != null }
+            val eternalLock = subscriptionLockNote(activeSubSettings) { it.watchdogEternal != null }
             val watchdogIntervalLock =
-                subscriptionLockNote(activeSubSettings) { watchdogMaxInterval != null }
+                subscriptionLockNote(activeSubSettings) { it.watchdogMaxInterval != null }
             SectionGroup(title = stringResource(R.string.network_settings_title)) {
                 SectionItem(
                     position = ItemPosition.Top,

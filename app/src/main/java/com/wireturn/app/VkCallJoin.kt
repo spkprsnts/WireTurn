@@ -213,7 +213,7 @@ internal class VkCallJoin(private val context: Context) {
         /** The "turn_server" object of a VK API response: {"username", "credential", "urls"}. */
         fun parseTurnServer(json: String): VkTurnCreds? = runCatching {
             val obj = JSONObject(json)
-            val urls = when (val raw = obj.opt("urls")) {
+            val urls = when (val raw: Any? = obj.opt("urls")) {
                 is JSONArray -> (0 until raw.length()).map { raw.optString(it) }
                 is String -> listOf(raw)
                 else -> emptyList()

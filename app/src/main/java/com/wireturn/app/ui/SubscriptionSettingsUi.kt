@@ -77,7 +77,9 @@ fun SubscriptionSettingsConsentDialog(
  * SectionItem's lockedBy - or null when it doesn't. Such an item shows the subscription's value
  * and takes no input; the screen keeps the user's own in its state and saves that as before.
  */
+// A plain parameter, not a receiver: the screens have locals named like the settings' fields,
+// and those would win over a receiver's members.
 @Composable
-fun subscriptionLockNote(active: ActiveSubscriptionSettings?, setsIt: SubscriptionSettings.() -> Boolean): String? =
-    if (active != null && active.settings.setsIt()) stringResource(R.string.sub_settings_locked, active.subscriptionName)
+fun subscriptionLockNote(active: ActiveSubscriptionSettings?, setsIt: (SubscriptionSettings) -> Boolean): String? =
+    if (active != null && setsIt(active.settings)) stringResource(R.string.sub_settings_locked, active.subscriptionName)
     else null

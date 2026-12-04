@@ -191,9 +191,9 @@ fun VpnSettingsScreen(
         ) {
             // What the selected profile's subscription sets here: shown, not editable.
             val subSettings = activeSubscriptionSettings?.settings
-            val ipv6Lock = subscriptionLockNote(activeSubscriptionSettings) { ipv6 != null }
+            val ipv6Lock = subscriptionLockNote(activeSubscriptionSettings) { it.ipv6 != null }
             val bypassLanLock =
-                subscriptionLockNote(activeSubscriptionSettings) { bypassLan != null }
+                subscriptionLockNote(activeSubscriptionSettings) { it.bypassLan != null }
             SectionGroup {
                 SectionItem(position = ItemPosition.Top) {
                     TextFieldRow(
