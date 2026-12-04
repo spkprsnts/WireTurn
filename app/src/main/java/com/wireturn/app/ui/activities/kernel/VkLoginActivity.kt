@@ -200,7 +200,8 @@ class VkLoginActivity : ComponentActivity() {
                                     CookieManager.getInstance()
                                         .setAcceptThirdPartyCookies(this, true)
                                     webViewClient = object : WebViewClient() {
-                                        // Sign-in stays here, VK's app links (intent://, vk://) too.
+                                        // Sign-in stays here; VK's app links (intent://, vk://
+                                        // - "sign in with the VK app") go out to that app.
                                         override fun shouldOverrideUrlLoading(
                                             view: WebView,
                                             request: WebResourceRequest
@@ -210,7 +211,9 @@ class VkLoginActivity : ComponentActivity() {
                                                 handleUrl(url)
                                                 return true
                                             }
-                                            return request.url.scheme !in setOf("https", "http")
+                                            if (request.url.scheme in setOf("https", "http")) return false
+                                            openAppLink(view, url)
+                                            return true
                                         }
 
                                         override fun shouldInterceptRequest(
@@ -255,6 +258,40 @@ class VkLoginActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * A link the sign-in page hands to an app - VK's own, for signing in with it: started as the
+     * browser would, only as a browsable activity with no component of the page's choosing. No app
+     * for it: the fallback page the link names, if any, opens here instead.
+     */
+    private fun openAppLink(view: WebView, url: String) {
+        val intent = try {
+            if (url.startsWith("intent:", ignoreCase = true)) {
+                Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
+            } else {
+                Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            }
+        } catch (_: Exception) {
+            return
+        }
+        val fallback = intent.getStringExtra("browser_fallback_url")
+            ?.takeIf { it.startsWith("https://", ignoreCase = true) }
+        intent.addCategory(Intent.CATEGORY_BROWSABLE)
+        intent.component = null
+        intent.selector = null
+        // Its scheme and app only: the rest of the link may carry the sign-in's own keys.
+        com.wireturn.app.AppLogsState.addLog(
+            "VK sign-in: opening ${intent.data?.scheme ?: "intent"}:// in ${intent.`package` ?: "an app"}"
+        )
+        try {
+            startActivity(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            com.wireturn.app.AppLogsState.addLog("VK sign-in: no app for it")
+            fallback?.let(view::loadUrl)
+        } catch (_: SecurityException) {
+            fallback?.let(view::loadUrl)
         }
     }
 
