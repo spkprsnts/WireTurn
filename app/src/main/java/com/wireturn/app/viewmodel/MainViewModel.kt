@@ -210,17 +210,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 hasDns = com.wireturn.app.data.kernel.XrayJsonConfig.hasDns(config),
                 needsGeo = com.wireturn.app.data.kernel.XrayJsonConfig.needsGeo(json)
             )
-        }.flowOn(kotlinx.coroutines.Dispatchers.Default)
+        }.flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     // Geo categories the last Xray run went without (see XrayServiceState.MissingGeo).
-    val missingGeo: StateFlow<com.wireturn.app.XrayServiceState.MissingGeo?> =
-        com.wireturn.app.XrayServiceState.missingGeo
+    val missingGeo: StateFlow<XrayServiceState.MissingGeo?> =
+        XrayServiceState.missingGeo
 
     // What runs - the user's VPN settings with the subscription's over them: what the home screen
     // shows and what the VPN consent before a start goes by. vpnSettings is what the screens edit.
-    val effectiveVpnSettings: StateFlow<com.wireturn.app.data.VpnSettings> =
-        prefs.vpnSettingsFlow.stateIn(viewModelScope, SharingStarted.Eagerly, com.wireturn.app.data.VpnSettings())
+    val effectiveVpnSettings: StateFlow<VpnSettings> =
+        prefs.vpnSettingsFlow.stateIn(viewModelScope, SharingStarted.Eagerly, VpnSettings())
 
     // A subscription that sends app settings the user hasn't answered about yet - the home screen asks.
     val subscriptionAskingForSettings: StateFlow<com.wireturn.app.data.Subscription?> =
@@ -967,11 +967,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // launcher: the screen's Activity - see AppUpdater.installUpdate.
-    fun installUpdate(launcher: android.content.Context) {
+    fun installUpdate(launcher: Context) {
         appUpdater.installUpdate(launcher)
     }
 
-    fun resumePendingInstall(launcher: android.content.Context) {
+    fun resumePendingInstall(launcher: Context) {
         appUpdater.resumePendingInstall(launcher)
     }
 

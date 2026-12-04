@@ -44,7 +44,7 @@ class XrayJsonConfigTest {
 
     @Test
     fun parseList_takesConfigsOnly() {
-        assertEquals(1, XrayJsonConfig.parseList("﻿$vless")!!.size)
+        assertEquals(1, XrayJsonConfig.parseList("\uFEFF$vless")!!.size)
         assertEquals(1, XrayJsonConfig.parseList("[$vless, {\"name\": \"x\"}]")!!.size)
         // WireTurn's own profiles, or anything else, aren't configs.
         assertNull(XrayJsonConfig.parseList("""[{"name": "P", "kernelConfig": {"type": "xray"}}]"""))

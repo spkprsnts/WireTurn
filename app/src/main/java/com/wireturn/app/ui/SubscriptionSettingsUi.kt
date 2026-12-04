@@ -29,6 +29,9 @@ fun subscriptionSettingLabel(key: SubscriptionSettings.Key): String = stringReso
     }
 )
 
+// map, then joinToString: the label is composable, and only map's lambda (inline) can call it -
+// joinToString's transform can't.
+@Suppress("SimplifiableCallChain")
 @Composable
 fun subscriptionSettingsList(keys: List<SubscriptionSettings.Key>): String =
     keys.map { subscriptionSettingLabel(it) }.joinToString(", ")

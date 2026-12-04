@@ -205,9 +205,8 @@ internal class VkCallJoin(private val context: Context) {
         fun isSignInPage(url: String?): Boolean {
             val uri = runCatching { android.net.Uri.parse(url ?: return false) }.getOrNull() ?: return false
             val host = uri.host.orEmpty().lowercase()
-            if (!host.endsWith("vk.ru") && !host.endsWith("vk.com")) return false
-            return host.startsWith("id.") || host.startsWith("login.") ||
-                    uri.path.orEmpty().startsWith("/login")
+            return !(!host.endsWith("vk.ru") && !host.endsWith("vk.com")) && (host.startsWith("id.") || host.startsWith("login.") ||
+                    uri.path.orEmpty().startsWith("/login"))
         }
 
         /** The "turn_server" object of a VK API response: {"username", "credential", "urls"}. */

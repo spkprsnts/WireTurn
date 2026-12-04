@@ -348,6 +348,9 @@ fun QwdttConfigScreen(
                     )
                 }
                 SectionItem {
+                    // The button group's items aren't composable: their labels, read here.
+                    val accountModeLabel = stringResource(R.string.csqtt_vk_mode_account)
+                    val otherModeLabel = stringResource(R.string.qwdtt_vk_mode_anonymous)
                     LabeledButtonGroup(
                         label = stringResource(R.string.qwdtt_vk_mode_label),
                         supportingText = stringResource(R.string.qwdtt_vk_mode_desc),
@@ -358,10 +361,7 @@ fun QwdttConfigScreen(
                             selectableButtonItem(
                                 selected = config.vkAccount == account,
                                 onSelect = { config = config.copy(vkAccount = account) },
-                                label = context.getString(
-                                    if (account) R.string.csqtt_vk_mode_account
-                                    else R.string.qwdtt_vk_mode_anonymous
-                                ),
+                                label = if (account) accountModeLabel else otherModeLabel,
                                 index = index,
                                 count = options.size
                             )

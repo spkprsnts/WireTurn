@@ -64,7 +64,7 @@ object XrayJsonConfig {
         // Every subscription body comes through here: anything else isn't parsed for nothing.
         if (!content.contains("\"outbounds\"")) return null
         val root = try {
-            JsonParser.parseString(content.trim().removePrefix("﻿"))
+            JsonParser.parseString(content.trim().removePrefix("\uFEFF"))
         } catch (_: Exception) {
             return null
         }
@@ -87,7 +87,7 @@ object XrayJsonConfig {
      * first one with a server protocol. The same choice vless-client's -test-configs makes.
      */
     fun proxyOutbound(config: JsonObject): JsonObject? {
-        val outbounds = (config.get("outbounds") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+        val outbounds = (config.get("outbounds") as? JsonArray)?.filterIsInstance<JsonObject>().orEmpty()
         return outbounds.firstOrNull { it.str("tag") == "proxy" }
             ?: outbounds.firstOrNull { it.str("protocol")?.lowercase() in PROXY_PROTOCOLS }
     }

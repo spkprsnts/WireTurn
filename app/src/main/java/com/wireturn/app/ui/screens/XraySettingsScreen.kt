@@ -882,7 +882,7 @@ fun XraySettingsScreen(
                 profile.fakeDns?.let { fakeDns = it }
                 // The profile's geo files: a known source is reused, others are added to the list.
                 // Downloaded right away, like from the geo dialog - the routes above need them.
-                com.wireturn.app.domain.GeoRules.sourceFor(profile, customGeoSources)?.let { (source, isNew) ->
+                GeoRules.sourceFor(profile, customGeoSources)?.let { (source, isNew) ->
                     if (isNew) onSaveCustomGeoSource(source)
                     if (!geoAssetsInstalled || initialXraySettings.geoVariant != source.id) {
                         onDownloadGeoAssets(source)
@@ -1273,7 +1273,7 @@ private fun RoutingProfileImportDialog(
     val profile = remember(text) { RoutingProfile.parse(text) }
     // Remembered: a new custom source gets a fresh id each time it's made.
     val geo = remember(profile, customGeoSources) {
-        profile?.let { com.wireturn.app.domain.GeoRules.sourceFor(it, customGeoSources) }
+        profile?.let { GeoRules.sourceFor(it, customGeoSources) }
     }
 
     AlertDialog(

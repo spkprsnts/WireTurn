@@ -192,10 +192,10 @@ class AddProfileActivity : ComponentActivity() {
                     com.wireturn.app.ui.DeepLinkBus.submit(com.wireturn.app.ui.DeepLinkRequest(text.trim()))
                     // Back to it, or brought up if this screen was opened on its own.
                     startActivity(
-                        android.content.Intent(this@AddProfileActivity, MainActivity::class.java)
+                        Intent(this@AddProfileActivity, MainActivity::class.java)
                             .addFlags(
-                                android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                        android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                        Intent.FLAG_ACTIVITY_SINGLE_TOP
                             )
                     )
                     finish()

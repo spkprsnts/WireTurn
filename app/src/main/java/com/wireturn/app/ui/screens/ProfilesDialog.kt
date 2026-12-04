@@ -1853,7 +1853,7 @@ private fun SubscriptionHeaderRow(
                         if (sub.updatedAt > 0) Spacer(Modifier.height(4.dp))
                         if (hasDescription) {
                             SubscriptionDescriptionText(
-                                text = sub.description.orEmpty(),
+                                text = sub.description,
                                 color = if (isAnyChildSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.outline,
                                 stuckProgress = stuckProgress
                             )
@@ -1862,7 +1862,7 @@ private fun SubscriptionHeaderRow(
                             if (hasDescription) Spacer(Modifier.height(4.dp))
                             SubscriptionAnnounce(
                                 subscriptionId = sub.id,
-                                text = sub.announce.orEmpty(),
+                                text = sub.announce,
                                 color = if (isAnyChildSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary,
                                 stuckProgress = stuckProgress
                             )

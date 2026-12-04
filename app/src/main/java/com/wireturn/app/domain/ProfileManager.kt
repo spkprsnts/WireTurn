@@ -74,7 +74,7 @@ sealed class DeepLinkPreview {
     data class SubscriptionLink(val url: String) : DeepLinkPreview()
 
     /** App settings to apply to the user's own (see SettingsLink). */
-    data class Settings(val settings: com.wireturn.app.data.SubscriptionSettings) : DeepLinkPreview()
+    data class Settings(val settings: SubscriptionSettings) : DeepLinkPreview()
     object Invalid : DeepLinkPreview()
 }
 

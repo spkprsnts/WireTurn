@@ -714,6 +714,7 @@ internal fun DeepLinkImportDialogs(
         }
 
         is com.wireturn.app.domain.DeepLinkPreview.Settings -> {
+            val appliedMessage = stringResource(R.string.deep_link_settings_applied)
             // Written into the user's own settings: what changes is listed, nothing else is.
             val referrerHost = pendingDeepLink?.referrerHost
             AlertDialog(
@@ -737,7 +738,7 @@ internal fun DeepLinkImportDialogs(
                     TextButton(onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                         viewModel.applyLinkSettings(deepLinkPreview.settings)
-                        context.showExclusiveToast(context.getString(R.string.deep_link_settings_applied))
+                        context.showExclusiveToast(appliedMessage)
                         dismissDeepLink()
                     }) { Text(stringResource(R.string.deep_link_settings_apply)) }
                 },

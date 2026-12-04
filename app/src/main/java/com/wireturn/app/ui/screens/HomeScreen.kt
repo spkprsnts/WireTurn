@@ -184,7 +184,7 @@ fun HomeScreen(
     var vkPromptWaited by remember(vkPromptIds) { mutableStateOf(false) }
     LaunchedEffect(vkPromptIds) {
         if (vkPromptIds != null) {
-            delay(3000)
+            delay(3000.milliseconds)
             vkPromptWaited = true
         }
     }
@@ -202,19 +202,19 @@ fun HomeScreen(
     }
     if (vkPromptNeed != null && subAskingForSettings == null) {
         val token = vkPromptNeed == VkSignInNeed.Token
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { com.wireturn.app.ui.VkSignInPromptBus.clear() },
             icon = { Icon(painterResource(R.drawable.ic_vk), contentDescription = null) },
             title = { Text(stringResource(if (token) R.string.vk_token_card_title else R.string.vk_signin_card_title)) },
             text = { Text(stringResource(if (token) R.string.vk_prompt_token_desc else R.string.vk_prompt_signin_desc)) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                TextButton(onClick = {
                     com.wireturn.app.ui.VkSignInPromptBus.clear()
                     launchVkLogin(vkPromptNeed)
                 }) { Text(stringResource(R.string.vk_signin_card_action)) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                TextButton(onClick = {
                     com.wireturn.app.ui.VkSignInPromptBus.clear()
                 }) { Text(stringResource(R.string.vk_prompt_later)) }
             }
@@ -710,16 +710,14 @@ fun HomeScreen(
             }
 
             // Stopped by the user from the notification: the switch is theirs until the next start.
-            val vpnSetBySub = activeSubSettings
+            val vpnLockedNote = activeSubSettings
                 ?.takeIf { it.settings.vpnEnabled != null && !subscriptionVpnPaused }
+                ?.let { stringResource(R.string.sub_settings_locked, it.subscriptionName) }
             val toggleVpnAction = toggle@{ next: Boolean ->
                 // The subscription's value would stay in effect over the user's - say so instead.
-                if (vpnSetBySub != null) {
+                if (vpnLockedNote != null) {
                     HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                    context.showExclusiveToast(
-                        context.getString(R.string.sub_settings_locked, vpnSetBySub.subscriptionName),
-                        android.widget.Toast.LENGTH_SHORT
-                    )
+                    context.showExclusiveToast(vpnLockedNote, android.widget.Toast.LENGTH_SHORT)
                     return@toggle
                 }
                 HapticUtil.perform(

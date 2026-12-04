@@ -353,6 +353,9 @@ fun CsqttConfigScreen(
                     )
                 }
                 SectionItem {
+                    // The button group's items aren't composable: their labels, read here.
+                    val accountModeLabel = stringResource(R.string.csqtt_vk_mode_account)
+                    val otherModeLabel = stringResource(R.string.csqtt_vk_mode_hashes)
                     LabeledButtonGroup(
                         label = stringResource(R.string.csqtt_vk_mode_label),
                         supportingText = stringResource(R.string.csqtt_vk_mode_desc),
@@ -363,10 +366,7 @@ fun CsqttConfigScreen(
                             selectableButtonItem(
                                 selected = config.vkAccount == account,
                                 onSelect = { config = config.copy(vkAccount = account) },
-                                label = context.getString(
-                                    if (account) R.string.csqtt_vk_mode_account
-                                    else R.string.csqtt_vk_mode_hashes
-                                ),
+                                label = if (account) accountModeLabel else otherModeLabel,
                                 index = index,
                                 count = options.size
                             )
