@@ -281,6 +281,11 @@ class VkLoginActivity : ComponentActivity() {
         intent.addCategory(Intent.CATEGORY_BROWSABLE)
         intent.component = null
         intent.selector = null
+        // A page's link grants no access to this app's files (an intent: link can set any flags).
+        intent.flags = intent.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+            Intent.FLAG_GRANT_PREFIX_URI_PERMISSION).inv()
         // Its scheme and app only: the rest of the link may carry the sign-in's own keys.
         com.wireturn.app.AppLogsState.addLog(
             "VK sign-in: opening ${intent.data?.scheme ?: "intent"}:// in ${intent.`package` ?: "an app"}"

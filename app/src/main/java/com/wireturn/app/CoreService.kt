@@ -1450,7 +1450,11 @@ class CoreService : Service() {
         // getNetworkQuality's whole probe, name lookup included.
         private const val NETWORK_PROBE_TIMEOUT_MS = 2_500L
 
-        fun start(context: Context, cfg: ClientConfig) {
+        // byUser: a start someone asked for (a button, the tile, a profile switch, the Intent
+        // API) - not the dual route bringing the tunnel up on its own mid-session.
+        fun start(context: Context, cfg: ClientConfig, byUser: Boolean = true) {
+            // A new start: a subscription's vpn-enable the user stopped counts again.
+            if (byUser) VpnServiceState.setSubscriptionVpnPaused(false)
             cfg.getValidationErrorResId()?.let { errorRes ->
                 CoreServiceState.setStatus(CoreStatus.Error(context.getString(errorRes)))
                 return

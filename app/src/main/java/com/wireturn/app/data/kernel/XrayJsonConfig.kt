@@ -23,10 +23,15 @@ object XrayJsonConfig {
 
     private val GEO_ENTRY = Regex("\"(geosite|geoip):", RegexOption.IGNORE_CASE)
 
-    /** An object with at least one outbound: what a config is. */
+    /**
+     * An object with an outbound that reaches a server, in Xray's terms ("protocol") - a
+     * sing-box config has "outbounds" too, but names them by "type".
+     */
     fun isConfig(element: JsonElement?): Boolean =
         element != null && element.isJsonObject &&
-                element.asJsonObject.get("outbounds")?.let { it.isJsonArray && it.asJsonArray.size() > 0 } == true
+                (element.asJsonObject.get("outbounds") as? JsonArray)?.any { outbound ->
+                    (outbound as? JsonObject)?.str("protocol")?.lowercase() in PROXY_PROTOCOLS
+                } == true
 
     /** [json] as a config, or null if it isn't one. */
     fun parse(json: String): JsonObject? {

@@ -608,7 +608,7 @@ class XrayService : Service() {
                         serviceScope.launch {
                             val prefs = AppPreferences(applicationContext)
                             val cfg = prefs.clientConfigFlow.first()
-                            CoreService.start(this@XrayService, cfg)
+                            CoreService.start(this@XrayService, cfg, byUser = false)
 
                             // Force Xray to check connection after tunnel starts
                             CoreServiceState.isWorking.first { it }

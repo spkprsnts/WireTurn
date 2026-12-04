@@ -420,8 +420,14 @@ class AppPreferences(val context: Context) {
     // What runs: the user's settings with the active subscription's over them. The settings
     // screens edit the user's own (user*Flow) - these would save the subscription's as theirs.
     val vpnSettingsFlow: Flow<VpnSettings> =
-        combine(userVpnSettingsFlow, activeSubscriptionSettingsFlow) { v, sub ->
-            sub?.settings?.applyTo(v) ?: v
+        combine(
+            userVpnSettingsFlow,
+            activeSubscriptionSettingsFlow,
+            com.wireturn.app.VpnServiceState.subscriptionVpnPaused
+        ) { v, sub, vpnPaused ->
+            val out = sub?.settings?.applyTo(v) ?: v
+            // Stopped by the user: VPN mode is theirs again until the next start.
+            if (vpnPaused) out.copy(enabled = v.enabled) else out
         }.distinctUntilChanged()
 
     val xraySettingsFlow: Flow<XraySettings> =
@@ -548,6 +554,8 @@ class AppPreferences(val context: Context) {
     }
 
     suspend fun setVpnEnabled(v: Boolean) {
+        // Turned on: a subscription's vpn-enable set aside by a stop counts again too.
+        if (v) com.wireturn.app.VpnServiceState.setSubscriptionVpnPaused(false)
         appCtx.internalDataStore.edit { it[VPN_ENABLED] = v }
     }
 

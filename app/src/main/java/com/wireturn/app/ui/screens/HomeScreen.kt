@@ -106,6 +106,7 @@ fun HomeScreen(
     val proxyState by viewModel.coreState.collectAsStateWithLifecycle()
     val xrayState by XrayServiceState.state.collectAsStateWithLifecycle()
     val vpnServiceState by VpnServiceState.state.collectAsStateWithLifecycle()
+    val subscriptionVpnPaused by VpnServiceState.subscriptionVpnPaused.collectAsStateWithLifecycle()
 
     val clientConfig by viewModel.clientConfig.collectAsStateWithLifecycle()
     val xrayConfig by viewModel.xrayConfig.collectAsStateWithLifecycle()
@@ -170,15 +171,25 @@ fun HomeScreen(
     // Profiles just added that need a VK sign-in (VkSignInPromptBus): offered right away, after
     // the subscription's settings question if it asks one. With the settings' token or session.
     val vkPromptIds by com.wireturn.app.ui.VkSignInPromptBus.pending.collectAsStateWithLifecycle()
-    val vkPromptNeed = vkPromptIds?.let { ids ->
-        val added = profiles.filter { it.id in ids }
-        // Not all in the list yet: wait for them rather than decide on a part.
-        if (added.size < ids.toSet().size) return@let null
-        val needs = added.mapNotNull { clientConfig.copy(kernelConfig = it.kernelConfig).vkSignInNeed(vkSignedIn) }
-        if (needs.isEmpty()) {
-            com.wireturn.app.ui.VkSignInPromptBus.clear()
-            null
-        } else needs.firstOrNull { it == VkSignInNeed.Session } ?: needs.first()
+    // Not all in the list yet: waited for a moment rather than decided on a part - but not
+    // forever, one may be gone already (deleted right away, replaced by a refresh).
+    var vkPromptWaited by remember(vkPromptIds) { mutableStateOf(false) }
+    LaunchedEffect(vkPromptIds) {
+        if (vkPromptIds != null) {
+            delay(3000)
+            vkPromptWaited = true
+        }
+    }
+    val vkPromptAdded = vkPromptIds?.let { ids ->
+        profiles.filter { it.id in ids }
+            .takeIf { it.size >= ids.toSet().size || vkPromptWaited }
+    }
+    val vkPromptNeed = vkPromptAdded
+        ?.mapNotNull { clientConfig.copy(kernelConfig = it.kernelConfig).vkSignInNeed(vkSignedIn) }
+        ?.let { needs -> needs.firstOrNull { it == VkSignInNeed.Session } ?: needs.firstOrNull() }
+    // Decided and none of them needs it: nothing to offer.
+    LaunchedEffect(vkPromptAdded != null && vkPromptNeed == null) {
+        if (vkPromptAdded != null && vkPromptNeed == null) com.wireturn.app.ui.VkSignInPromptBus.clear()
     }
     if (vkPromptNeed != null && subAskingForSettings == null) {
         val token = vkPromptNeed == VkSignInNeed.Token
@@ -404,6 +415,28 @@ fun HomeScreen(
     ) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             viewModel.setVpnEnabled(true)
+        }
+    }
+
+    // VPN mode turned on with a profile already running - by a subscription's settings or a
+    // settings link, not the switch or a start, which ask for it themselves: the system's
+    // consent asked for here, or the VPN only fails. Once per time it's turned on.
+    val vpnModeConsentLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) viewModel.retryVpnAfterConsent()
+    }
+    val vpnModeWithProfile = vpnSettings.enabled &&
+            proxyState !is CoreState.Idle && proxyState !is CoreState.Error
+    var vpnModeConsentAsked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(vpnModeWithProfile) {
+        if (!vpnModeWithProfile) {
+            vpnModeConsentAsked = false
+        } else if (!vpnModeConsentAsked) {
+            com.wireturn.app.vpnConsentIntent(context, true)?.let {
+                vpnModeConsentAsked = true
+                vpnModeConsentLauncher.launch(it)
+            }
         }
     }
 
@@ -677,7 +710,9 @@ fun HomeScreen(
                 }
             }
 
-            val vpnSetBySub = activeSubSettings?.takeIf { it.settings.vpnEnabled != null }
+            // Stopped by the user from the notification: the switch is theirs until the next start.
+            val vpnSetBySub = activeSubSettings
+                ?.takeIf { it.settings.vpnEnabled != null && !subscriptionVpnPaused }
             val toggleVpnAction = toggle@{ next: Boolean ->
                 // The subscription's value would stay in effect over the user's - say so instead.
                 if (vpnSetBySub != null) {

@@ -866,11 +866,13 @@ class ProfileManager(
         }
 
         // The fallback address, only if it answers 200 - otherwise the main one's failure stands.
+        var servedByFallback = false
         fun openFallback(): HttpURLConnection? {
             val fallback = storedFallbackUrl ?: return null
             val candidate = runCatching { open(fallback) }.getOrNull() ?: return null
             if (runCatching { candidate.responseCode == HttpURLConnection.HTTP_OK }.getOrDefault(false)) {
                 com.wireturn.app.AppLogsState.addLog("Subscription ($logLabel): main address failed, using the fallback one")
+                servedByFallback = true
                 return candidate
             }
             candidate.disconnect()
@@ -908,7 +910,16 @@ class ProfileManager(
             }
 
             val result = try {
-                var responseCode = connection.responseCode
+                // A direct retry past the tunnel's proxy (see open) connects only here.
+                var responseCode = try {
+                    connection.responseCode
+                } catch (e: java.io.IOException) {
+                    // No fallback: logged and answered below like any other failure.
+                    val fallback = openFallback() ?: throw e
+                    connection.disconnect()
+                    connection = fallback
+                    HttpURLConnection.HTTP_OK
+                }
                 if (responseCode != HttpURLConnection.HTTP_OK) {
                     openFallback()?.let { fallback ->
                         connection.disconnect()
@@ -1080,7 +1091,9 @@ class ProfileManager(
                                             !settingsGrew(existingSub, managedSettings),
                                     settingsAsked = existingSub?.settingsAsked == true &&
                                             !settingsGrew(existingSub, managedSettings),
+                                    // The backup address rarely names itself again: kept while it serves.
                                     fallbackUrl = fallbackUrl
+                                        ?: existingSub?.fallbackUrl?.takeIf { servedByFallback }
                                 )
                             }
 

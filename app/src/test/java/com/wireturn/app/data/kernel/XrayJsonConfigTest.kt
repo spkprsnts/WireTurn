@@ -50,6 +50,12 @@ class XrayJsonConfigTest {
         assertNull(XrayJsonConfig.parseList("""[{"name": "P", "kernelConfig": {"type": "xray"}}]"""))
         assertNull(XrayJsonConfig.parseList("""{"outbounds": []}"""))
         assertNull(XrayJsonConfig.parseList("vless://u@h:1"))
+        // sing-box: outbounds by "type", no server in Xray terms.
+        assertNull(XrayJsonConfig.parseList(
+            """{"outbounds": [{"type": "vless", "tag": "proxy", "server": "h", "server_port": 443},
+                {"type": "direct", "tag": "direct"}]}"""
+        ))
+        assertNull(XrayJsonConfig.parseList("""{"outbounds": [{"protocol": "freedom"}]}"""))
     }
 
     @Test

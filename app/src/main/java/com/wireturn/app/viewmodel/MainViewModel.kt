@@ -248,7 +248,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun testSubscriptionPings(subId: String) {
         val targets = xrayPingTargets(profiles.value.filter { it.subscriptionId == subId })
         val subName = subscriptions.value.find { it.id == subId }?.name.orEmpty()
-        runPingCheck(jobKey = subId, targets = targets, label = subName, subId = subId)
+        runPingCheck(jobKey = subId, targets = targets, label = subName, subId = subId, settingsSubId = subId)
     }
 
     /** One Xray-only profile's ping, from its own menu - the same check as for a subscription. */
@@ -260,7 +260,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             jobKey = "profile:$profileId",
             targets = xrayPingTargets(listOf(profile)),
             label = profile.name,
-            subId = null
+            subId = null,
+            settingsSubId = profile.subscriptionId
         )
     }
 
@@ -278,9 +279,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         jobKey: String,
         targets: List<Pair<String, com.wireturn.app.domain.XrayLinkTester.Target>>,
         label: String,
-        subId: String?
+        subId: String?,
+        settingsSubId: String?
     ) {
         if (pingTestJobs[jobKey]?.isActive == true || targets.isEmpty()) return
+        // The settings these profiles connect with: their subscription's over the user's, whichever
+        // profile is selected now (its fragmentation can be what lets them through at all).
+        val settings = subscriptions.value.find { it.id == settingsSubId }?.settingsInEffect
+            ?.applyTo(xraySettings.value) ?: xraySettings.value
         if (subId != null) _testingSubIds.update { it + subId }
         _pingingProfileIds.update { it + targets.map { t -> t.first } }
         AppLogsState.addLog("Availability check: ${targets.size} profile(s) of \"$label\"")
@@ -293,9 +299,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 xrayLinkTester.test(
                     targets = targets.map { it.second },
                     pingUrl = _pingUrl.value.ifBlank { DEFAULT_PING_URL },
-                    settings = xraySettings.value,
+                    settings = settings,
                     useCustomCerts = clientConfig.value.useCustomCerts,
-                    concurrency = xraySettings.value.pingCheckConcurrency
+                    concurrency = settings.pingCheckConcurrency
                 ) { index, result ->
                     val ms = when (result) {
                         is com.wireturn.app.domain.XrayLinkTester.Result.Ok -> {
@@ -754,6 +760,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { prefs.setVpnEnabled(v) }
     }
 
+    /** Consent given after the VPN already failed without it: started again now, not on the supervisor's next retry. */
+    fun retryVpnAfterConsent() {
+        // Idle again - the supervisor (VpnSupervisor) establishes it on its current target.
+        if (VpnServiceState.state.value is VpnState.Error) VpnServiceState.updateStatus(VpnState.Idle)
+    }
+
     fun setCaptchaStyleMod(v: Boolean) {
         viewModelScope.launch { prefs.setCaptchaStyleMod(v) }
     }
@@ -958,11 +970,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun downloadGeoAssets(variant: com.wireturn.app.domain.GeoResourceSet) {
-        viewModelScope.launch {
-            geoAssetsManager.download(variant)
-            if (geoAssetsManager.state.value is GeoAssetsState.Success) {
-                updateXraySettings(xraySettings.value.copy(geoVariant = variant.id))
-            }
+        viewModelScope.launch { downloadGeoAssetsNow(variant) }
+    }
+
+    private suspend fun downloadGeoAssetsNow(variant: com.wireturn.app.domain.GeoResourceSet) {
+        geoAssetsManager.download(variant)
+        if (geoAssetsManager.state.value is GeoAssetsState.Success) {
+            updateXraySettings(xraySettings.value.copy(geoVariant = variant.id))
         }
     }
 
@@ -977,12 +991,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // meanwhile).
     private val triedSubscriptionGeo = mutableSetOf<String>()
 
+    // One automatic download at a time: the two checks below could otherwise both start one
+    // before either shows as Downloading - writing the same files. Its end runs them again.
+    private val autoGeoBusy = MutableStateFlow(false)
+
+    private fun autoDownloadGeo(source: com.wireturn.app.domain.GeoResourceSet, log: String, before: suspend () -> Unit = {}) {
+        val key = "${source.geoipUrl}|${source.geositeUrl}"
+        if (key in triedSubscriptionGeo || !autoGeoBusy.compareAndSet(expect = false, update = true)) return
+        triedSubscriptionGeo += key
+        AppLogsState.addLog(log)
+        viewModelScope.launch {
+            try {
+                before()
+                downloadGeoAssetsNow(source)
+            } finally {
+                autoGeoBusy.value = false
+            }
+        }
+    }
+
     init {
         viewModelScope.launch {
-            combine(activeSubscriptionSettings, geoAssetsInstalledTick, geoAssetsState) { active, _, state ->
-                active to state
-            }.collect { (active, state) ->
-                if (state is GeoAssetsState.Downloading) return@collect
+            combine(activeSubscriptionSettings, geoAssetsInstalledTick, geoAssetsState, autoGeoBusy) { active, _, state, busy ->
+                Triple(active, state, busy)
+            }.collect { (active, state, busy) ->
+                if (state is GeoAssetsState.Downloading || busy) return@collect
                 val settings = active?.settings ?: return@collect
                 val routing = settings.routing?.takeIf { settings.routingEnabled != false }
                 val installedId = prefs.userXraySettingsFlow.first().geoVariant
@@ -990,26 +1023,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val custom = prefs.customGeoSourcesFlow.first()
                 val (source, isNew) = com.wireturn.app.domain.GeoRules.neededFor(routing, installedId, custom)
                     ?: return@collect
-                val key = "${source.geoipUrl}|${source.geositeUrl}"
-                if (!triedSubscriptionGeo.add(key)) return@collect
-                AppLogsState.addLog("Subscription routing needs geo files: downloading them")
-                if (isNew) prefs.saveCustomGeoSources(custom + source)
-                downloadGeoAssets(source)
+                autoDownloadGeo(source, "Subscription routing needs geo files: downloading them") {
+                    if (isNew) prefs.saveCustomGeoSources(custom + source)
+                }
             }
         }
         // A profile's full Xray config with geosite:/geoip: entries won't start without geo files
         // at all. Full configs are written for complete files - every v2fly category (INCY's
         // docs) - so Loyalsoldier's, built from those, rather than the default source.
         viewModelScope.launch {
-            combine(activeXrayConfigProfile, geoAssetsInstalledTick, geoAssetsState) { active, _, state ->
-                active to state
-            }.collect { (active, state) ->
-                if (state is GeoAssetsState.Downloading || active?.needsGeo != true) return@collect
+            combine(activeXrayConfigProfile, geoAssetsInstalledTick, geoAssetsState, autoGeoBusy) { active, _, state, busy ->
+                Triple(active, state, busy)
+            }.collect { (active, state, busy) ->
+                if (state is GeoAssetsState.Downloading || busy || active?.needsGeo != true) return@collect
                 if (geoAssetsManager.installedFilesExist()) return@collect
-                val source = com.wireturn.app.domain.GeoResourceSet.LOYALSOLDIER
-                if (!triedSubscriptionGeo.add("${source.geoipUrl}|${source.geositeUrl}")) return@collect
-                AppLogsState.addLog("Profile's Xray config needs geo files: downloading them")
-                downloadGeoAssets(source)
+                autoDownloadGeo(
+                    com.wireturn.app.domain.GeoResourceSet.LOYALSOLDIER,
+                    "Profile's Xray config needs geo files: downloading them"
+                )
             }
         }
     }
@@ -1242,11 +1273,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ): com.wireturn.app.domain.ImportStatus {
         val status = smartImportOf(text, allowInsecureHttp, userAgent)
         // A subscription added: its profiles, for the VK sign-in they may need (profiles imported
-        // as such already asked, see importProfilesWithResult).
+        // as such already asked, see importProfilesWithResult). Read from the store itself: the
+        // profileManager flows catch up with what was just saved a moment later.
         val subId = (status as? com.wireturn.app.domain.ImportStatus.Success)?.id
-        if (subId != null && profileManager.subscriptions.value.any { it.id == subId }) {
+        if (subId != null && prefs.subscriptionsFlow.first().any { it.id == subId }) {
             com.wireturn.app.ui.VkSignInPromptBus.request(
-                profileManager.profiles.value.filter { it.subscriptionId == subId }.map { it.id }
+                prefs.profilesFlow.first().filter { it.subscriptionId == subId }.map { it.id }
             )
         }
         return status

@@ -91,6 +91,9 @@ class HevVpnService : VpnService() {
         }
 
         if (action == ACTION_STOP_BY_USER) {
+            // Before the Idle below: a subscription's vpn-enable would otherwise have the
+            // supervisor start it again right away. Without one it changes nothing.
+            VpnServiceState.setSubscriptionVpnPaused(true)
             VpnServiceState.updateStatus(VpnState.Idle)
             NotificationHelper.updateNotification(this)
             disableVpnMode()
@@ -261,6 +264,7 @@ misc:
             val prefs = AppPreferences(applicationContext)
             // Always-on means the user wants the VPN - without VPN mode the supervisor would
             // just tear it down again.
+            VpnServiceState.setSubscriptionVpnPaused(false)
             if (!prefs.userVpnSettingsFlow.first().enabled) prefs.setVpnEnabled(true)
             val status = CoreServiceState.status.value
             if (status is CoreStatus.Idle || status is CoreStatus.Error) {
