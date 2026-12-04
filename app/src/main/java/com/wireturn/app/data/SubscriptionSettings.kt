@@ -5,7 +5,6 @@ import com.wireturn.app.domain.RoutingProfile
 
 /** [settings] of the selected profile's subscription, in effect - see AppPreferences. */
 data class ActiveSubscriptionSettings(
-    val subscriptionId: String,
     val subscriptionName: String,
     val settings: SubscriptionSettings
 )
@@ -49,8 +48,7 @@ data class SubscriptionSettings(
     }
 
     /** Which settings it sets, for the consent dialog and the screens' notes. */
-    val keys: List<Key>
-        get() = buildList {
+    val keys: List<Key> = buildList {
             if (vpnEnabled != null) add(Key.VPN)
             if (perAppMode != null || perAppList != null) add(Key.PER_APP)
             if (routing != null || routingEnabled != null) add(Key.ROUTING)
@@ -64,6 +62,9 @@ data class SubscriptionSettings(
         }
 
     val isEmpty: Boolean get() = keys.isEmpty()
+
+    /** The routing profile in effect: none when routing is turned off, whatever profile came with it. */
+    val effectiveRouting: RoutingProfile? get() = routing?.takeIf { routingEnabled != false }
 
     /** The groups the settings screens show what a subscription sets in. */
     enum class Key {
@@ -149,6 +150,9 @@ data class SubscriptionSettings(
             RELOAD_ON_NETWORK_CHANGE
         )
 
+        /** Everything a subscription may send: its app settings and its own addresses. */
+        val ALL_KEYS = (KEYS + SUBSCRIPTION_KEYS).toSet()
+
         private val PACKAGE = Regex("""^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$""")
 
         /** [raw]: the keys as sent, lowercase - see Subscription.managedSettings. */
@@ -194,7 +198,7 @@ data class SubscriptionSettings(
             if (element == null || !element.isJsonObject) return emptyMap()
             return element.asJsonObject.entrySet().mapNotNull { (k, v) ->
                 val key = k.trim().lowercase()
-                if (key !in KEYS && key !in SUBSCRIPTION_KEYS) return@mapNotNull null
+                if (key !in ALL_KEYS) return@mapNotNull null
                 val value = when {
                     v.isJsonPrimitive -> v.asJsonPrimitive.asString
                     v.isJsonArray -> v.asJsonArray.filter { it.isJsonPrimitive }

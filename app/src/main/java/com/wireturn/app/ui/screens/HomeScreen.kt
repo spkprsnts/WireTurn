@@ -159,6 +159,14 @@ fun HomeScreen(
             viewModel.saveClientConfig(viewModel.clientConfig.value.copy(defaultVkToken = it.trim()))
         }
     }
+    // A session only, unless the token is what's missing.
+    val launchVkLogin = { need: VkSignInNeed ->
+        vkLoginLauncher.launch(
+            Intent(context, VkLoginActivity::class.java).apply {
+                if (need == VkSignInNeed.Session) putExtra(VkLoginActivity.EXTRA_SESSION_ONLY, true)
+            }
+        )
+    }
 
     // A subscription that sends app settings: asked once, whichever way it was added.
     subAskingForSettings?.let { sub ->
@@ -188,8 +196,9 @@ fun HomeScreen(
         ?.mapNotNull { clientConfig.copy(kernelConfig = it.kernelConfig).vkSignInNeed(vkSignedIn) }
         ?.let { needs -> needs.firstOrNull { it == VkSignInNeed.Session } ?: needs.firstOrNull() }
     // Decided and none of them needs it: nothing to offer.
-    LaunchedEffect(vkPromptAdded != null && vkPromptNeed == null) {
-        if (vkPromptAdded != null && vkPromptNeed == null) com.wireturn.app.ui.VkSignInPromptBus.clear()
+    val vkPromptNothingToOffer = vkPromptAdded != null && vkPromptNeed == null
+    LaunchedEffect(vkPromptNothingToOffer) {
+        if (vkPromptNothingToOffer) com.wireturn.app.ui.VkSignInPromptBus.clear()
     }
     if (vkPromptNeed != null && subAskingForSettings == null) {
         val token = vkPromptNeed == VkSignInNeed.Token
@@ -201,11 +210,7 @@ fun HomeScreen(
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     com.wireturn.app.ui.VkSignInPromptBus.clear()
-                    vkLoginLauncher.launch(
-                        Intent(context, VkLoginActivity::class.java).apply {
-                            if (!token) putExtra(VkLoginActivity.EXTRA_SESSION_ONLY, true)
-                        }
-                    )
+                    launchVkLogin(vkPromptNeed)
                 }) { Text(stringResource(R.string.vk_signin_card_action)) }
             },
             dismissButton = {
@@ -593,13 +598,7 @@ fun HomeScreen(
                 need = vkSignInNeed,
                 onSignIn = { need ->
                     HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                    vkLoginLauncher.launch(
-                        Intent(context, VkLoginActivity::class.java).apply {
-                            if (need == VkSignInNeed.Session) {
-                                putExtra(VkLoginActivity.EXTRA_SESSION_ONLY, true)
-                            }
-                        }
-                    )
+                    launchVkLogin(need)
                 }
             )
 

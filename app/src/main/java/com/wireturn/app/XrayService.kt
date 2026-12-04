@@ -188,7 +188,7 @@ class XrayService : Service() {
             val xrayOnlyLink = xrayOnly?.link
             // A full Xray config (from a JSON subscription): vless-client runs it as is - its own
             // routing, DNS and mux - so the link, mux, routes and fragment settings stay out.
-            val xrayJson = xrayOnly?.json?.takeIf { it.isNotBlank() }
+            val xrayJson = xrayOnly?.takeIf { it.isJson }?.json
             val xrayConfig = if (xrayOnly != null) {
                 XrayConfig(enabled = true, protocol = com.wireturn.app.data.XrayConfiguration.VLESS)
             } else snapshot.xray
@@ -310,7 +310,7 @@ class XrayService : Service() {
             if (!snapshot.vpnIpv6) {
                 cmdArgs.addAll(listOf("-dns-query-strategy", "UseIPv4"))
             }
-            if (com.wireturn.app.domain.GeoAssetsManager.filesExist(this@XrayService)) {
+            if (geoFiles) {
                 cmdArgs.add("-assets-path")
                 cmdArgs.add(com.wireturn.app.domain.GeoAssetsManager.assetsDir(this@XrayService).absolutePath)
             }
@@ -345,9 +345,8 @@ class XrayService : Service() {
                 cmdArgs.add(runningClientConfig.connectableAddress)
             }
 
-            if (xrayJson != null) {
-                // Everything else is in the config.
-            } else if (isXrayVless) {
+            // A full config has everything else in it.
+            if (xrayJson == null && isXrayVless) {
                 val shouldAddLink = !isSocks5Native ||
                         ((vlessConfig.isDualRoute || vlessConfig.isSocks5Chain) && vlessConfig.vlessLink.isNotBlank())
 
@@ -380,7 +379,7 @@ class XrayService : Service() {
                 if (isSocks5Native && vlessConfig.isSocks5Chain) {
                     cmdArgs.add("-socks5-chain")
                 }
-            } else if (!isSocks5Native) {
+            } else if (xrayJson == null && !isSocks5Native) {
                 cmdArgs.addAll(
                     listOf(
                         "-wg-private-key", wgConfig.privateKey,

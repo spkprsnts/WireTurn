@@ -349,7 +349,7 @@ fun XraySettingsScreen(
             }
             // Routing off, or a routing profile: the routes (and the presets/import that write
             // them); the profile's DNS and FakeDNS only when it carries them.
-            val routeProfile = sub?.routing?.takeIf { sub.routingEnabled != false }
+            val routeProfile = sub?.effectiveRouting
             // A profile's own Xray config wins over both: vless-client runs its routing, DNS and
             // fragmentation instead (see XrayService).
             val profileLock = activeXrayConfigProfile?.let {

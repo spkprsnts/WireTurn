@@ -88,9 +88,7 @@ internal class SubscriptionParser(private val gson: Gson) {
     private fun tryParseXrayConfigs(content: String): ProfileBundle? {
         val configs = com.wireturn.app.data.kernel.XrayJsonConfig.parseList(content) ?: return null
         val seen = mutableMapOf<String, Int>()
-        val profiles = configs.mapNotNull { config ->
-            val json = config.toString()
-            if (json.length > com.wireturn.app.data.kernel.XrayJsonConfig.MAX_LENGTH) return@mapNotNull null
+        val profiles = configs.map { (config, json) ->
             val name = com.wireturn.app.data.kernel.XrayJsonConfig.remarks(config)
                 ?: com.wireturn.app.kernel.XrayKernel.defaultProfileName
             val n = seen.merge(name, 1, Int::plus)!!
@@ -100,7 +98,7 @@ internal class SubscriptionParser(private val gson: Gson) {
                 kernelConfig = KernelConfig.Xray(com.wireturn.app.data.kernel.XrayLinkConfig(json = json))
             )
         }
-        return ProfileBundle(profiles = profiles).takeIf { profiles.isNotEmpty() }
+        return ProfileBundle(profiles = profiles)
     }
 
     // Reads olcbox's (github.com/alananisimov/olcbox) native LocationBundleV4 JSON subscription/export
@@ -663,8 +661,7 @@ internal class SubscriptionParser(private val gson: Gson) {
                             parseSubscriptionExpire(value)?.let { subExpiresAt = it }
                         }
                         "subscription-refill-date" -> parseRefillDate(value)?.let { subRefillAt = it }
-                        in com.wireturn.app.data.SubscriptionSettings.KEYS,
-                        in com.wireturn.app.data.SubscriptionSettings.SUBSCRIPTION_KEYS ->
+                        in com.wireturn.app.data.SubscriptionSettings.ALL_KEYS ->
                             subSettings.addProperty(key, value)
                     }
                 }

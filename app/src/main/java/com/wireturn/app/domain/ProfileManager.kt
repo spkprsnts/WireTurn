@@ -828,17 +828,12 @@ class ProfileManager(
 
         val proxy = activeLocalSocksProxy()
 
+        val storedSub = subIdToMark?.let { id -> prefs.subscriptionsFlow.first().find { it.id == id } }
         // The subscription's own choice, or - while adding one - the one it's added with.
-        val chosenUserAgent = SubscriptionUserAgents.normalize(
-            requestedUserAgent ?: subIdToMark?.let { id ->
-                prefs.subscriptionsFlow.first().find { it.id == id }?.userAgent
-            }
-        )
+        val chosenUserAgent = SubscriptionUserAgents.normalize(requestedUserAgent ?: storedSub?.userAgent)
         val primaryUserAgent = SubscriptionUserAgents.resolve(chosenUserAgent, userAgent)
         // The provider's backup address from an earlier refresh (Subscription.fallbackUrl).
-        val storedFallbackUrl = subIdToMark?.let { id ->
-            prefs.subscriptionsFlow.first().find { it.id == id }?.fallbackUrl
-        }?.takeIf { it != url }
+        val storedFallbackUrl = storedSub?.fallbackUrl?.takeIf { it != url }
 
         fun open(target: String, requestUserAgent: String = primaryUserAgent): HttpURLConnection = try {
             // First attempt with the calculated proxy
@@ -911,14 +906,12 @@ class ProfileManager(
 
             val result = try {
                 // A direct retry past the tunnel's proxy (see open) connects only here.
+                var connectError: java.io.IOException? = null
                 var responseCode = try {
                     connection.responseCode
                 } catch (e: java.io.IOException) {
-                    // No fallback: logged and answered below like any other failure.
-                    val fallback = openFallback() ?: throw e
-                    connection.disconnect()
-                    connection = fallback
-                    HttpURLConnection.HTTP_OK
+                    connectError = e
+                    -1
                 }
                 if (responseCode != HttpURLConnection.HTTP_OK) {
                     openFallback()?.let { fallback ->
@@ -927,6 +920,8 @@ class ProfileManager(
                         responseCode = HttpURLConnection.HTTP_OK
                     }
                 }
+                // No fallback either: logged and answered below like any other failure.
+                if (responseCode != HttpURLConnection.HTTP_OK) connectError?.let { throw it }
                 if (responseCode != HttpURLConnection.HTTP_OK) {
                     com.wireturn.app.AppLogsState.addLog("Subscription HTTP Error ($logLabel): $responseCode")
                     ImportStatus.ServerError(responseCode)
@@ -1018,7 +1013,7 @@ class ProfileManager(
                             // App settings and the backup address (SubscriptionSettings): the body's
                             // "#key:" lines / "settings" object, the headers over them.
                             val rawSettings = SubscriptionSettings.rawFromJson(bundle.settings) +
-                                    (SubscriptionSettings.KEYS + SubscriptionSettings.SUBSCRIPTION_KEYS)
+                                    SubscriptionSettings.ALL_KEYS
                                         .mapNotNull { key ->
                                             connection.getHeaderField(key)?.trim()
                                                 ?.takeIf { it.isNotEmpty() }?.let { key to it }
@@ -1050,6 +1045,9 @@ class ProfileManager(
                             // 2. The subscription's entry, built on the stored one - so the user's own
                             // settings changed while this was downloading (auto-update, interval) stay.
                             fun subscriptionOf(existingSub: Subscription?): Subscription {
+                                // Consent covers what was asked about: a setting it didn't send
+                                // then asks again, and stays off until the user answers.
+                                val settingsGrew = existingSub != null && settingsGrew(existingSub, managedSettings)
                                 val bestActiveId = resolvedActiveId
                                     ?: existingSub?.activeProfileId?.takeIf { id -> importedProfiles.any { it.id == id } }
                                     ?: importedProfiles.firstOrNull()?.id
@@ -1085,12 +1083,8 @@ class ProfileManager(
                                     sortMode = existingSub?.sortMode ?: Subscription.SORT_SERVER,
                                     userAgent = existingSub?.userAgent ?: chosenUserAgent,
                                     managedSettings = managedSettings,
-                                    // Consent covers what was asked about: a setting it didn't send
-                                    // then asks again, and stays off until the user answers.
-                                    settingsAllowed = existingSub?.settingsAllowed == true &&
-                                            !settingsGrew(existingSub, managedSettings),
-                                    settingsAsked = existingSub?.settingsAsked == true &&
-                                            !settingsGrew(existingSub, managedSettings),
+                                    settingsAllowed = existingSub?.settingsAllowed == true && !settingsGrew,
+                                    settingsAsked = existingSub?.settingsAsked == true && !settingsGrew,
                                     // The backup address rarely names itself again: kept while it serves.
                                     fallbackUrl = fallbackUrl
                                         ?: existingSub?.fallbackUrl?.takeIf { servedByFallback }

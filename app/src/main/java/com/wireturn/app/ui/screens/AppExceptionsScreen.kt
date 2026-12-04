@@ -142,7 +142,7 @@ fun AppExceptionsScreen(
     val subSettings = activeSubSettings?.settings
     val shownVpn = subSettings?.applyTo(vpnSettings) ?: vpnSettings
     val modeLock = subscriptionLockNote(activeSubSettings, subSettings?.perAppMode != null)
-    val listLocked = activeSubSettings != null && subSettings?.perAppList != null
+    val listLocked = subSettings?.perAppList != null
     // The shown list: the clear/import actions that would write it are off while it's locked.
     val excludedApps = shownVpn.excludedApps
 

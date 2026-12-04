@@ -102,50 +102,14 @@ internal fun CaptchaCard(
         exit = fadeOut() + shrinkVertically()
     ) {
         val partial = shown?.partial == true
-        val containerColor = if (partial) MaterialTheme.colorScheme.tertiaryContainer
-        else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
-        val contentColor = if (partial) MaterialTheme.colorScheme.onTertiaryContainer
-        else MaterialTheme.colorScheme.onErrorContainer
-        SectionItem(
-            position = ItemPosition.Single,
-            containerColor = containerColor,
-            onClick = { shown?.let { onSolve(it.url) } },
-            modifier = Modifier.padding(top = 16.dp)
-        ) {
-            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StandardLeadingIcon {
-                        Icon(
-                            painter = painterResource(R.drawable.smart_toy_24px),
-                            contentDescription = null,
-                            tint = contentColor
-                        )
-                    }
-                    LabelGroup(
-                        label = stringResource(R.string.core_captcha_required),
-                        supportingText = stringResource(if (partial) R.string.captcha_partial_card_desc else R.string.captcha_card_desc),
-                        labelColor = contentColor,
-                        supportingColor = contentColor,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Button(
-                        onClick = { shown?.let { onSolve(it.url) } },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (partial) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
-                            contentColor = if (partial) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onError
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        modifier = Modifier.height(32.dp)
-                    ) {
-                        Text(
-                            stringResource(R.string.captcha_card_action),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-            }
-        }
+        AlertActionCard(
+            iconRes = R.drawable.smart_toy_24px,
+            label = stringResource(R.string.core_captcha_required),
+            description = stringResource(if (partial) R.string.captcha_partial_card_desc else R.string.captcha_card_desc),
+            action = stringResource(R.string.captcha_card_action),
+            tertiary = partial,
+            onClick = { shown?.let { onSolve(it.url) } }
+        )
     }
 }
 
@@ -165,45 +129,64 @@ internal fun VkSignInCard(
         enter = fadeIn() + expandVertically(),
         exit = fadeOut() + shrinkVertically()
     ) {
-        val contentColor = MaterialTheme.colorScheme.onErrorContainer
         val token = shown == VkSignInNeed.Token
-        SectionItem(
-            position = ItemPosition.Single,
-            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
-            onClick = { shown?.let(onSignIn) },
-            modifier = Modifier.padding(top = 16.dp)
-        ) {
-            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StandardLeadingIcon {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_vk),
-                            contentDescription = null,
-                            tint = contentColor
-                        )
-                    }
-                    LabelGroup(
-                        label = stringResource(if (token) R.string.vk_token_card_title else R.string.vk_signin_card_title),
-                        supportingText = stringResource(if (token) R.string.vk_token_card_desc else R.string.vk_signin_card_desc),
-                        labelColor = contentColor,
-                        supportingColor = contentColor,
-                        modifier = Modifier.weight(1f)
+        AlertActionCard(
+            iconRes = R.drawable.ic_vk,
+            label = stringResource(if (token) R.string.vk_token_card_title else R.string.vk_signin_card_title),
+            description = stringResource(if (token) R.string.vk_token_card_desc else R.string.vk_signin_card_desc),
+            action = stringResource(R.string.vk_signin_card_action),
+            tertiary = false,
+            onClick = { shown?.let(onSignIn) }
+        )
+    }
+}
+
+// Something the selected profile needs done before it connects: in error colors, or tertiary
+// ones when it's only partly needed. The whole card and its button do the same.
+@Composable
+private fun AlertActionCard(
+    iconRes: Int,
+    label: String,
+    description: String,
+    action: String,
+    tertiary: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val contentColor = if (tertiary) colors.onTertiaryContainer else colors.onErrorContainer
+    SectionItem(
+        position = ItemPosition.Single,
+        containerColor = if (tertiary) colors.tertiaryContainer else colors.errorContainer.copy(alpha = 0.7f),
+        onClick = onClick,
+        modifier = Modifier.padding(top = 16.dp)
+    ) {
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StandardLeadingIcon {
+                    Icon(
+                        painter = painterResource(iconRes),
+                        contentDescription = null,
+                        tint = contentColor
                     )
-                    Spacer(Modifier.width(12.dp))
-                    Button(
-                        onClick = { shown?.let(onSignIn) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        modifier = Modifier.height(32.dp)
-                    ) {
-                        Text(
-                            stringResource(R.string.vk_signin_card_action),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
+                }
+                LabelGroup(
+                    label = label,
+                    supportingText = description,
+                    labelColor = contentColor,
+                    supportingColor = contentColor,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(12.dp))
+                Button(
+                    onClick = onClick,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (tertiary) colors.tertiary else colors.error,
+                        contentColor = if (tertiary) colors.onTertiary else colors.onError
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Text(action, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }

@@ -414,7 +414,7 @@ class AppPreferences(val context: Context) {
         combine(currentProfileIdFlow, profilesFlow, subscriptionsFlow) { id, profiles, subs ->
             val subId = profiles.find { it.id == id }?.subscriptionId ?: return@combine null
             val sub = subs.find { it.id == subId } ?: return@combine null
-            sub.settingsInEffect?.let { ActiveSubscriptionSettings(sub.id, sub.name, it) }
+            sub.settingsInEffect?.let { ActiveSubscriptionSettings(sub.name, it) }
         }.distinctUntilChanged()
 
     // What runs: the user's settings with the active subscription's over them. The settings

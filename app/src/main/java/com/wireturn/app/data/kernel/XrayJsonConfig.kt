@@ -33,23 +33,36 @@ object XrayJsonConfig {
                     (outbound as? JsonObject)?.str("protocol")?.lowercase() in PROXY_PROTOCOLS
                 } == true
 
-    /** [json] as a config, or null if it isn't one. */
+    // The last parse: the same profile's config is read over and over - its list row, the
+    // notification, validation before a start - and can be hundreds of KB. Read-only to callers.
+    @Volatile
+    private var lastParsed: Pair<String, JsonObject?>? = null
+
+    /** [json] as a config, or null if it isn't one. Not to be modified: it may be shared. */
     fun parse(json: String): JsonObject? {
+        lastParsed?.let { (text, config) -> if (text == json) return config }
         if (json.isBlank() || json.length > MAX_LENGTH) return null
-        return try {
+        val config = try {
             JsonParser.parseString(json).takeIf(::isConfig)?.asJsonObject
         } catch (_: Exception) {
             null
         }
+        lastParsed = json to config
+        return config
     }
 
     fun isValid(json: String): Boolean = parse(json) != null
 
+    /** A config and its text, as a profile keeps it (within [MAX_LENGTH]). */
+    data class Entry(val config: JsonObject, val json: String)
+
     /**
      * A subscription body made of configs: one config, or an array of them (entries that aren't
-     * configs are left out). Null when it isn't that - no config in it at all.
+     * configs, or are over [MAX_LENGTH], are left out). Null when it isn't that - no config in it.
      */
-    fun parseList(content: String): List<JsonObject>? {
+    fun parseList(content: String): List<Entry>? {
+        // Every subscription body comes through here: anything else isn't parsed for nothing.
+        if (!content.contains("\"outbounds\"")) return null
         val root = try {
             JsonParser.parseString(content.trim().removePrefix("﻿"))
         } catch (_: Exception) {
@@ -60,7 +73,9 @@ object XrayJsonConfig {
             root.isJsonArray -> root.asJsonArray.filter(::isConfig).map { it.asJsonObject }
             else -> emptyList()
         }
-        return configs.takeIf { it.isNotEmpty() }
+        return configs.mapNotNull { config ->
+            config.toString().takeIf { it.length <= MAX_LENGTH }?.let { Entry(config, it) }
+        }.takeIf { it.isNotEmpty() }
     }
 
     /** The name a config carries for its server (Happ's and v2rayNG's "remarks"). */

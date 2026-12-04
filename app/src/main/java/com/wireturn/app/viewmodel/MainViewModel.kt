@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -196,16 +197,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // its config overrides are shown as such.
     val activeXrayConfigProfile: StateFlow<com.wireturn.app.data.kernel.ActiveXrayConfigProfile?> =
         combine(currentProfileId, profiles) { id, list ->
-            val profile = list.find { it.id == id } ?: return@combine null
-            val json = (profile.kernelConfig as? KernelConfig.Xray)?.config?.json
-                ?.takeIf { it.isNotBlank() } ?: return@combine null
-            val config = com.wireturn.app.data.kernel.XrayJsonConfig.parse(json) ?: return@combine null
+            val profile = list.find { it.id == id }
+            val config = (profile?.kernelConfig as? KernelConfig.Xray)?.config?.takeIf { it.isJson }
+            config?.let { profile.name to it.json }
+        }.distinctUntilChanged().map { selected ->
+            // Parsed only when the selected config changes - not on every refresh or rename -
+            // and off the main thread: it can be hundreds of KB.
+            val (name, json) = selected ?: return@map null
+            val config = com.wireturn.app.data.kernel.XrayJsonConfig.parse(json) ?: return@map null
             com.wireturn.app.data.kernel.ActiveXrayConfigProfile(
-                profileName = profile.name,
+                profileName = name,
                 hasDns = com.wireturn.app.data.kernel.XrayJsonConfig.hasDns(config),
                 needsGeo = com.wireturn.app.data.kernel.XrayJsonConfig.needsGeo(json)
             )
-        }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        }.flowOn(kotlinx.coroutines.Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     // Geo categories the last Xray run went without (see XrayServiceState.MissingGeo).
     val missingGeo: StateFlow<com.wireturn.app.XrayServiceState.MissingGeo?> =
@@ -1010,6 +1016,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * The geo files [routing] needs, when the installed ones don't have them: the source it names,
+     * or the default one when it names none and nothing is installed - and whether that source is
+     * a new custom one (see GeoRules.neededFor). [download] gets it, the custom one saved first.
+     */
+    private suspend fun ensureGeoFor(
+        routing: com.wireturn.app.domain.RoutingProfile?,
+        download: (com.wireturn.app.domain.GeoResourceSet, suspend () -> Unit) -> Unit
+    ) {
+        val installedId = prefs.userXraySettingsFlow.first().geoVariant
+            .takeIf { geoAssetsManager.installedFilesExist() }
+        val custom = prefs.customGeoSourcesFlow.first()
+        val (source, isNew) = com.wireturn.app.domain.GeoRules.neededFor(routing, installedId, custom) ?: return
+        download(source) { if (isNew) prefs.saveCustomGeoSources(custom + source) }
+    }
+
     init {
         viewModelScope.launch {
             combine(activeSubscriptionSettings, geoAssetsInstalledTick, geoAssetsState, autoGeoBusy) { active, _, state, busy ->
@@ -1017,14 +1039,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }.collect { (active, state, busy) ->
                 if (state is GeoAssetsState.Downloading || busy) return@collect
                 val settings = active?.settings ?: return@collect
-                val routing = settings.routing?.takeIf { settings.routingEnabled != false }
-                val installedId = prefs.userXraySettingsFlow.first().geoVariant
-                    .takeIf { geoAssetsManager.installedFilesExist() }
-                val custom = prefs.customGeoSourcesFlow.first()
-                val (source, isNew) = com.wireturn.app.domain.GeoRules.neededFor(routing, installedId, custom)
-                    ?: return@collect
-                autoDownloadGeo(source, "Subscription routing needs geo files: downloading them") {
-                    if (isNew) prefs.saveCustomGeoSources(custom + source)
+                ensureGeoFor(settings.effectiveRouting) { source, saveSource ->
+                    autoDownloadGeo(source, "Subscription routing needs geo files: downloading them", saveSource)
                 }
             }
         }
@@ -1097,14 +1113,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             s.waitForNetwork?.let { prefs.setWaitForNetwork(it) }
             AppLogsState.addLog("Settings applied from a link: ${s.keys.joinToString { it.name.lowercase() }}")
 
-            val routing = s.routing?.takeIf { s.routingEnabled != false } ?: return@launch
-            val installedId = prefs.userXraySettingsFlow.first().geoVariant
-                .takeIf { geoAssetsManager.installedFilesExist() }
-            val custom = prefs.customGeoSourcesFlow.first()
-            val (source, isNew) = com.wireturn.app.domain.GeoRules.neededFor(routing, installedId, custom)
-                ?: return@launch
-            if (isNew) prefs.saveCustomGeoSources(custom + source)
-            downloadGeoAssets(source)
+            val routing = s.effectiveRouting ?: return@launch
+            ensureGeoFor(routing) { source, saveSource ->
+                viewModelScope.launch {
+                    saveSource()
+                    downloadGeoAssetsNow(source)
+                }
+            }
         }
     }
 

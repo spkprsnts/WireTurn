@@ -107,7 +107,7 @@ class SubscriptionConfigActivity : ComponentActivity() {
             var updateIntervalMinutes by remember(sub) { mutableIntStateOf(sub.updateIntervalMinutes) }
             var userAgent by remember(sub) { mutableStateOf(sub.userAgent) }
             var settingsAllowed by remember(sub) { mutableStateOf(sub.settingsAllowed) }
-            val subSettingsKeys = sub.settings.keys
+            val subSettingsKeys = remember(sub) { sub.settings.keys }
             val showUserAgentDialog = remember { mutableStateOf(false) }
 
             val isUrlValid = url.isNotBlank() && ValidatorUtils.isValidUrl(url)

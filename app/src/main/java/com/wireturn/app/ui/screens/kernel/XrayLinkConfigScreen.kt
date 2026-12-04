@@ -130,8 +130,8 @@ fun XrayLinkConfigScreen(
             // Only the link comes from outside - mux stays as set here.
             config = config.copy(link = parsed.link, json = "")
             context.showExclusiveToast(importSuccessMessage)
-        } else if (parsedJson != null && parsedJson.toString().length <= XrayJsonConfig.MAX_LENGTH) {
-            config = config.copy(link = "", json = parsedJson.toString())
+        } else if (parsedJson != null) {
+            config = config.copy(link = "", json = parsedJson.json)
             context.showExclusiveToast(importSuccessMessage)
         } else if (!silentIfBlank || text.isNotBlank()) {
             context.showExclusiveToast(importErrorMessage)
