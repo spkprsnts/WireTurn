@@ -638,7 +638,7 @@ internal class SubscriptionParser(private val gson: Gson) {
                         }
                         "subscription-refill-date" -> parseRefillDate(value)?.let { subRefillAt = it }
                         in com.wireturn.app.data.SubscriptionSettings.KEYS,
-                        com.wireturn.app.data.SubscriptionSettings.FALLBACK_URL ->
+                        in com.wireturn.app.data.SubscriptionSettings.SUBSCRIPTION_KEYS ->
                             subSettings.addProperty(key, value)
                     }
                 }

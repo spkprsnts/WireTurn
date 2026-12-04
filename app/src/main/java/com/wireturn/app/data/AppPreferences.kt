@@ -202,7 +202,8 @@ class AppPreferences(val context: Context) {
         appCtx.internalDataStore.data.mapPref(APPS_EXCLUSION_HINT_SHOWN, false)
     val allowUnstableUpdatesFlow: Flow<Boolean> =
         appCtx.internalDataStore.data.mapPref(ALLOW_UNSTABLE_UPDATES, false)
-    val waitForNetworkFlow: Flow<Boolean> =
+    // See userVpnSettingsFlow: what runs is waitForNetworkFlow.
+    val userWaitForNetworkFlow: Flow<Boolean> =
         appCtx.internalDataStore.data.mapPref(WAIT_FOR_NETWORK, true)
     val restartOnNetworkChangeFlow: Flow<Boolean> =
         appCtx.internalDataStore.data.mapPref(RESTART_ON_NETWORK_CHANGE, false)
@@ -431,6 +432,11 @@ class AppPreferences(val context: Context) {
     val watchdogSettingsFlow: Flow<WatchdogSettings> =
         combine(userWatchdogSettingsFlow, activeSubscriptionSettingsFlow) { w, sub ->
             sub?.settings?.applyTo(w) ?: w
+        }.distinctUntilChanged()
+
+    val waitForNetworkFlow: Flow<Boolean> =
+        combine(userWaitForNetworkFlow, activeSubscriptionSettingsFlow) { wait, sub ->
+            sub?.settings?.applyWaitForNetwork(wait) ?: wait
         }.distinctUntilChanged()
 
     val xrayConfigFlow: Flow<XrayConfig> = appCtx.internalDataStore.data

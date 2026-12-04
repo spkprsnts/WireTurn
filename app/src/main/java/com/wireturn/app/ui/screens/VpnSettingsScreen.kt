@@ -66,7 +66,9 @@ fun VpnSettingsScreen(
     onBack: () -> Unit,
     onSave: (VpnSettings) -> Unit,
     onOpenAppFiltering: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // The selected profile's subscription's settings in effect - a note on what it sets here.
+    activeSubscriptionSettings: com.wireturn.app.data.ActiveSubscriptionSettings? = null
 ) {
     val context = LocalContext.current
 
@@ -186,6 +188,13 @@ fun VpnSettingsScreen(
                 .padding(bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(19.dp)
         ) {
+            com.wireturn.app.ui.SubscriptionSettingsNote(
+                active = activeSubscriptionSettings,
+                keys = setOf(
+                    com.wireturn.app.data.SubscriptionSettings.Key.LAN,
+                    com.wireturn.app.data.SubscriptionSettings.Key.IPV6
+                )
+            )
             SectionGroup {
                 SectionItem(position = ItemPosition.Top) {
                     TextFieldRow(

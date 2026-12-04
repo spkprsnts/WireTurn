@@ -30,10 +30,12 @@ class VpnSettingsActivity : ComponentActivity() {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val dynamicTheme by viewModel.dynamicTheme.collectAsStateWithLifecycle()
             val vpnSettings by viewModel.vpnSettings.collectAsStateWithLifecycle()
+            val activeSubSettings by viewModel.activeSubscriptionSettings.collectAsStateWithLifecycle()
 
             WireturnTheme(themeMode = themeMode, dynamicColor = dynamicTheme) {
                 VpnSettingsScreen(
                     initialVpnSettings = vpnSettings,
+                    activeSubscriptionSettings = activeSubSettings,
                     onBack = { finish() },
                     onSave = { vpn ->
                         viewModel.saveVpnSettings(vpn)

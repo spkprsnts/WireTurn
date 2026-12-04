@@ -340,7 +340,8 @@ fun XraySettingsScreen(
                 keys = setOf(
                     com.wireturn.app.data.SubscriptionSettings.Key.ROUTING,
                     com.wireturn.app.data.SubscriptionSettings.Key.FRAGMENT,
-                    com.wireturn.app.data.SubscriptionSettings.Key.DPI_BYPASS
+                    com.wireturn.app.data.SubscriptionSettings.Key.DPI_BYPASS,
+                    com.wireturn.app.data.SubscriptionSettings.Key.RELOAD_ON_NETWORK_CHANGE
                 )
             )
             SectionGroup(title = stringResource(R.string.xray_settings_group_connection)) {

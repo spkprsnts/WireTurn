@@ -56,6 +56,46 @@ class SubscriptionSettingsTest {
     }
 
     @Test
+    fun secondQueue_lanIpv6NetworkAndWatchdogInterval() {
+        val s = SubscriptionSettings.from(
+            mapOf(
+                "exclude-local-networks-enable" to "0", "ipv6-enable" to "1",
+                "watchdog-max-interval" to "60", "wait-for-network" to "0",
+                "reload-on-network-change" to "false"
+            )
+        )
+        val vpn = s.applyTo(VpnSettings(bypassLan = true, ipv6 = false))
+        assertFalse(vpn.bypassLan)
+        assertTrue(vpn.ipv6)
+        assertEquals(60, s.applyTo(WatchdogSettings(maxIntervalMinutes = 15)).maxIntervalMinutes)
+        assertFalse(s.applyWaitForNetwork(true))
+        assertFalse(s.applyTo(XraySettings(reloadOnNetworkChange = true)).reloadOnNetworkChange)
+        assertEquals(
+            listOf(
+                SubscriptionSettings.Key.WATCHDOG, SubscriptionSettings.Key.LAN, SubscriptionSettings.Key.IPV6,
+                SubscriptionSettings.Key.WAIT_FOR_NETWORK, SubscriptionSettings.Key.RELOAD_ON_NETWORK_CHANGE
+            ),
+            s.keys
+        )
+    }
+
+    @Test
+    fun watchdogInterval_outOfTheScreensRange_isIgnored() {
+        assertNull(SubscriptionSettings.from(mapOf("watchdog-max-interval" to "0")).watchdogMaxInterval)
+        assertNull(SubscriptionSettings.from(mapOf("watchdog-max-interval" to "100000")).watchdogMaxInterval)
+        assertNull(SubscriptionSettings.from(mapOf("watchdog-max-interval" to "soon")).watchdogMaxInterval)
+    }
+
+    @Test
+    fun subscriptionKeys_areReadButSetNoAppSetting() {
+        val raw = SubscriptionSettings.rawFromJson(
+            com.google.gson.JsonParser.parseString("""{"new-url": "https://n", "fallback-url": "https://f"}""")
+        )
+        assertEquals(mapOf("new-url" to "https://n", "fallback-url" to "https://f"), raw)
+        assertTrue(SubscriptionSettings.from(raw).isEmpty)
+    }
+
+    @Test
     fun nothingSent_changesNothing() {
         val s = SubscriptionSettings.from(mapOf("unknown" to "1"))
         assertTrue(s.isEmpty)

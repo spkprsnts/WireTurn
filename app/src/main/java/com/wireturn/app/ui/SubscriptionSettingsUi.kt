@@ -26,6 +26,10 @@ fun subscriptionSettingLabel(key: SubscriptionSettings.Key): String = stringReso
         SubscriptionSettings.Key.FRAGMENT -> R.string.sub_setting_fragment
         SubscriptionSettings.Key.DPI_BYPASS -> R.string.sub_setting_dpi_bypass
         SubscriptionSettings.Key.WATCHDOG -> R.string.sub_setting_watchdog
+        SubscriptionSettings.Key.LAN -> R.string.sub_setting_lan
+        SubscriptionSettings.Key.IPV6 -> R.string.sub_setting_ipv6
+        SubscriptionSettings.Key.WAIT_FOR_NETWORK -> R.string.sub_setting_wait_for_network
+        SubscriptionSettings.Key.RELOAD_ON_NETWORK_CHANGE -> R.string.sub_setting_reload_on_network_change
     }
 )
 

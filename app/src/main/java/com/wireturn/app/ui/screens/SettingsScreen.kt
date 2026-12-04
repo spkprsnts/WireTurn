@@ -288,6 +288,10 @@ fun SettingsScreen(
             val pingUrl by viewModel.pingUrl.collectAsStateWithLifecycle()
             val countryDetectionMethod by viewModel.countryDetectionMethod.collectAsStateWithLifecycle()
 
+            com.wireturn.app.ui.SubscriptionSettingsNote(
+                active = activeSubSettings,
+                keys = setOf(com.wireturn.app.data.SubscriptionSettings.Key.WAIT_FOR_NETWORK)
+            )
             SectionGroup(title = stringResource(R.string.network_settings_title)) {
                 SectionItem(
                     position = ItemPosition.Top,

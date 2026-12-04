@@ -669,6 +669,10 @@
     <string name="sub_setting_fragment">TLS fragmentation</string>
     <string name="sub_setting_dpi_bypass">ByeDPI</string>
     <string name="sub_setting_watchdog">eternal watchdog</string>
+    <string name="sub_setting_lan">local network outside the VPN</string>
+    <string name="sub_setting_ipv6">IPv6</string>
+    <string name="sub_setting_wait_for_network">waiting for the network</string>
+    <string name="sub_setting_reload_on_network_change">Xray restart on network change</string>
     <string name="sub_settings_consent_title">Subscription “%1$s” wants to change settings</string>
     <string name="sub_settings_consent_desc">While one of its profiles is selected: %1$s. Your own settings stay as they are and come back with another subscription\'s profile.</string>
     <string name="sub_settings_allow">Allow</string>

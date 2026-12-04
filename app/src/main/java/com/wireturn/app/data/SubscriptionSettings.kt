@@ -30,7 +30,12 @@ data class SubscriptionSettings(
     val dpiBypass: Boolean? = null,
     val dpiBypassArgs: String? = null,
     val dpiBypassRoute: String? = null,
-    val watchdogEternal: Boolean? = null
+    val watchdogEternal: Boolean? = null,
+    val bypassLan: Boolean? = null,
+    val ipv6: Boolean? = null,
+    val watchdogMaxInterval: Int? = null,
+    val waitForNetwork: Boolean? = null,
+    val reloadOnNetworkChange: Boolean? = null
 ) {
     enum class PerAppMode {
         /** Every app through the VPN. */
@@ -51,13 +56,20 @@ data class SubscriptionSettings(
             if (routing != null || routingEnabled != null) add(Key.ROUTING)
             if (fragment != null) add(Key.FRAGMENT)
             if (dpiBypass != null || dpiBypassArgs != null || dpiBypassRoute != null) add(Key.DPI_BYPASS)
-            if (watchdogEternal != null) add(Key.WATCHDOG)
+            if (watchdogEternal != null || watchdogMaxInterval != null) add(Key.WATCHDOG)
+            if (bypassLan != null) add(Key.LAN)
+            if (ipv6 != null) add(Key.IPV6)
+            if (waitForNetwork != null) add(Key.WAIT_FOR_NETWORK)
+            if (reloadOnNetworkChange != null) add(Key.RELOAD_ON_NETWORK_CHANGE)
         }
 
     val isEmpty: Boolean get() = keys.isEmpty()
 
     /** The groups the settings screens show what a subscription sets in. */
-    enum class Key { VPN, PER_APP, ROUTING, FRAGMENT, DPI_BYPASS, WATCHDOG }
+    enum class Key {
+        VPN, PER_APP, ROUTING, FRAGMENT, DPI_BYPASS, WATCHDOG,
+        LAN, IPV6, WAIT_FOR_NETWORK, RELOAD_ON_NETWORK_CHANGE
+    }
 
     fun applyTo(v: VpnSettings): VpnSettings {
         var out = v
@@ -69,6 +81,8 @@ data class SubscriptionSettings(
             null -> {}
         }
         perAppList?.let { out = out.copy(excludedApps = it) }
+        bypassLan?.let { out = out.copy(bypassLan = it) }
+        ipv6?.let { out = out.copy(ipv6 = it) }
         return out
     }
 
@@ -88,11 +102,19 @@ data class SubscriptionSettings(
         dpiBypass?.let { out = out.copy(dpiBypass = it) }
         dpiBypassArgs?.let { out = out.copy(dpiBypassArgs = it) }
         dpiBypassRoute?.let { out = out.copy(dpiBypassRoute = it) }
+        reloadOnNetworkChange?.let { out = out.copy(reloadOnNetworkChange = it) }
         return out
     }
 
-    fun applyTo(w: WatchdogSettings): WatchdogSettings =
-        watchdogEternal?.let { w.copy(eternal = it) } ?: w
+    fun applyTo(w: WatchdogSettings): WatchdogSettings {
+        var out = w
+        watchdogEternal?.let { out = out.copy(eternal = it) }
+        watchdogMaxInterval?.let { out = out.copy(maxIntervalMinutes = it) }
+        return out
+    }
+
+    /** The "wait for the network" setting - see AppPreferences.waitForNetworkFlow. */
+    fun applyWaitForNetwork(user: Boolean): Boolean = waitForNetwork ?: user
 
     companion object {
         const val VPN_ENABLE = "vpn-enable"
@@ -105,13 +127,26 @@ data class SubscriptionSettings(
         const val DPI_BYPASS_ARGS = "dpi-bypass-args"
         const val DPI_BYPASS_ROUTE = "dpi-bypass-route"
         const val WATCHDOG_ETERNAL = "watchdog-eternal"
+        const val EXCLUDE_LOCAL_NETWORKS = "exclude-local-networks-enable"
+        const val IPV6_ENABLE = "ipv6-enable"
+        const val WATCHDOG_MAX_INTERVAL = "watchdog-max-interval"
+        const val WAIT_FOR_NETWORK = "wait-for-network"
+        const val RELOAD_ON_NETWORK_CHANGE = "reload-on-network-change"
 
         /** Not an app setting: the subscription's own backup URL, see Subscription.fallbackUrl. */
         const val FALLBACK_URL = "fallback-url"
 
+        /** Not an app setting either: the subscription's new address, replacing its URL for good. */
+        const val NEW_URL = "new-url"
+
+        /** The subscription's own keys, taken without the user's consent - they touch only it. */
+        val SUBSCRIPTION_KEYS = listOf(FALLBACK_URL, NEW_URL)
+
         val KEYS = listOf(
             VPN_ENABLE, PER_APP_MODE, PER_APP_LIST, ROUTING, ROUTING_ENABLE, FRAGMENTATION_ENABLE,
-            DPI_BYPASS_ENABLE, DPI_BYPASS_ARGS, DPI_BYPASS_ROUTE, WATCHDOG_ETERNAL
+            DPI_BYPASS_ENABLE, DPI_BYPASS_ARGS, DPI_BYPASS_ROUTE, WATCHDOG_ETERNAL,
+            EXCLUDE_LOCAL_NETWORKS, IPV6_ENABLE, WATCHDOG_MAX_INTERVAL, WAIT_FOR_NETWORK,
+            RELOAD_ON_NETWORK_CHANGE
         )
 
         private val PACKAGE = Regex("""^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$""")
@@ -138,7 +173,15 @@ data class SubscriptionSettings(
                 // ByeDpi.userArgs drops what would take over the process, as for the user's own.
                 dpiBypassArgs = value(DPI_BYPASS_ARGS),
                 dpiBypassRoute = value(DPI_BYPASS_ROUTE),
-                watchdogEternal = flag(WATCHDOG_ETERNAL)
+                watchdogEternal = flag(WATCHDOG_ETERNAL),
+                bypassLan = flag(EXCLUDE_LOCAL_NETWORKS),
+                ipv6 = flag(IPV6_ENABLE),
+                // Minutes, in the range the settings screen takes.
+                watchdogMaxInterval = value(WATCHDOG_MAX_INTERVAL)?.toIntOrNull()?.takeIf {
+                    it in WatchdogSettings.MIN_MAX_INTERVAL_MINUTES..WatchdogSettings.MAX_MAX_INTERVAL_MINUTES
+                },
+                waitForNetwork = flag(WAIT_FOR_NETWORK),
+                reloadOnNetworkChange = flag(RELOAD_ON_NETWORK_CHANGE)
             )
         }
 
@@ -151,7 +194,7 @@ data class SubscriptionSettings(
             if (element == null || !element.isJsonObject) return emptyMap()
             return element.asJsonObject.entrySet().mapNotNull { (k, v) ->
                 val key = k.trim().lowercase()
-                if (key !in KEYS && key != FALLBACK_URL) return@mapNotNull null
+                if (key !in KEYS && key !in SUBSCRIPTION_KEYS) return@mapNotNull null
                 val value = when {
                     v.isJsonPrimitive -> v.asJsonPrimitive.asString
                     v.isJsonArray -> v.asJsonArray.filter { it.isJsonPrimitive }

@@ -615,6 +615,10 @@
     <string name="sub_setting_fragment">фрагментация TLS</string>
     <string name="sub_setting_dpi_bypass">ByeDPI</string>
     <string name="sub_setting_watchdog">вечный watchdog</string>
+    <string name="sub_setting_lan">локальная сеть в обход VPN</string>
+    <string name="sub_setting_ipv6">IPv6</string>
+    <string name="sub_setting_wait_for_network">ожидание сети</string>
+    <string name="sub_setting_reload_on_network_change">перезапуск Xray при смене сети</string>
     <string name="sub_settings_consent_title">Подписка «%1$s» хочет менять настройки</string>
     <string name="sub_settings_consent_desc">Пока выбран её профиль: %1$s. Ваши собственные настройки не изменятся и вернутся с профилем другой подписки.</string>
     <string name="sub_settings_allow">Разрешить</string>

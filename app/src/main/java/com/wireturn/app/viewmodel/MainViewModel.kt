@@ -379,7 +379,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _batteryNotificationDismissed.value = prefs.batteryNotificationDismissedFlow.first()
             _appsExclusionHintShown.value = prefs.appsExclusionHintShownFlow.first()
             _allowUnstableUpdates.value = prefs.allowUnstableUpdatesFlow.first()
-            _waitForNetwork.value = prefs.waitForNetworkFlow.first()
+            _waitForNetwork.value = prefs.userWaitForNetworkFlow.first()
             _restartOnNetworkChange.value = prefs.restartOnNetworkChangeFlow.first()
             _captchaStyleMod.value = prefs.captchaStyleModFlow.first()
             _captchaForceTint.value = prefs.captchaForceTintFlow.first()
@@ -429,7 +429,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             launch { prefs.allowUnstableUpdatesFlow.collect { _allowUnstableUpdates.value = it } }
-            launch { prefs.waitForNetworkFlow.collect { _waitForNetwork.value = it } }
+            launch { prefs.userWaitForNetworkFlow.collect { _waitForNetwork.value = it } }
             launch {
                 prefs.restartOnNetworkChangeFlow.collect {
                     _restartOnNetworkChange.value = it

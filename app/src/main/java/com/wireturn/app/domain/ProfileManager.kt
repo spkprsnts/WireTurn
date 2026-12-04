@@ -1001,19 +1001,24 @@ class ProfileManager(
                             // App settings and the backup address (SubscriptionSettings): the body's
                             // "#key:" lines / "settings" object, the headers over them.
                             val rawSettings = SubscriptionSettings.rawFromJson(bundle.settings) +
-                                    (SubscriptionSettings.KEYS + SubscriptionSettings.FALLBACK_URL)
+                                    (SubscriptionSettings.KEYS + SubscriptionSettings.SUBSCRIPTION_KEYS)
                                         .mapNotNull { key ->
                                             connection.getHeaderField(key)?.trim()
                                                 ?.takeIf { it.isNotEmpty() }?.let { key to it }
                                         }
                             val managedSettings = rawSettings
                                 .filterKeys { it in SubscriptionSettings.KEYS }.takeIf { it.isNotEmpty() }
-                            // HTTPS only: it's fetched without asking, like the main address once added.
-                            val fallbackUrl = rawSettings[SubscriptionSettings.FALLBACK_URL]?.trim()
-                                ?.takeIf {
-                                    it.startsWith("https://", ignoreCase = true) &&
-                                            com.wireturn.app.ui.ValidatorUtils.isValidUrl(it) && it != url
-                                }
+                            // HTTPS only: they're fetched without asking, like the main address once added.
+                            fun subscriptionUrl(key: String) = rawSettings[key]?.trim()?.takeIf {
+                                it.startsWith("https://", ignoreCase = true) &&
+                                        com.wireturn.app.ui.ValidatorUtils.isValidUrl(it) && it != url
+                            }
+                            val fallbackUrl = subscriptionUrl(SubscriptionSettings.FALLBACK_URL)
+                            // The provider moved it (a blocked domain): the next refresh goes there.
+                            val newUrl = subscriptionUrl(SubscriptionSettings.NEW_URL)
+                            if (newUrl != null) {
+                                com.wireturn.app.AppLogsState.addLog("Subscription ($logLabel): the provider moved it to a new address")
+                            }
 
                             kotlinx.coroutines.yield()
 
@@ -1034,7 +1039,7 @@ class ProfileManager(
                                 return Subscription(
                                     id = subId,
                                     name = subName,
-                                    url = url,
+                                    url = newUrl ?: url,
                                     description = headerDescription ?: bundle.description,
                                     updatedAt = System.currentTimeMillis(),
                                     bytesUsed = headerBytesUsed ?: bundle.bytesUsed ?: 0,
