@@ -22,7 +22,8 @@ class CsqttKernelTest {
         override val nativeLibraryDir = "/lib"
     }
 
-    private val base = CsqttConfig(peer = "203.0.113.10:46000", password = "secret")
+    // Call IDs mode, the one the tests switch from - a new profile is in account mode.
+    private val base = CsqttConfig(peer = "203.0.113.10:46000", password = "secret", vkAccount = false)
 
     private fun cfg(c: CsqttConfig) = ClientConfig(kernelConfig = KernelConfig.Csqtt(c))
 
@@ -90,12 +91,16 @@ class CsqttKernelTest {
         // A link with neither keeps the mode it finds.
         assertTrue(CsqttConfig.parse(link, current = parsed)!!.vkAccount)
 
-        // A hashes link brings a token profile back to call IDs.
-        val account = parsed
-        val hashes = CsqttConfig.parse("$link&hashes=abc", current = account)!!
-        assertFalse(hashes.vkAccount)
-        assertEquals("", hashes.vkToken)
+        // A hashes link only replaces the call IDs: the mode and the token stay.
+        val hashes = CsqttConfig.parse("$link&hashes=abc", current = parsed)!!
+        assertTrue(hashes.vkAccount)
+        assertEquals("vk1.a.token", hashes.vkToken)
         assertEquals("abc", hashes.vkHashes)
+        assertFalse(CsqttConfig.parse("$link&hashes=abc", current = local)!!.vkAccount)
+
+        // A new profile - from a link with hashes too - is in account mode.
+        assertTrue(CsqttConfig().vkAccount)
+        assertTrue(CsqttConfig.parse("$link&hashes=abc")!!.vkAccount)
     }
 
     @Test

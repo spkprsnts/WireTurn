@@ -25,7 +25,14 @@ class QwdttKernelTest {
         override val nativeLibraryDir = "/lib"
     }
 
-    private val base = QwdttConfig(peer = "203.0.113.10:56000", vkHashes = "abcdefgh123", password = "secret", workers = 12)
+    // Anonymous mode, the one the tests switch from - a new profile is in account mode.
+    private val base = QwdttConfig(
+        peer = "203.0.113.10:56000",
+        vkHashes = "abcdefgh123",
+        password = "secret",
+        workers = 12,
+        vkAccount = false
+    )
 
     private fun cfg(c: QwdttConfig) = ClientConfig(kernelConfig = KernelConfig.Qwdtt(c))
 

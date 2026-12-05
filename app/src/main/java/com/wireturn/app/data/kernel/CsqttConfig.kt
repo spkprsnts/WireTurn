@@ -36,8 +36,9 @@ data class CsqttConfig(
     @SerializedName("gooby_strategy") val goobyStrategy: String = DEFAULT_GOOBY_STRATEGY,
     // The client's Auto JS mode (-vk-hash-mode/-vk-auth-mode auto_js): no call IDs - with a VK
     // account's access token ([vkToken]) it creates its own call and takes every worker's TURN
-    // credentials from it, never joining anonymously.
-    @SerializedName("vk_account") val vkAccount: Boolean = false,
+    // credentials from it, never joining anonymously. On by default: VK lets no anonymous guests
+    // into calls, so a new profile starts in the mode that can join.
+    @SerializedName("vk_account") val vkAccount: Boolean = true,
     // The account's token - typed in, got by signing in (VkLoginActivity), or a link's "token"
     // (the official app's Auto JS links). A whole OAuth redirect address is taken too.
     @SerializedName("vk_token") val vkToken: String = ""
@@ -95,16 +96,16 @@ data class CsqttConfig(
             append("connect?v=2&host=").append(Uri.encode(host, ":"))
             append("&peer=").append(port)
             append("&password=").append(Uri.encode(password))
-            // Hashes or a token, never both - the official app refuses a link with the two.
+            // Hashes or a token, never both - the official app refuses a link with the two. An
+            // account profile without a token of its own (it runs with the settings' one) gives
+            // its call IDs, not nothing.
             val hashes = hashList()
             val token = profileToken()
-            if (vkAccount) {
-                if (token.isNotEmpty()) append("&token=").append(Uri.encode(token))
-            } else if (hashes.isNotEmpty()) append("&hashes=").append(hashes.joinToString("+") {
-                Uri.encode(
-                    it
-                )
-            })
+            if (vkAccount && token.isNotEmpty()) {
+                append("&token=").append(Uri.encode(token))
+            } else if (hashes.isNotEmpty()) {
+                append("&hashes=").append(hashes.joinToString("+") { Uri.encode(it) })
+            }
             // The worker count, as the official app's own links carry it since 2.5.3.
             append("&power=").append(normalizedWorkers())
             if (!profileName.isNullOrBlank()) append("&name=").append(Uri.encode(profileName))
@@ -154,8 +155,9 @@ data class CsqttConfig(
                     val power = linkPower(
                         uri.getQueryParameter("power") ?: uri.getQueryParameter("workers")
                     )
-                    // A token switches the profile to its VK account mode, hashes back to call
-                    // IDs; a link with neither keeps the mode it finds.
+                    // A token switches the profile to its VK account mode; hashes only replace its
+                    // call IDs - the mode stays (account, for a new profile), as anonymous joining
+                    // through them no longer works.
                     val token = uri.getQueryParameter("token")?.trim()?.takeIf { it.isNotEmpty() }
                     val base = current.copy(
                         peer = "${bracketed(host)}:$port", password = password,
@@ -163,11 +165,7 @@ data class CsqttConfig(
                     )
                     when {
                         token != null -> base.copy(vkAccount = true, vkToken = token)
-                        hashes != null -> base.copy(
-                            vkHashes = hashes,
-                            vkAccount = false,
-                            vkToken = ""
-                        )
+                        hashes != null -> base.copy(vkHashes = hashes)
 
                         else -> base
                     }

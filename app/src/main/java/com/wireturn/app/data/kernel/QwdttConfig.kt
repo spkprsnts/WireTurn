@@ -43,8 +43,10 @@ data class QwdttConfig(
     // "-vk-auth account": the core asks for each call's TURN server (VK_AUTH_REQUIRED) instead of
     // joining anonymously, and the app joins the call as the VK account it's signed in to
     // (VkCallJoin) - for when VK lets no anonymous guests into calls. Local like deviceId: the
-    // official client keeps it as a device setting, its links don't carry it.
-    @SerializedName("vk_account") val vkAccount: Boolean = false,
+    // official client keeps it as a device setting, its links don't carry it. On by default: VK
+    // lets no anonymous guests into calls, so a new profile - from a link or a subscription too -
+    // starts in the mode that can join.
+    @SerializedName("vk_account") val vkAccount: Boolean = true,
     // Account mode's streams per call link (1.4.6+ "-account-per-hash"): VK gives an account 10
     // TURN relays per call, the core's default of 8 keeps 2 spare for connections a network change
     // left behind. Takes the place of [workers] there, so switching modes keeps both. Local too.
