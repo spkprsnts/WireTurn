@@ -293,7 +293,7 @@
     <string name="olcrtc_video_tile_module">Tile Module</string>
     <string name="olcrtc_video_tile_rs">Tile RS</string>
     <string name="freeturn_links_label">Call IDs</string>
-    <string name="freeturn_links_desc">VK: «https://vk.com/call/join/[ID]». Multiple IDs can be separated by commas.</string>
+    <string name="freeturn_links_desc">VK: «https://vk.com/call/join/[ID]». VK WorkSpace: the whole «https://calls.myteam.mail.ru/join/[code]» link, no VK sign-in needed. Multiple can be separated by commas, but not mixed.</string>
     <string name="freeturn_vk_signin_desc">FreeTurn joins calls with a VK account. The sign-in is shared by every profile</string>
     <string name="freeturn_sub_label">Subscription URL</string>
     <string name="freeturn_sub_desc">URL to fetch servers automatically</string>
@@ -613,6 +613,8 @@
     <string name="error_turnable_vk_flood">VK flood limit</string>
     <string name="error_turnable_auth_rejected">Server rejected authorization</string>
     <string name="error_freeturn_server_outdated">Update the FreeTurn server</string>
+    <string name="error_workspace_captcha">WorkSpace asks for a CAPTCHA</string>
+    <string name="error_workspace_link">WorkSpace link is invalid</string>
 
     <string name="error_release_info_failed">Could not get release information</string>
     <string name="error_process_no_output">Process finished with no output (code: %1$d)</string>
@@ -762,6 +764,7 @@
     <string name="kernel_tag_encrypted" translatable="false">Encrypted</string>
     <string name="kernel_tag_bond" translatable="false">Bond</string>
     <string name="kernel_tag_direct" translatable="false">Direct</string>
+    <string name="kernel_tag_workspace" translatable="false">WorkSpace</string>
     <string name="kernel_tag_no_tls" translatable="false">No TLS</string>
     <string name="kernel_tag_turn_tcp" translatable="false">TURN-TCP</string>
     <string name="kernel_tag_native_tun" translatable="false">TUN</string>

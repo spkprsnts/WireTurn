@@ -411,7 +411,8 @@ fun FreeTurnConfigScreen(
                             },
                             readOnly = isPrivacyActive,
                             isModified = isEditMode && config.links != initialConfig.links,
-                            isError = config.links.isBlank() && defaultVkCalls.isEmpty(),
+                            isError = (config.links.isBlank() && defaultVkCalls.isEmpty()) ||
+                                    config.mixesLinkKinds,
                             placeholder = defaultVkCalls.joinToString(", ").redact(isPrivacyActive),
                             privacyMode = isPrivacyActive,
                             singleLine = false,
@@ -419,8 +420,9 @@ fun FreeTurnConfigScreen(
                             maxLines = 5
                         )
                     }
-                    // 5.0+: VK lets the core in only with an account - the app WebViews' session.
-                    if (!isPrivacyActive) {
+                    // 5.0+: VK Calls let the core in only with an account - the app WebViews'
+                    // session. WorkSpace links are joined as a guest.
+                    if (!isPrivacyActive && !config.usesWorkspace) {
                         VkSignInItem(signInDescription = stringResource(R.string.freeturn_vk_signin_desc))
                     }
                 }

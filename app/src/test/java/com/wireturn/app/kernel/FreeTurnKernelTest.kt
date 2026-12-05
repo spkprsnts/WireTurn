@@ -65,6 +65,37 @@ class FreeTurnKernelTest {
     }
 
     @Test
+    fun workspaceLinks_runAsAGuest_andAreNeverMixedWithVkOnes() {
+        val ws = vk.copy(links = "https://calls.myteam.mail.ru/join/Code_1, https://CALLS.myteam.mail.ru/join/x")
+        assertTrue(ws.usesWorkspace && ws.isValid())
+        val cmd = FreeTurnKernel.buildCommand(ctx("remixsid=1"), cfg(ws))
+        assertFalse("-vk-cookies-file" in cmd)
+        assertEquals(ws.links, cmd[cmd.indexOf("-links") + 1])
+
+        val mixed = vk.copy(links = "https://calls.myteam.mail.ru/join/Code_1,https://vk.com/call/join/abc")
+        assertTrue(mixed.mixesLinkKinds)
+        assertFalse(mixed.isValid())
+        // Upstream's IsInvite wants https; anything else is a VK call ID to it.
+        assertFalse(vk.copy(links = "http://calls.myteam.mail.ru/join/x").usesWorkspace)
+        assertFalse(vk.copy(provider = FreeTurnConfig.PROVIDER_DIRECT, links = ws.links).usesWorkspace)
+    }
+
+    @Test
+    fun workspaceCaptchaOrDeadLink_endsTheRun() = runBlocking {
+        for (line in listOf(
+            "VK WorkSpace: automatic CAPTCHA handler is unavailable",
+            "[ERROR] fatal: VK WorkSpace: guest invitation rejected, status 404",
+            "[ERROR] VK WorkSpace: invalid guest invite code"
+        )) {
+            CoreServiceState.setStatus(CoreStatus.Connecting)
+            val state = BinaryOutputState()
+            assertTrue(FreeTurnKernel.parseLogLine(line, line.lowercase(), state, logCtx, cfg(vk)))
+            assertTrue(state.startupFailed)
+            assertTrue(CoreServiceState.status.value is CoreStatus.Error)
+        }
+    }
+
+    @Test
     fun session_keepsTheCoresRotatedCookiesUntilTheSignInChanges() {
         val file = FreeTurnKernel.prepareVkSession(dir, "remixsid=1", "UA")
         // The core rotates a cookie and writes it back.

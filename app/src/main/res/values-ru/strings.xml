@@ -246,7 +246,7 @@
     <string name="olcrtc_video_tile_module">Tile Module</string>
     <string name="olcrtc_video_tile_rs">Tile RS</string>
     <string name="freeturn_links_label">ID звонков</string>
-    <string name="freeturn_links_desc">VK: Звонки «https://vk.com/call/join/[ID]». Можно указать несколько через запятую.</string>
+    <string name="freeturn_links_desc">VK: Звонки «https://vk.com/call/join/[ID]». VK WorkSpace: ссылка «https://calls.myteam.mail.ru/join/[код]» целиком, вход в ВК не нужен. Можно указать несколько через запятую, но не вперемешку.</string>
     <string name="freeturn_vk_signin_desc">FreeTurn входит в звонки через аккаунт ВК. Вход общий для всех профилей</string>
     <string name="freeturn_sub_label">URL подписки</string>
     <string name="freeturn_sub_desc">Ссылка для авто-обновления серверов</string>
@@ -562,6 +562,8 @@
     <string name="error_turnable_vk_flood">VK флуд-лимит</string>
     <string name="error_turnable_auth_rejected">Сервер отклонил авторизацию</string>
     <string name="error_freeturn_server_outdated">Обновите сервер FreeTurn</string>
+    <string name="error_workspace_captcha">WorkSpace просит капчу</string>
+    <string name="error_workspace_link">Ссылка WorkSpace недействительна</string>
 
     <string name="error_release_info_failed">Не удалось получить информацию о релизе</string>
     <string name="error_process_no_output">Процесс завершился без вывода (код: %1$d)</string>

@@ -5,6 +5,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
 import com.wireturn.app.data.WgConfig
+import java.net.URI
 
 data class FreeTurnConfig(
     @SerializedName("provider") val provider: String = "vk",
@@ -36,8 +37,18 @@ data class FreeTurnConfig(
     // call links or VK account, and nothing to get past whitelists that block the VPS itself.
     val isDirect: Boolean get() = provider == PROVIDER_DIRECT
 
+    // 5.1+: guest links of VK WorkSpace calls - the core takes these through its workspace provider
+    // by itself (a guest session of WorkSpace's own, no VK account), not as VK call IDs.
+    val usesWorkspace: Boolean get() = !isDirect && linkList().any(::isWorkspaceLink)
+
+    // One provider per run: the core refuses WorkSpace links next to VK ones.
+    val mixesLinkKinds: Boolean
+        get() = linkList().let { l -> l.any(::isWorkspaceLink) && !l.all(::isWorkspaceLink) }
+
+    private fun linkList() = links.split(',').map(String::trim).filter(String::isNotEmpty)
+
     fun isValid(): Boolean =
-        (isDirect || links.isNotBlank()) && (peer.isNotBlank() || sub.isNotBlank())
+        (isDirect || (links.isNotBlank() && !mixesLinkKinds)) && (peer.isNotBlank() || sub.isNotBlank())
 
     fun sanitize(): FreeTurnConfig = copy(
         provider = if ((provider as Any?)?.toString()
@@ -123,6 +134,16 @@ data class FreeTurnConfig(
         // to spread across, so extra streams only split the same queue.
         const val DEFAULT_N_VK = 10
         const val DEFAULT_N_DIRECT = 1
+
+        const val WORKSPACE_HOST = "calls.myteam.mail.ru"
+
+        /** internal/provider/workspace's IsInvite: an https link on WorkSpace's calls host. */
+        fun isWorkspaceLink(link: String): Boolean = try {
+            val uri = URI(link.trim())
+            uri.scheme == "https" && uri.host.equals(WORKSPACE_HOST, ignoreCase = true)
+        } catch (_: Exception) {
+            false
+        }
 
         /**
          * `-obf-timing` is a Go duration ("20ms", "1s"); freeturn:// links from upstream carry it as

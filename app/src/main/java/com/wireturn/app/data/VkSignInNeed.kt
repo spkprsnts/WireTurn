@@ -6,7 +6,7 @@ package com.wireturn.app.data
  * or a subscription says so before the first connect fails on it.
  */
 enum class VkSignInNeed {
-    /** The app WebViews' VK session: qWDTT's account mode, FreeTurn 5.0+ over VK. */
+    /** The app WebViews' VK session: qWDTT's account mode, FreeTurn 5.0+ over VK Calls. */
     Session,
 
     /** An access token: CSQTT's account mode, with none in the profile or the settings. */
@@ -15,7 +15,10 @@ enum class VkSignInNeed {
 
 /** [signedIn]: VkLoginActivity.isSignedIn() - the session lives in the WebViews' cookie jar. */
 fun ClientConfig.vkSignInNeed(signedIn: Boolean): VkSignInNeed? = when (val k = kernelConfig) {
-    is KernelConfig.FreeTurn -> VkSignInNeed.Session.takeIf { !k.config.isDirect && !signedIn }
+    // WorkSpace links are joined as a guest of WorkSpace's own.
+    is KernelConfig.FreeTurn -> VkSignInNeed.Session.takeIf {
+        !k.config.isDirect && !k.config.usesWorkspace && !signedIn
+    }
     // On a credentials service the calls are joined by the service, not the app.
     is KernelConfig.Qwdtt -> VkSignInNeed.Session.takeIf { k.config.joinsAsVkAccount() && !signedIn }
     // withVkDefaults: a blank token runs with the settings' one.

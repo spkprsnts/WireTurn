@@ -46,6 +46,7 @@ object FreeTurnKernel : Kernel {
         val callCount = config.links.split(",").count { it.isNotBlank() }
         return listOfNotNull(
             context.getString(R.string.kernel_tag_direct).takeIf { config.isDirect },
+            context.getString(R.string.kernel_tag_workspace).takeIf { config.usesWorkspace },
             config.obfProfile.takeIf { it.isNotBlank() && it != "none" }
                 ?.replaceFirstChar(Char::uppercase),
             context.getString(R.string.kernel_tag_bond)
@@ -109,9 +110,12 @@ object FreeTurnKernel : Kernel {
                 cmdArgs.add("-links")
                 cmdArgs.add(o.links)
             }
-            // 5.0+: VK only with an account's web session - the one the app's WebViews hold.
-            val session = prepareVkSession(ctx.filesDir, ctx.vkCookies, ctx.webUserAgent)
-            cmdArgs.addAll(listOf("-vk-cookies-file", session.absolutePath))
+            // 5.0+: VK Calls only with an account's web session - the one the app's WebViews
+            // hold. WorkSpace links need none: the core joins those as a guest.
+            if (!o.usesWorkspace) {
+                val session = prepareVkSession(ctx.filesDir, ctx.vkCookies, ctx.webUserAgent)
+                cmdArgs.addAll(listOf("-vk-cookies-file", session.absolutePath))
+            }
         }
         if (o.obfTiming != "0" && o.obfTiming.isNotBlank()) {
             cmdArgs.add("-obf-timing")
@@ -201,13 +205,18 @@ object FreeTurnKernel : Kernel {
         // VK_SESSION_EXPIRED, or its session file had no cookies at all) - a sign-in fixes it, a
         // restart doesn't.
         if (VK_SESSION_ERRORS.any { lower.contains(it) }) {
-            if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
-                val reason = ctx.getString(R.string.error_vk_signin_needed)
-                CoreServiceState.setStatus(CoreStatus.Error(reason))
-                ctx.setLastFailureReason(reason)
-                ctx.updateNotification(ctx.getString(R.string.error_connecting))
-            }
-            state.startupFailed = true
+            fail(ctx.getString(R.string.error_vk_signin_needed), state, ctx)
+            return true
+        }
+        // VK WorkSpace asked for a CAPTCHA: only the core's mobile library can show one (in its
+        // own WebView), the CLI run here gives up on the link for good - a restart asks again.
+        if (lower.contains(WORKSPACE_CAPTCHA_ERROR)) {
+            fail(ctx.getString(R.string.error_workspace_captcha), state, ctx)
+            return true
+        }
+        // The link's call is over, or it never was a guest link.
+        if (WORKSPACE_LINK_ERRORS.any { lower.contains(it) }) {
+            fail(ctx.getString(R.string.error_workspace_link), state, ctx)
             return true
         }
 
@@ -295,6 +304,16 @@ object FreeTurnKernel : Kernel {
         return false
     }
 
+    // A run that can't get anywhere until the user does something - a restart wouldn't help.
+    private fun fail(reason: String, state: BinaryOutputState, ctx: KernelLogContext) {
+        if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
+            CoreServiceState.setStatus(CoreStatus.Error(reason))
+            ctx.setLastFailureReason(reason)
+            ctx.updateNotification(ctx.getString(R.string.error_connecting))
+        }
+        state.startupFailed = true
+    }
+
     private fun tunnelAlive(state: BinaryOutputState) =
         state.freeTurnDtlsOpen > 0 || state.freeTurnTcpActive > 0
 
@@ -342,6 +361,11 @@ object FreeTurnKernel : Kernel {
     // ErrInvalidCookies, as the core's last error line has them.
     private val VK_SESSION_ERRORS =
         listOf("vk_session_required", "vk_session_expired", "empty or invalid cookies")
+
+    // internal/provider/workspace's errors, as "VK WorkSpace: <error>" (guest.go, workspace.go).
+    private const val WORKSPACE_CAPTCHA_ERROR = "automatic captcha handler is unavailable"
+    private val WORKSPACE_LINK_ERRORS =
+        listOf("guest invitation rejected", "vk workspace: invalid guest")
     private val DTLS_ESTABLISHED_REGEX = Regex("""\[STREAM \d+] Established DTLS connection""")
     private val DTLS_CLOSED_REGEX = Regex("""\[STREAM \d+] Closed DTLS connection""")
     private val TCP_ACTIVE_REGEX =

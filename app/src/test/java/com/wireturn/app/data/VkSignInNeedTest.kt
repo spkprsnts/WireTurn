@@ -20,6 +20,9 @@ class VkSignInNeedTest {
 
         val direct = cfg(KernelConfig.FreeTurn(FreeTurnConfig(provider = FreeTurnConfig.PROVIDER_DIRECT)))
         assertNull(direct.vkSignInNeed(signedIn = false))
+
+        val workspace = cfg(KernelConfig.FreeTurn(FreeTurnConfig(links = "https://calls.myteam.mail.ru/join/abc")))
+        assertNull(workspace.vkSignInNeed(signedIn = false))
     }
 
     @Test
