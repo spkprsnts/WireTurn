@@ -401,7 +401,7 @@ fun QwdttConfigScreen(
                     )
                 }
                 // The account calls are joined as: the app WebViews' VK session (VkCallJoin).
-                if ((config.vkAccount || config.hasCredsService()) && !isPrivacyActive) {
+                if (config.accountMode() && !isPrivacyActive) {
                     VkSignInItem(signInDescription = stringResource(R.string.qwdtt_vk_signin_desc))
                 }
                 SectionItem(position = ItemPosition.Bottom) {
@@ -423,7 +423,7 @@ fun QwdttConfigScreen(
             SectionGroup(title = stringResource(R.string.server_settings_title)) {
                 SectionItem(position = ItemPosition.Top) {
                     // Account mode counts streams per call link - see QwdttConfig.accountPerHash.
-                    if (config.vkAccount || config.hasCredsService()) SliderRow(
+                    if (config.accountMode()) SliderRow(
                         label = stringResource(R.string.qwdtt_account_per_hash_label),
                         value = config.accountStreamsPerCall().toFloat(),
                         onValueChange = { config = config.copy(accountPerHash = it.roundToInt()) },

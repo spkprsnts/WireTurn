@@ -64,6 +64,12 @@ data class QwdttConfig(
     /** Whether the calls and their credentials come from [credsUrl] - see the field. */
     fun hasCredsService(): Boolean = credsUrl.isNotBlank() && credsToken.isNotBlank()
 
+    /** "-vk-auth account": the profile's [vkAccount], and always on a credentials service. */
+    fun accountMode(): Boolean = vkAccount || hasCredsService()
+
+    /** Whether the calls are joined as the app's VK account: account mode, no credentials service. */
+    fun joinsAsVkAccount(): Boolean = vkAccount && !hasCredsService()
+
     /** [accountPerHash] within what VK gives an account per call; unset (0) is the default. */
     fun accountStreamsPerCall(): Int =
         if (accountPerHash <= 0) DEFAULT_ACCOUNT_PER_HASH else accountPerHash.coerceAtMost(
@@ -72,7 +78,7 @@ data class QwdttConfig(
 
     /** What goes to -n: [workers], or in account mode [accountStreamsPerCall] for each call link. */
     fun workerCount(): Int =
-        if (vkAccount) accountStreamsPerCall() * callCount().coerceAtLeast(1) else workers
+        if (accountMode()) accountStreamsPerCall() * callCount().coerceAtLeast(1) else workers
 
     /** How many call links [vkHashes] has. */
     fun callCount(): Int = vkHashes.split(',').count { it.isNotBlank() }
@@ -102,7 +108,9 @@ data class QwdttConfig(
         deviceId = deviceId?.trim()?.take(128),
         accountPerHash = accountStreamsPerCall(),
         credsUrl = (credsUrl as Any?)?.toString()?.trim()?.take(500) ?: "",
-        credsToken = (credsToken as Any?)?.toString()?.trim()?.take(1000) ?: ""
+        // A bearer token is printable ASCII - anything else HttpURLConnection refuses as a header.
+        credsToken = (credsToken as Any?)?.toString()?.trim()?.take(1000)
+            ?.takeIf { token -> token.all { it in '!'..'~' } } ?: ""
     )
 
     /** What goes to -device-id, given this device's ANDROID_ID - see [deviceId]. */

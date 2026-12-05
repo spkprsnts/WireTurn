@@ -272,6 +272,9 @@ internal class SubscriptionParser(private val gson: Gson) {
                     ?.let { runCatching { it.asDouble }.getOrNull() }
             }
 
+        // Entries with the same peer and hashes - TURNPLUS's, all with blank hashes, on one server
+        // - told apart by how many came before: the first keeps the plain id it always had.
+        val idUses = HashMap<String, Int>()
         val profiles = qwdttEntries.mapNotNull { obj ->
             val rawPeer = string(obj, "peer") ?: return@mapNotNull null
             val hashes = string(obj, "hashes", "vkHashes").orEmpty()
@@ -293,7 +296,10 @@ internal class SubscriptionParser(private val gson: Gson) {
                 // From the peer as the panel sends it, not with the default port added: profiles
                 // imported before that normalization got this id, and a different one would make
                 // a refresh replace them - and their device id with it (QwdttConfig.deviceId).
-                id = stableTextSubEntryId("qwdtt-sub:$rawPeer:$hashes"),
+                id = "qwdtt-sub:$rawPeer:$hashes".let { key ->
+                    val n = idUses.merge(key, 1, Int::plus) ?: 1
+                    stableTextSubEntryId(if (n == 1) key else "$key#$n")
+                },
                 name = string(obj, "name")
                     ?: com.wireturn.app.kernel.QwdttKernel.defaultProfileName,
                 kernelConfig = KernelConfig.Qwdtt(config)

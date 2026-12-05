@@ -63,7 +63,7 @@ object QwdttKernel : Kernel {
         return listOfNotNull(
             context.getString(R.string.kernel_tag_creds_service).takeIf { config.hasCredsService() },
             context.getString(R.string.kernel_tag_vk_account)
-                .takeIf { config.vkAccount && !config.hasCredsService() },
+                .takeIf { config.joinsAsVkAccount() },
             context.getString(R.string.kernel_tag_video_obfs).takeIf { config.obfsMode == "video" },
             context.getString(R.string.kernel_tag_no_tls).takeIf { config.noTls },
             context.getString(R.string.kernel_tag_turn_tcp).takeIf { config.turnTcp },
@@ -118,26 +118,20 @@ object QwdttKernel : Kernel {
             AppLogsState.addLog("qWDTT: couldn't get credentials from the service: ${e.message}")
             null
         }
-        if (calls != null) {
-            return cfg.copy(
-                kernelConfig = KernelConfig.Qwdtt(
-                    o.copy(vkHashes = calls.keys.joinToString(","), vkAccount = true)
-                )
-            )
+        val run = if (calls != null) o.copy(vkHashes = calls.keys.joinToString(",")) else {
+            val fallbackCalls = o.vkHashes.ifBlank {
+                TurnCredsService.knownCalls(o.credsUrl, o.credsToken).orEmpty().joinToString(",")
+            }
+            // Only signed in: the profile never asked for a VK sign-in (vkSignInNeed), a run that
+            // ended on one would blame the wrong thing.
+            if (fallbackCalls.isBlank() || ctx.vkCookies.isBlank()) {
+                throw KernelPrepareException(R.string.error_creds_service_failed, retryable = true)
+            }
+            AppLogsState.addLog("qWDTT: joining the calls as the VK account instead")
+            // Without the service in what runs: the core's asks go to the account (joinVkCall).
+            o.copy(vkHashes = fallbackCalls, vkAccount = true, credsUrl = "", credsToken = "")
         }
-        val fallbackCalls = o.vkHashes.ifBlank {
-            TurnCredsService.knownCalls(o.credsUrl, o.credsToken).orEmpty().joinToString(",")
-        }
-        if (fallbackCalls.isBlank()) {
-            throw KernelPrepareException(R.string.error_creds_service_failed, retryable = true)
-        }
-        AppLogsState.addLog("qWDTT: joining the calls as the VK account instead")
-        // Without the service in what runs: the core's asks go to the account (joinVkCall).
-        return cfg.copy(
-            kernelConfig = KernelConfig.Qwdtt(
-                o.copy(vkHashes = fallbackCalls, vkAccount = true, credsUrl = "", credsToken = "")
-            )
-        )
+        return cfg.copy(kernelConfig = KernelConfig.Qwdtt(run))
     }
 
     // The service's credentials handed over up front (prepare fetched them): the core takes them
@@ -188,7 +182,7 @@ object QwdttKernel : Kernel {
                 "-obfs", o.obfsMode
             )
         )
-        if (o.vkAccount) {
+        if (o.accountMode()) {
             cmdArgs.addAll(
                 listOf(
                     "-vk-auth",
@@ -245,6 +239,19 @@ object QwdttKernel : Kernel {
         ctx: KernelLogContext,
         cfg: ClientConfig
     ): Boolean {
+        // On a credentials service: a renewal found the subscription refused - the run ends, as
+        // a start would (prepare), instead of going on as the VK account.
+        if (state.credsServiceDenied) {
+            if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
+                val reason = ctx.getString(R.string.error_creds_service_denied)
+                CoreServiceState.setStatus(CoreStatus.Error(reason))
+                ctx.setLastFailureReason(reason)
+                ctx.updateNotification(ctx.getString(R.string.error_connecting))
+            }
+            state.startupFailed = true
+            return true
+        }
+
         // Account mode: a call join found the WebView signed out of VK - every other join would too,
         // so the run ends here instead of the core asking again and again.
         if (state.vkSignInNeeded) {
@@ -278,35 +285,28 @@ object QwdttKernel : Kernel {
                 markConnecting()
                 state.startupEmitted = true
             }
-            // From the profile's credentials service; failing that, joined as the VK account.
+            // From the profile's credentials service - off the output loop, a renewal waits on the
+            // network; failing that, joined as the VK account if signed in to it (the profile never
+            // asked for that), else this ask given up - the core asks again.
             val o = (cfg.kernelConfig as KernelConfig.Qwdtt).config
-            if (o.hasCredsService()) {
-                credsServiceAnswer(o, link)?.let {
-                    ctx.writeToKernel(it)
-                    return false
+            if (o.hasCredsService()) ctx.launch {
+                val answer = try {
+                    credsServiceAnswer(o, ctx.appUserAgent, link)
+                } catch (_: TurnCredsService.DeniedException) {
+                    AppLogsState.addLog("qWDTT: the credentials service refused the subscription")
+                    state.credsServiceDenied = true
+                    ctx.writeToKernel(TURN_CREDS_CANCELLED)
+                    return@launch
                 }
-            }
-            ctx.joinVkCall(link) { result ->
-                when (result) {
-                    is VkCallJoinResult.Joined -> ctx.writeToKernel(
-                        turnCredsLine(
-                            link,
-                            result.creds
-                        )
-                    )
-
-                    VkCallJoinResult.SignInNeeded -> {
-                        AppLogsState.addLog("VK: the call page asked to sign in - signed out of VK")
-                        state.vkSignInNeeded = true
-                        ctx.writeToKernel(TURN_CREDS_CANCELLED)
-                    }
-
-                    is VkCallJoinResult.Failed -> {
-                        AppLogsState.addLog("VK: couldn't join the call as the account: ${result.reason}")
+                when {
+                    answer != null -> ctx.writeToKernel(answer)
+                    ctx.vkSignedIn -> joinAsVkAccount(ctx, state, link)
+                    else -> {
+                        AppLogsState.addLog("qWDTT: not signed in to VK - no way into this call for now")
                         ctx.writeToKernel(TURN_CREDS_CANCELLED)
                     }
                 }
-            }
+            } else joinAsVkAccount(ctx, state, link)
             return false
         }
 
@@ -471,23 +471,39 @@ object QwdttKernel : Kernel {
 
     private const val TURN_CREDS_CANCELLED = "TURN_CREDS|error:cancelled"
 
+    // The call joined as the app's VK account (VkCallJoin), its TURN server handed to the core.
+    private fun joinAsVkAccount(ctx: KernelLogContext, state: BinaryOutputState, link: String) {
+        ctx.joinVkCall(link) { result ->
+            when (result) {
+                is VkCallJoinResult.Joined -> ctx.writeToKernel(turnCredsLine(link, result.creds))
+
+                VkCallJoinResult.SignInNeeded -> {
+                    AppLogsState.addLog("VK: the call page asked to sign in - signed out of VK")
+                    state.vkSignInNeeded = true
+                    ctx.writeToKernel(TURN_CREDS_CANCELLED)
+                }
+
+                is VkCallJoinResult.Failed -> {
+                    AppLogsState.addLog("VK: couldn't join the call as the account: ${result.reason}")
+                    ctx.writeToKernel(TURN_CREDS_CANCELLED)
+                }
+            }
+        }
+    }
+
     // A call's credentials from the profile's service - fetched again once the cached ones expire.
-    // Null when it can't give them (unreachable, or the call no longer among its own): the call is
-    // then joined as the VK account.
-    private suspend fun credsServiceAnswer(o: QwdttConfig, link: String): String? {
+    // Null when it can't give them (unreachable, or the call no longer among its own). Throws
+    // TurnCredsService.DeniedException: the subscription refused.
+    private suspend fun credsServiceAnswer(o: QwdttConfig, userAgent: String, link: String): String? {
         val calls = try {
-            TurnCredsService.cached(o.credsUrl, o.credsToken)
-                ?: TurnCredsService.credentials(
-                    o.credsUrl,
-                    o.credsToken,
-                    TurnCredsService.lastUserAgent
-                )
+            TurnCredsService.credentials(o.credsUrl, o.credsToken, userAgent)
         } catch (e: java.io.IOException) {
-            AppLogsState.addLog("qWDTT: couldn't renew credentials from the service, joining as the VK account: ${e.message}")
+            if (e is TurnCredsService.DeniedException) throw e
+            AppLogsState.addLog("qWDTT: couldn't renew credentials from the service: ${e.message}")
             return null
         }
         val creds = calls[link] ?: run {
-            AppLogsState.addLog("qWDTT: the credentials service no longer offers this call, joining as the VK account")
+            AppLogsState.addLog("qWDTT: the credentials service no longer offers this call")
             return null
         }
         return turnCredsLine(link, creds)

@@ -1,5 +1,7 @@
 package com.wireturn.app.domain
 
+import android.content.Context
+
 /**
  * The User-Agent a subscription is fetched with (Subscription.userAgent). Panels pick what to serve
  * by it - Frostbite hands turnable:// links only to Turnable's apps, others serve an HTML page to
@@ -13,6 +15,17 @@ object SubscriptionUserAgents {
 
     /** WireTurn's own ("WireTurn/<version>"), with nothing tried after it. */
     const val WIRETURN = "wireturn"
+
+    @Volatile
+    private var wireTurnUserAgent: String? = null
+
+    /** The app's own User-Agent, "WireTurn/<version>" - for subscriptions and whatever else it fetches. */
+    fun wireTurn(context: Context): String = wireTurnUserAgent ?: run {
+        val version = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "1.0"
+        "WireTurn/$version".also { wireTurnUserAgent = it }
+    }
 
     // The official clients of the kernels WireTurn runs. qWDTT and CSQTT identify their Android
     // apps; FreeTurn fetches from Go without setting one, so net/http sends its default.

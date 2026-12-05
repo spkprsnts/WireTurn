@@ -15,6 +15,7 @@ import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.VpnSettings
 import com.wireturn.app.data.WatchdogSettings
+import com.wireturn.app.domain.SubscriptionUserAgents
 import com.wireturn.app.kernel.BinaryOutputState
 import com.wireturn.app.kernel.KernelCommandContext
 import com.wireturn.app.kernel.KernelLogContext
@@ -28,6 +29,7 @@ import com.wireturn.app.viewmodel.AppLifecycleState
 import com.wireturn.app.viewmodel.VpnState
 import com.wireturn.app.viewmodel.XrayState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,6 +48,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -110,6 +113,11 @@ class CoreService : Service() {
 
     @Volatile
     private var caBundlePath: String? = null
+
+    // What the running kernel started off its output loop (KernelLogContext.launch): ended with
+    // the run in runBinary, so none of it outlives the run - or writes to the next run's process.
+    @Volatile
+    private var runScope: CoroutineScope? = null
     private var restartCount = 0
 
     // Specific reason for the current failure, if a handler knows one - shown instead of the
@@ -186,9 +194,7 @@ class CoreService : Service() {
                     .ifBlank { cookies.getCookie("https://login.vk.com/").orEmpty() }
             }.getOrDefault("")
         override val appUserAgent: String
-            get() = "WireTurn/" + (runCatching {
-                packageManager.getPackageInfo(packageName, 0).versionName
-            }.getOrNull() ?: "1.0")
+            get() = SubscriptionUserAgents.wireTurn(this@CoreService)
 
         override val webUserAgent: String
             get() = runCatching {
@@ -254,6 +260,16 @@ class CoreService : Service() {
         override fun joinVkCall(link: String, onResult: (VkCallJoinResult) -> Unit) {
             vkCallJoin.join(link) { result -> serviceScope.launch { onResult(result) } }
         }
+
+        override fun launch(block: suspend () -> Unit) {
+            runScope?.launch { block() }
+        }
+
+        override val vkSignedIn: Boolean
+            get() = commandContext.vkCookies.isNotBlank()
+
+        override val appUserAgent: String
+            get() = SubscriptionUserAgents.wireTurn(this@CoreService)
 
         override fun onNativeTunTraffic(rxBytes: Long, txBytes: Long) {
             if (nativeTunSocket == null) return
@@ -806,6 +822,13 @@ class CoreService : Service() {
 
         val state = BinaryOutputState()
         var startedProc: Process? = null
+        val kernelTasks = CoroutineScope(
+            coroutineContext + SupervisorJob(coroutineContext.job) +
+                    CoroutineExceptionHandler { _, e ->
+                        AppLogsState.addLog("Kernel task failed: ${e.javaClass.simpleName}")
+                    }
+        )
+        runScope = kernelTasks
 
         try {
             val sidecarArgs = kernel.buildSidecarCommand(commandContext, cfg)
@@ -974,7 +997,9 @@ class CoreService : Service() {
             false
         } finally {
             CoreServiceState.setCaptchaSession(null)
-            // A run that ended mid-join leaves nothing for its answer to go to.
+            // A run that ended mid-join (or mid-fetch) leaves nothing for its answer to go to.
+            if (runScope === kernelTasks) runScope = null
+            kernelTasks.cancel()
             vkCallJoin.cancelAll()
             // NonCancellable: this finally often runs on an already-cancelled coroutine; without
             // it the IO hop below would throw immediately and leak the old binary process.

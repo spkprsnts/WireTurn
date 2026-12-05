@@ -38,15 +38,35 @@ class TurnCredsServiceTest {
         assertTrue(fetched.expiresAtMs > (now + 3000) * 1000)
     }
 
+    @Test
+    fun credentialsExpiringWithinTheMargin_stillServeAWhile() {
+        val now = System.currentTimeMillis()
+        val fetched = TurnCredsService.parse(
+            """{"hashes": {"c": {"u": "u", "p": "p", "urls": ["turn:1.2.3.4:19302"], "exp": ${now / 1000 + 120}}}}"""
+        )
+        assertTrue(fetched.usable(now))
+        assertFalse(fetched.usable(now + 10 * 60_000L))
+    }
+
+    @Test
+    fun aTokenHttpWouldRefuse_isDropped() {
+        val base = profile("token")
+        assertEquals("tps2.a.b", base.copy(credsToken = " tps2.a.b ").sanitize().credsToken)
+        assertEquals("", base.copy(credsToken = "токен").sanitize().credsToken)
+        assertEquals("", base.copy(credsToken = "a\u0000b").sanitize().credsToken)
+    }
+
     @Test(expected = IOException::class)
     fun answerWithoutCalls_isAnError() {
         TurnCredsService.parse("""{"error": "unauthorized"}""")
     }
 
-    private val ctx = object : KernelCommandContext {
+    private fun ctx(signedIn: Boolean) = object : KernelCommandContext {
         override val filesDir = File("build/tmp")
         override val nativeLibraryDir = "/lib"
+        override val vkCookies = if (signedIn) "remixsid=x" else ""
     }
+    private val ctx = ctx(signedIn = true)
 
     // Nothing listens there: refused at once.
     private fun profile(path: String) = QwdttConfig(
@@ -82,6 +102,18 @@ class TurnCredsServiceTest {
         val cfg = ClientConfig(kernelConfig = KernelConfig.Qwdtt(profile("c")))
         try {
             QwdttKernel.prepare(ctx, cfg)
+            fail("expected KernelPrepareException")
+        } catch (e: KernelPrepareException) {
+            assertTrue(e.retryable)
+        }
+    }
+
+    // The profile never asked for a VK sign-in: signed out, no fallback to end on "sign in".
+    @Test
+    fun unreachableService_signedOutOfVk_isARetryableError() = runBlocking {
+        val cfg = ClientConfig(kernelConfig = KernelConfig.Qwdtt(profile("d").copy(vkHashes = "own")))
+        try {
+            QwdttKernel.prepare(ctx(signedIn = false), cfg)
             fail("expected KernelPrepareException")
         } catch (e: KernelPrepareException) {
             assertTrue(e.retryable)

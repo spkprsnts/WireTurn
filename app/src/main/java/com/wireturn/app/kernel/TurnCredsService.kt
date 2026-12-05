@@ -1,10 +1,12 @@
 package com.wireturn.app.kernel
 
 import com.wireturn.app.VkTurnCreds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -26,90 +28,117 @@ object TurnCredsService {
     /** The service refused the token - the subscription ran out or was revoked. */
     class DeniedException : IOException("creds service denied the token")
 
-    internal class Fetched(val byCall: Map<String, VkTurnCreds>, val expiresAtMs: Long)
+    internal class Fetched(
+        val byCall: Map<String, VkTurnCreds>,
+        val expiresAtMs: Long,
+        val fetchedAtMs: Long = System.currentTimeMillis()
+    ) {
+        // Also for MIN_REFETCH_MS after the fetch: credentials the service gives for less than
+        // EXPIRY_MARGIN_MS would otherwise be expired from the start and fetched on every ask.
+        fun usable(now: Long) = now < expiresAtMs || now - fetchedAtMs < MIN_REFETCH_MS
+    }
 
+    // Kept past expiry, replaced only by a fetch that succeeds: its calls are also what a run joins
+    // as the VK account when the service can't be reached (knownCalls). In memory only.
     private val cache = ConcurrentHashMap<String, Fetched>()
     private val mutex = Mutex()
-
-    // The calls each service last gave, kept past their credentials' expiry - what a run joins as
-    // the VK account when the service can't be reached (QwdttKernel.prepare). In memory only.
-    private val knownCalls = ConcurrentHashMap<String, List<String>>()
 
     // When each service last couldn't be reached: within RETRY_AFTER_FAILURE_MS a start doesn't
     // wait on it again (on a restricted network every restart would sit out the timeout).
     private val failedAt = ConcurrentHashMap<String, Long>()
     private const val RETRY_AFTER_FAILURE_MS = 3 * 60_000L
 
+    // The least time between two fetches that succeed - see Fetched.usable.
+    private const val MIN_REFETCH_MS = 60_000L
+
     // Fetched again this long before the earliest expiry, so a call's never handed out stale.
     private const val EXPIRY_MARGIN_MS = 5 * 60_000L
 
     // When the service sends no "exp".
     private const val DEFAULT_LIFETIME_MS = 10 * 60_000L
+
     // Short: an unreachable service (a network that lets only some sites through) falls back to
     // the VK account, and a start waits this long for it.
     private const val CONNECT_TIMEOUT_MS = 8_000
     private const val READ_TIMEOUT_MS = 10_000
 
-    // The User-Agent of the last fetch, for a renewal from where there's none at hand.
-    @Volatile
-    var lastUserAgent: String = "WireTurn"
-        private set
-
     /** The calls' credentials, by call ID - cached, or fetched. Throws [IOException]. */
     suspend fun credentials(url: String, token: String, userAgent: String): Map<String, VkTurnCreds> =
         mutex.withLock {
-            lastUserAgent = userAgent
             val key = cacheKey(url, token)
             val now = System.currentTimeMillis()
-            cache[key]?.takeIf { now < it.expiresAtMs }?.let { return it.byCall }
+            cache[key]?.takeIf { it.usable(now) }?.let { return it.byCall }
             failedAt[key]?.takeIf { now - it < RETRY_AFTER_FAILURE_MS }?.let {
                 throw IOException("creds service unreachable a moment ago")
             }
             val fetched = try {
                 parse(fetch(url, token, userAgent))
-            } catch (e: DeniedException) {
-                throw e
             } catch (e: IOException) {
-                failedAt[key] = System.currentTimeMillis()
+                // When it gave up, not when it started: the wait counts in.
+                if (e !is DeniedException) failedAt[key] = System.currentTimeMillis()
                 throw e
             }
             if (fetched.byCall.isEmpty()) throw IOException("creds service gave no calls")
             failedAt.remove(key)
             cache[key] = fetched
-            knownCalls[key] = fetched.byCall.keys.toList()
             fetched.byCall
         }
 
     /** The calls the service last gave, even with their credentials expired - or null. */
-    fun knownCalls(url: String, token: String): List<String>? = knownCalls[cacheKey(url, token)]
+    fun knownCalls(url: String, token: String): List<String>? =
+        cache[cacheKey(url, token)]?.byCall?.keys?.toList()
 
     /** What [credentials] last got for these, still valid - without asking the service. */
     fun cached(url: String, token: String): Map<String, VkTurnCreds>? =
-        cache[cacheKey(url, token)]?.takeIf { System.currentTimeMillis() < it.expiresAtMs }?.byCall
+        cache[cacheKey(url, token)]?.takeIf { it.usable(System.currentTimeMillis()) }?.byCall
 
-    private fun cacheKey(url: String, token: String) = url.trim() + "\n" + token.trim()
+    private fun cacheKey(url: String, token: String) = url + "\n" + token
 
+    // Cancellable: a stopped or switched run doesn't sit out the timeouts - dropping the
+    // connection ends the blocking read under it. Whatever HttpURLConnection throws besides
+    // (a header value it refuses) comes out as an IOException.
     private suspend fun fetch(url: String, token: String, userAgent: String): String =
-        withContext(Dispatchers.IO) {
-            val conn = URL(url.trim()).openConnection() as HttpURLConnection
-            try {
-                conn.connectTimeout = CONNECT_TIMEOUT_MS
-                conn.readTimeout = READ_TIMEOUT_MS
-                conn.instanceFollowRedirects = true
-                conn.setRequestProperty("Authorization", "Bearer ${token.trim()}")
-                conn.setRequestProperty("Accept", "application/json")
-                conn.setRequestProperty("User-Agent", userAgent)
-                when (val code = conn.responseCode) {
-                    HttpURLConnection.HTTP_OK -> conn.inputStream.bufferedReader().use { it.readText() }
-                    HttpURLConnection.HTTP_UNAUTHORIZED, HttpURLConnection.HTTP_FORBIDDEN ->
-                        throw DeniedException()
-
-                    else -> throw IOException("creds service answered HTTP $code")
+        coroutineScope {
+            val conn = asIoFailure {
+                (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = READ_TIMEOUT_MS
+                    instanceFollowRedirects = true
+                    setRequestProperty("Authorization", "Bearer $token")
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", userAgent)
                 }
-            } finally {
+            }
+            val reading = async(Dispatchers.IO) {
+                try {
+                    asIoFailure { read(conn) }
+                } finally {
+                    conn.disconnect()
+                }
+            }
+            try {
+                reading.await()
+            } catch (e: CancellationException) {
                 conn.disconnect()
+                throw e
             }
         }
+
+    private fun read(conn: HttpURLConnection): String = when (val code = conn.responseCode) {
+        HttpURLConnection.HTTP_OK -> conn.inputStream.bufferedReader().use { it.readText() }
+        HttpURLConnection.HTTP_UNAUTHORIZED, HttpURLConnection.HTTP_FORBIDDEN -> throw DeniedException()
+        else -> throw IOException("creds service answered HTTP $code")
+    }
+
+    private inline fun <T> asIoFailure(block: () -> T): T = try {
+        block()
+    } catch (e: IOException) {
+        throw e
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: RuntimeException) {
+        throw IOException("creds service request failed: ${e.javaClass.simpleName}", e)
+    }
 
     // Internal for the tests: entries without a user, a password or a TURN address are left out.
     internal fun parse(body: String): Fetched {
@@ -133,7 +162,7 @@ object TurnCredsService {
         }
         val now = System.currentTimeMillis()
         val expiresAt = if (earliestExp == Long.MAX_VALUE) now + DEFAULT_LIFETIME_MS
-        else (earliestExp * 1000 - EXPIRY_MARGIN_MS).coerceAtLeast(now)
-        return Fetched(byCall, expiresAt)
+        else earliestExp * 1000 - EXPIRY_MARGIN_MS
+        return Fetched(byCall, expiresAt, now)
     }
 }

@@ -126,6 +126,7 @@ import com.wireturn.app.R
 import com.wireturn.app.data.Profile
 import com.wireturn.app.data.Subscription
 import com.wireturn.app.domain.ImportStatus
+import com.wireturn.app.domain.ProfileManager
 import com.wireturn.app.domain.isLocalNetworkHost
 import com.wireturn.app.ui.AppDropdownMenu
 import com.wireturn.app.ui.HapticUtil
@@ -157,7 +158,7 @@ private fun sortedByPing(
     list.sortedBy { profile ->
         when (val ms = pings[profile.id]?.takeIf { profile.id !in pending }) {
             null -> Long.MAX_VALUE - 1
-            com.wireturn.app.domain.ProfileManager.PING_FAILED -> Long.MAX_VALUE
+            ProfileManager.PING_FAILED -> Long.MAX_VALUE
             else -> ms
         }
     }
@@ -276,34 +277,36 @@ fun ProfilesDialog(
     val profilePings by viewModel.profilePings.collectAsStateWithLifecycle()
     val testingSubIds by viewModel.testingSubIds.collectAsStateWithLifecycle()
     val pingingProfileIds by viewModel.pingingProfileIds.collectAsStateWithLifecycle()
-    // A profile its subscription hides (Subscription.hideUnavailable): its last check failed. The
-    // selected one stays in sight.
-    fun hiddenAsUnavailable(sub: Subscription, profile: Profile) = sub.hideUnavailable &&
-            profile.id != currentId &&
-            profilePings[profile.id] == com.wireturn.app.domain.ProfileManager.PING_FAILED
-    // How many each subscription hides - none there: not in the map.
-    val hiddenCounts by remember {
-        derivedStateOf {
-            subscriptions.filter { it.hideUnavailable }.associate { sub ->
-                sub.id to profiles.count { it.subscriptionId == sub.id && hiddenAsUnavailable(sub, it) }
-            }.filterValues { it > 0 }
-        }
-    }
     // Pinned subscriptions first (sortedBy is stable: each part keeps its own order), and a
     // subscription sorted by ping lists its profiles in that order - only here, on screen: the
-    // stored order stays the server's, so a refresh doesn't undo the sorting.
-    val subscriptionGroups by remember {
+    // stored order stays the server's, so a refresh doesn't undo the sorting. One hiding
+    // unavailable profiles (ProfileManager.hidesAsUnavailable) leaves them out, the selected one
+    // aside; the second part: the subscriptions with any left out.
+    val groupedSubscriptions by remember {
         derivedStateOf {
-            subscriptions.sortedBy { !it.pinned }.map { sub ->
-                val own = profiles.filter { it.subscriptionId == sub.id && !hiddenAsUnavailable(sub, it) }
+            val bySub = profiles.groupBy { it.subscriptionId }
+            val hiding = HashSet<String>()
+            val groups = subscriptions.sortedBy { !it.pinned }.map { sub ->
+                val (hidden, own) = bySub[sub.id].orEmpty().partition {
+                    it.id != currentId && ProfileManager.hidesAsUnavailable(sub, it.id, profilePings)
+                }
+                if (hidden.isNotEmpty()) hiding.add(sub.id)
                 sub to if (sub.sortMode == Subscription.SORT_PING) sortedByPing(
                     own,
                     profilePings,
                     pingingProfileIds
                 ) else own
             }
+            groups to hiding
         }
     }
+    val subscriptionGroups by remember { derivedStateOf { groupedSubscriptions.first } }
+    val hidingSubIds by remember { derivedStateOf { groupedSubscriptions.second } }
+
+    // Manual reorder: not in a subscription sorted by ping - it isn't in the stored order a move
+    // rearranges - nor in one with profiles hidden, where it would move past ones not on screen.
+    fun reorderable(sub: Subscription) =
+        sub.sortMode != Subscription.SORT_PING && sub.id !in hidingSubIds
     // Single source of truth for the visual order: standalone profiles as one implicit group
     // (null subscription), then each subscription's own group, in list order. findLazyIndex and
     // the open-time scroll anchor (visualOrderIds, below) both walk this same list instead of
@@ -821,13 +824,9 @@ fun ProfilesDialog(
                                 } ?: return@awaitEachGesture
                             val targetId = hitItem.key as String
 
-                            // A subscription sorted by ping shows its profiles in an order that
-                            // isn't the stored one the drag rearranges - no manual reorder there.
-                            // Nor with profiles hidden: it would move past ones not on screen.
-                            val targetSubId = profiles.find { it.id == targetId }?.subscriptionId
-                            if (targetSubId != null && (targetSubId in hiddenCounts ||
-                                        subscriptions.find { it.id == targetSubId }?.sortMode == Subscription.SORT_PING)
-                            ) return@awaitEachGesture
+                            val targetSub = profiles.find { it.id == targetId }?.subscriptionId
+                                ?.let { id -> subscriptions.find { it.id == id } }
+                            if (targetSub != null && !reorderable(targetSub)) return@awaitEachGesture
 
                             HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                             draggedItemId = targetId
@@ -1041,12 +1040,9 @@ fun ProfilesDialog(
                                 highlightedIds = highlightedIds,
                                 draggedItemId = draggedItemId,
                                 dragOffset = dragOffsetProvider,
-                                // A subscription sorted by ping isn't in the stored order a move
-                                // rearranges - same as the drag, no manual reorder there; nor one
-                                // with profiles hidden.
-                                onMove = if (isSelectionMode || draggedItemId != null ||
-                                    sub.sortMode == Subscription.SORT_PING || sub.id in hiddenCounts
-                                ) null else { step -> moveProfile(profile.id, step) },
+                                onMove = if (isSelectionMode || draggedItemId != null || !reorderable(sub)) {
+                                    null
+                                } else { step -> moveProfile(profile.id, step) },
                                 isSelectionMode = isSelectionMode,
                                 onDismiss = onDismiss,
                                 sheetState = sheetState,
@@ -1078,7 +1074,7 @@ fun ProfilesDialog(
 
                         if (subProfiles.isEmpty() && !sub.collapsed) {
                             item(key = "sub_empty_${sub.id}") {
-                                SubscriptionEmptyRow(allHidden = sub.id in hiddenCounts)
+                                SubscriptionEmptyRow(allHidden = sub.id in hidingSubIds)
                             }
                         }
                     }

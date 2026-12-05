@@ -97,6 +97,17 @@ interface KernelLogContext {
     // One line to this run's kernel's stdin. Off the main thread only (see CoreService.writeKernelStdin).
     fun writeToKernel(line: String) {}
 
+    // [block] off the output loop, for what waits on the network; the default runs it in place.
+    fun launch(block: suspend () -> Unit) {
+        kotlinx.coroutines.runBlocking { block() }
+    }
+
+    // The app's own User-Agent ("WireTurn/<version>"), as in KernelCommandContext.
+    val appUserAgent: String get() = "WireTurn"
+
+    // Whether the app's WebViews hold a VK session (KernelCommandContext.vkCookies not blank).
+    val vkSignedIn: Boolean get() = false
+
     // Joins a VK call as the account the app is signed in to and gives [onResult] VK's TURN
     // server for it, off the main thread - qWDTT's account mode (com.wireturn.app.VkCallJoin).
     // Never answered if the run ends first. The default for runs that can't join any.
@@ -145,6 +156,11 @@ class BinaryOutputState {
     // join (KernelLogContext.joinVkCall) - the run is ended on the next line, see QwdttKernel.
     @Volatile
     var vkSignInNeeded = false
+
+    // qWDTT on a credentials service: it refused the subscription on a renewal, found off the
+    // log thread (KernelLogContext.launch) - the run is ended on the next line, see QwdttKernel.
+    @Volatile
+    var credsServiceDenied = false
 
     // "Give up after N repeats" counters for failure patterns that keep recurring without ever
     // surfacing a terminal error on their own (e.g. a transport that reconnects forever with its

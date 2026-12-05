@@ -17,9 +17,7 @@ enum class VkSignInNeed {
 fun ClientConfig.vkSignInNeed(signedIn: Boolean): VkSignInNeed? = when (val k = kernelConfig) {
     is KernelConfig.FreeTurn -> VkSignInNeed.Session.takeIf { !k.config.isDirect && !signedIn }
     // On a credentials service the calls are joined by the service, not the app.
-    is KernelConfig.Qwdtt -> VkSignInNeed.Session.takeIf {
-        k.config.vkAccount && !k.config.hasCredsService() && !signedIn
-    }
+    is KernelConfig.Qwdtt -> VkSignInNeed.Session.takeIf { k.config.joinsAsVkAccount() && !signedIn }
     // withVkDefaults: a blank token runs with the settings' one.
     is KernelConfig.Csqtt -> VkSignInNeed.Token.takeIf {
         k.config.vkAccount &&

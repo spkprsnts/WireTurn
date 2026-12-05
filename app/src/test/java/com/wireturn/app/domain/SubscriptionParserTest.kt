@@ -153,6 +153,25 @@ class SubscriptionParserTest {
         assertEquals("", qwdtt(bundle.profiles[1]).credsUrl)
     }
 
+    // TURNPLUS's entries share a server and have no hashes: still one profile each, the first
+    // with the plain id such an entry always had.
+    @Test
+    fun qwdttSamePeerAndHashes_getTheirOwnIds() {
+        val bundle = parsed(
+            """{"profiles": [
+                {"peer": "h:1", "password": "p", "hashes": "", "name": "A"},
+                {"peer": "h:1", "password": "p", "hashes": "", "name": "B"},
+                {"peer": "h:1", "password": "p", "hashes": "", "name": "C"}
+            ]}"""
+        )
+        val ids = bundle.profiles.map { it.id }
+        assertEquals(3, ids.toSet().size)
+        assertEquals(
+            java.util.UUID.nameUUIDFromBytes("qwdtt-sub:h:1:".toByteArray(Charsets.UTF_8)).toString(),
+            ids.first()
+        )
+    }
+
     @Test
     fun qwdttIds_areStableAcrossRefreshes() {
         val content = """{"profiles": [{"peer": "h:1", "hashes": "x", "pass": "p"}, {"peer": "h:2", "hashes": "x", "pass": "p"}]}"""

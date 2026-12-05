@@ -273,17 +273,26 @@ class ProfileManager(
 
     suspend fun saveProfilePings(pings: Map<String, Long>) = prefs.saveProfilePings(pings)
 
-    // Whether the profile list leaves it out (Subscription.hideUnavailable): its subscription
-    // hides unavailable ones and its last check failed. Not what to switch to on one's own.
-    private fun hiddenAsUnavailable(profile: Profile, subs: List<Subscription>): Boolean {
-        val subId = profile.subscriptionId ?: return false
-        return subs.find { it.id == subId }?.hideUnavailable == true &&
-                profilePings.value[profile.id] == PING_FAILED
+    // [profiles] without the ones their subscriptions hide (hidesAsUnavailable) - not what to
+    // switch to on one's own. As they are when no subscription hides any.
+    private fun shownOf(profiles: List<Profile>, subs: List<Subscription>): List<Profile> {
+        val hiding = subs.filter { it.hideUnavailable }.associateBy { it.id }
+        if (hiding.isEmpty()) return profiles
+        val pings = profilePings.value
+        return profiles.filterNot { p ->
+            hiding[p.subscriptionId]?.let { hidesAsUnavailable(it, p.id, pings) } == true
+        }
     }
 
     companion object {
         const val PING_FAILED = -1L
 
+        /**
+         * Whether [sub]'s profile list leaves this profile out (Subscription.hideUnavailable): its
+         * last check failed. The one rule for the list and for what's switched to on one's own.
+         */
+        fun hidesAsUnavailable(sub: Subscription, profileId: String, pings: Map<String, Long>) =
+            sub.hideUnavailable && pings[profileId] == PING_FAILED
     }
 
     private val _updatingSubIds = MutableStateFlow<Set<String>>(emptySet())
@@ -296,15 +305,7 @@ class ProfileManager(
 
     private val subscriptionParser = SubscriptionParser(gson)
 
-    private val userAgent: String by lazy {
-        val version = try {
-            val pInfo = prefs.context.packageManager.getPackageInfo(prefs.context.packageName, 0)
-            pInfo.versionName ?: "1.0"
-        } catch (_: Exception) {
-            "1.0"
-        }
-        "WireTurn/$version"
-    }
+    private val userAgent: String get() = SubscriptionUserAgents.wireTurn(prefs.context)
 
     // Some subscription providers content-negotiate by User-Agent and return an HTML landing
     // page to unknown clients. With the automatic choice the normal WireTurn request goes first,
@@ -733,9 +734,7 @@ class ProfileManager(
                 } else if (wasEmpty || (wasSelectedFromThisSub && !isStillSelected)) {
                     // Auto-select based on recommendation OR fallback to first - one the list
                     // shows, if there is one.
-                    val subs = subscriptions.value
-                    val shown = importedList.filterNot { hiddenAsUnavailable(it, subs) }
-                        .ifEmpty { importedList }
+                    val shown = shownOf(importedList, subscriptions.value).ifEmpty { importedList }
                     val bestToSelect = shown.find { it.id == resolvedRecommendedLocalId }
                         ?: shown.firstOrNull()
                     bestToSelect?.let { callback?.invoke(it) }
@@ -1196,7 +1195,7 @@ class ProfileManager(
     ): Profile? {
         if (allProfiles.isEmpty()) return null
         // Ones the list hides aren't picked - unless nothing else is left (step 4).
-        val candidates = allProfiles.filterNot { hiddenAsUnavailable(it, allSubs) }
+        val candidates = shownOf(allProfiles, allSubs)
 
         // 1. If we were in a sub, try to stay in it
         if (preferredSubId != null) {
