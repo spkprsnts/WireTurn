@@ -3,6 +3,7 @@ package com.wireturn.app.ui.screens
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -168,7 +169,7 @@ fun TurnableCaptchaDialog(
                                     // once the page has loaded.
                                     val atDocumentStart =
                                         WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
-                                    if (atDocumentStart) {
+                                    if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                                         WebViewCompat.addDocumentStartJavaScript(
                                             this,
                                             readyScript,
@@ -206,6 +207,16 @@ fun TurnableCaptchaDialog(
                                             if (!atDocumentStart && url != null && isVkPage(url)) {
                                                 view?.evaluateJavascript(readyScript, null)
                                             }
+                                        }
+
+                                        // The page's renderer crashed or was killed for memory: this WebView is dead,
+                                        // and unhandled that takes the app down too. Closing drops it (onRelease).
+                                        override fun onRenderProcessGone(
+                                            view: WebView,
+                                            detail: RenderProcessGoneDetail
+                                        ): Boolean {
+                                            currentOnDismiss()
+                                            return true
                                         }
 
                                         // Web pages only - no intents or app links out of here.

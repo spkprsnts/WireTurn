@@ -105,6 +105,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -1120,7 +1121,7 @@ fun ProfilesDialog(
 
     showBulkDeleteConfirm.value?.let { ids ->
         ProfilesDeleteDialog(
-            title = stringResource(R.string.profile_delete_selected_confirm, ids.size),
+            title = pluralStringResource(R.plurals.profile_delete_selected_confirm, ids.size, ids.size),
             onConfirm = {
                 viewModel.deleteProfiles(ids)
                 selectedIds.clear()

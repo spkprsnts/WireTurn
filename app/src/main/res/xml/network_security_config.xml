@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<network-security-config>
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
     <!--
         Cleartext is permitted app-wide because subscription servers can live on an
         arbitrary LAN IP (see AddProfileActivity.isLocalNetworkHost) and Android's
@@ -11,7 +11,9 @@
         rejects http:// for any host that isn't local, so cleartext is only ever
         actually used for local hosts in practice.
     -->
-    <base-config cleartextTrafficPermitted="true">
+    <base-config
+        cleartextTrafficPermitted="true"
+        tools:ignore="InsecureBaseConfiguration">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

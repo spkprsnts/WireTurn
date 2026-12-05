@@ -33,8 +33,9 @@ class CoreManager(private val context: Context) {
     suspend fun observeCoreLifecycle() {
         CoreServiceState.coreFailed.collect {
             setErrorWithAutoReset(
-                context.getString(
-                    R.string.error_core_crashed,
+                context.resources.getQuantityString(
+                    R.plurals.error_core_crashed,
+                    CoreService.MAX_RESTARTS,
                     CoreService.MAX_RESTARTS
                 )
             )

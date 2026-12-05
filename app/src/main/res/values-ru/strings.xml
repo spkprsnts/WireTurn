@@ -89,7 +89,12 @@
     <string name="import_insecure_http_title">Подписка без шифрования</string>
     <string name="import_insecure_http_note">Ссылка использует HTTP: ключи и адреса серверов из подписки передаются в открытом виде, их можно перехватить или подменить по дороге.</string>
     <string name="import_amneziawg_unsupported">AmneziaWG из ссылки не поддерживается, WireGuard не заполнен</string>
-    <string name="profile_import_partial_failure">Импортировано, но %1$d из %2$d файлов не удалось обработать</string>
+    <plurals name="profile_import_partial_failure">
+        <item quantity="one">Импортировано, но %1$d из %2$d файла не удалось обработать</item>
+        <item quantity="few">Импортировано, но %1$d из %2$d файлов не удалось обработать</item>
+        <item quantity="many">Импортировано, но %1$d из %2$d файлов не удалось обработать</item>
+        <item quantity="other">Импортировано, но %1$d из %2$d файлов не удалось обработать</item>
+    </plurals>
 
     <!-- Подтверждение импорта по диплинку wireturn:// / wt:// -->
     <plurals name="deep_link_import_profiles_count">
@@ -357,7 +362,6 @@
     <string name="client_socks_help_secondary">Xray использует этот адрес как вышестоящий прокси в режиме Dual-route. Для маршрутизации всего трафика устройства через VPN Xray не обязателен — VPN может подключаться к этому SOCKS5 напрямую. К тому же адресу можно подключить и любое другое приложение с поддержкой SOCKS5.</string>
 
     <!-- Общие действия (General Actions) -->
-    <string name="copy">Копировать</string>
     <string name="share">Поделиться</string>
     <string name="save">Сохранить</string>
     <string name="clear">Очистить</string>
@@ -464,7 +468,12 @@
     <string name="ping_ms">%1$d мс</string>
 
     <!-- Ошибки и системные сообщения -->
-    <string name="error_core_crashed">Туннель упал %1$d раз — проверьте настройки</string>
+    <plurals name="error_core_crashed">
+        <item quantity="one">Туннель упал %1$d раз — проверьте настройки</item>
+        <item quantity="few">Туннель упал %1$d раза — проверьте настройки</item>
+        <item quantity="many">Туннель упал %1$d раз — проверьте настройки</item>
+        <item quantity="other">Туннель упал %1$d раза — проверьте настройки</item>
+    </plurals>
     <string name="error_settings_empty">Не заполнены настройки клиента</string>
     <string name="error_socks_public_requires_auth">SOCKS5 не на localhost требует пароль</string>
     <string name="error_socks_public_no_auth_support">SOCKS5 этого ядра работает только на localhost</string>
@@ -710,7 +719,12 @@
     <string name="qr_import">QR-код</string>
     <string name="qr_scan_desc">Наведите камеру на QR-код конфигурации для импорта</string>
     <string name="qr_frame_progress">Кадр %1$d из %2$d — держите камеру наведённой на экран</string>
-    <string name="qr_scan_progress">Получено %1$d из %2$d частей — продолжайте сканировать</string>
+    <plurals name="qr_scan_progress">
+        <item quantity="one">Получено %1$d из %2$d части — продолжайте сканировать</item>
+        <item quantity="few">Получено %1$d из %2$d частей — продолжайте сканировать</item>
+        <item quantity="many">Получено %1$d из %2$d частей — продолжайте сканировать</item>
+        <item quantity="other">Получено %1$d из %2$d частей — продолжайте сканировать</item>
+    </plurals>
     <string name="qr_force_static_label">Один QR-код</string>
     <string name="qr_force_static_hint">Для сканирования сторонними приложениями, которые не понимают многокадровый формат; может не сканироваться</string>
     <string name="settings_group_kernel_params">Параметры ядра</string>
@@ -870,7 +884,12 @@
     <string name="profile_default_name">Профиль</string>
     <string name="profile_select">Выбрать</string>
     <string name="profile_selected_count">Выбрано: %1$d</string>
-    <string name="profile_delete_selected_confirm">Удалить выбранные профили (%1$d)?</string>
+    <plurals name="profile_delete_selected_confirm">
+        <item quantity="one">Удалить %1$d выбранный профиль?</item>
+        <item quantity="few">Удалить %1$d выбранных профиля?</item>
+        <item quantity="many">Удалить %1$d выбранных профилей?</item>
+        <item quantity="other">Удалить %1$d выбранных профиля?</item>
+    </plurals>
     <string name="subscription_delete_confirm">Удалить подписку %1$s?</string>
     <string name="subscription_delete_desc">Все профили, связанные с этой подпиской, будут удалены.</string>
     <string name="profile_none_selected">Нет профилей</string>

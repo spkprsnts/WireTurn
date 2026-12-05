@@ -285,8 +285,9 @@ class AddProfileActivity : ComponentActivity() {
                                     HapticUtil.Pattern.ERROR
                                 )
                                 @SuppressLint("StringFormatInvalid")
-                                val msg = this@AddProfileActivity.getString(
-                                    R.string.profile_import_partial_failure,
+                                val msg = this@AddProfileActivity.resources.getQuantityString(
+                                    R.plurals.profile_import_partial_failure,
+                                    uris.size,
                                     filesFailed,
                                     uris.size
                                 )

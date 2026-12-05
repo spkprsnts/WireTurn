@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -33,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -126,6 +128,7 @@ fun CaptchaWebViewDialog(
     useNativeBridge: Boolean = false
 ) {
     var isLoading by remember { mutableStateOf(true) }
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
     val isContentVisible = remember { mutableStateOf(false) }
     var webViewHeight by remember { mutableIntStateOf(0) }
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
@@ -334,6 +337,16 @@ fun CaptchaWebViewDialog(
                                             isLoading = true
                                             // Попытка сделать фон прозрачным как можно раньше
                                             view?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                        }
+
+                                        // The page's renderer crashed or was killed for memory: this WebView is dead,
+                                        // and unhandled that takes the app down too. Closing drops it (onRelease).
+                                        override fun onRenderProcessGone(
+                                            view: WebView,
+                                            detail: RenderProcessGoneDetail
+                                        ): Boolean {
+                                            currentOnDismiss()
+                                            return true
                                         }
 
                                         override fun shouldOverrideUrlLoading(

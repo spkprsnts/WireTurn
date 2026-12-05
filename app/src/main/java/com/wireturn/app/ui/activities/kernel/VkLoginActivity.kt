@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wireturn.app.R
 import com.wireturn.app.VkApiJoin
@@ -200,6 +202,16 @@ class VkLoginActivity : ComponentActivity() {
                                     CookieManager.getInstance()
                                         .setAcceptThirdPartyCookies(this, true)
                                     webViewClient = object : WebViewClient() {
+                                        // The page's renderer crashed or was killed for memory: this WebView is dead,
+                                        // and unhandled that takes the app down too. The sign-in is left as it was.
+                                        override fun onRenderProcessGone(
+                                            view: WebView,
+                                            detail: RenderProcessGoneDetail
+                                        ): Boolean {
+                                            finish()
+                                            return true
+                                        }
+
                                         // Sign-in stays here; VK's app links (intent://, vk://
                                         // - "sign in with the VK app") go out to that app.
                                         override fun shouldOverrideUrlLoading(
@@ -275,7 +287,7 @@ class VkLoginActivity : ComponentActivity() {
             if (url.startsWith("intent:", ignoreCase = true)) {
                 Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
             } else {
-                Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                Intent(Intent.ACTION_VIEW, url.toUri())
             }
         } catch (_: Exception) {
             return
@@ -319,7 +331,7 @@ class VkLoginActivity : ComponentActivity() {
         // sign-in lands. An unsigned visitor taken for signed in only meets the sign-in again, on
         // the OAuth page.
         private fun isPastSignIn(url: String?): Boolean {
-            val uri = runCatching { android.net.Uri.parse(url ?: return false) }.getOrNull()
+            val uri = runCatching { (url ?: return false).toUri() }.getOrNull()
                 ?: return false
             if (!VK_PAGE_HOST.matches(uri.host.orEmpty())) return false
             val path = uri.path.orEmpty()

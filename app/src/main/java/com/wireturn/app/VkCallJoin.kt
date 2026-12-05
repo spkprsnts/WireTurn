@@ -6,9 +6,11 @@ import android.graphics.Bitmap
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.net.toUri
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.CompletableDeferred
@@ -101,11 +103,13 @@ internal class VkCallJoin(private val context: Context) {
         val result = CompletableDeferred<VkCallJoinResult>()
 
         val view = WebView(context)
+        // Set once the page's renderer is gone: the WebView is dead then, only destroy() is left.
+        var rendererGone = false
         val clicks = scope.launch {
             // VK's single-page app draws its buttons late, and a join can take two of them
             // ("continue in browser", then "join") - so a click is tried throughout.
             delay(1.seconds)
-            while (isActive) {
+            while (isActive && !rendererGone) {
                 view.evaluateJavascript(AUTO_JOIN_JS, null)
                 delay(1500.milliseconds)
             }
@@ -155,6 +159,14 @@ internal class VkCallJoin(private val context: Context) {
                     }
                 }
 
+                // The renderer crashed or was killed for memory - unhandled, that takes the app
+                // down too.
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    rendererGone = true
+                    result.complete(VkCallJoinResult.Failed("the call page's renderer went away"))
+                    return true
+                }
+
                 // VK's app links (intent://, vk://) stay unopened.
                 override fun shouldOverrideUrlLoading(
                     view: WebView,
@@ -176,9 +188,11 @@ internal class VkCallJoin(private val context: Context) {
         } finally {
             clicks.cancel()
             // Leaving the page leaves the call; the TURN credentials stay good for their lifetime.
-            view.stopLoading()
-            view.loadUrl("about:blank")
-            view.onPause()
+            if (!rendererGone) {
+                view.stopLoading()
+                view.loadUrl("about:blank")
+                view.onPause()
+            }
             view.destroy()
         }
     }
@@ -208,7 +222,7 @@ internal class VkCallJoin(private val context: Context) {
 
         /** VK's sign-in pages - where a call page sends a WebView with no VK session. */
         fun isSignInPage(url: String?): Boolean {
-            val uri = runCatching { android.net.Uri.parse(url ?: return false) }.getOrNull()
+            val uri = runCatching { (url ?: return false).toUri() }.getOrNull()
                 ?: return false
             val host = uri.host.orEmpty().lowercase()
             return !(!host.endsWith("vk.ru") && !host.endsWith("vk.com")) && (host.startsWith("id.") || host.startsWith(

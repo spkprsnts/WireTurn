@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -127,6 +128,16 @@ class MailruLoginActivity : ComponentActivity() {
                                     CookieManager.getInstance()
                                         .setAcceptThirdPartyCookies(this, true)
                                     webViewClient = object : WebViewClient() {
+                                        // The page's renderer crashed or was killed for memory: this WebView is dead,
+                                        // and unhandled that takes the app down too. The sign-in is left as it was.
+                                        override fun onRenderProcessGone(
+                                            view: WebView,
+                                            detail: RenderProcessGoneDetail
+                                        ): Boolean {
+                                            finish()
+                                            return true
+                                        }
+
                                         // Sign-in through VK ID, OK and the like crosses domains; only
                                         // app links (intent://, mailru://) are kept out.
                                         override fun shouldOverrideUrlLoading(

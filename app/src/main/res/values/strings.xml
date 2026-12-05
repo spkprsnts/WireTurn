@@ -94,7 +94,10 @@
     <string name="import_insecure_http_title">Unencrypted subscription</string>
     <string name="import_insecure_http_note">The link uses HTTP: the subscription\'s keys and server addresses travel unencrypted and can be intercepted or altered on the way.</string>
     <string name="import_amneziawg_unsupported">AmneziaWG from the link is not supported, WireGuard not filled in</string>
-    <string name="profile_import_partial_failure">Imported, but %1$d of %2$d files failed</string>
+    <plurals name="profile_import_partial_failure">
+        <item quantity="one">Imported, but %1$d of %2$d file failed</item>
+        <item quantity="other">Imported, but %1$d of %2$d files failed</item>
+    </plurals>
 
     <!-- wireturn:// / wt:// deep link import confirmation -->
     <plurals name="deep_link_import_profiles_count">
@@ -116,7 +119,7 @@
     <string name="btn_add">Add</string>
 
     <string name="subscription_update_no_changes">No changes in subscription</string>
-    <string name="subscription_update_summary">Updated: +%1$d, −%2$d (%3$d total)</string>
+    <string name="subscription_update_summary">Updated: +%1$d, −%2$d, total: %3$d</string>
 
     <!-- WireGuard Setup -->
     <string name="xray_import_config">Xray configuration import</string>
@@ -407,7 +410,6 @@
     <string name="client_socks_help_secondary">Xray uses this address as the upstream for Dual-route. Xray isn\'t required for full-device VPN routing - VPN mode can connect to this SOCKS5 proxy directly. You can also point any other app that supports SOCKS5 proxies at the same address.</string>
 
     <!-- General Actions -->
-    <string name="copy">Copy</string>
     <string name="share">Share</string>
     <string name="save">Save</string>
     <string name="clear">Clear</string>
@@ -515,7 +517,10 @@
     <string name="ping_ms">%1$d ms</string>
 
     <!-- Errors and system messages -->
-    <string name="error_core_crashed">Tunnel crashed %1$d times — check settings</string>
+    <plurals name="error_core_crashed">
+        <item quantity="one">Tunnel crashed %1$d time — check settings</item>
+        <item quantity="other">Tunnel crashed %1$d times — check settings</item>
+    </plurals>
     <string name="error_settings_empty">Client settings not filled</string>
     <string name="error_socks_public_requires_auth">SOCKS5 outside localhost needs a password</string>
     <string name="error_socks_public_no_auth_support">This kernel\'s SOCKS5 works on localhost only</string>
@@ -561,7 +566,7 @@
     <string name="log_core_tun_retry">* [Core] TUN wasn\'t handed to the kernel, restarting binary</string>
 
     <string name="log_xray_starting">* [Xray] Starting: %1$s</string>
-    <string name="log_xray_geo_rules_skipped">* [Xray] Geo files not downloaded: %1$d geosite:/geoip: rules skipped</string>
+    <string name="log_xray_geo_rules_skipped">* [Xray] Geo files not downloaded: geosite:/geoip: rules skipped — %1$d</string>
     <string name="log_xray_json_geo_missing">* [Xray] Profile config uses geosite:/geoip:, but geo files are not downloaded</string>
     <string name="log_xray_exited">* [Xray] Process exited with code %1$d</string>
     <string name="log_xray_error">* [Xray] Error: %1$s</string>
@@ -798,7 +803,10 @@
     <string name="qr_import">QR Code</string>
     <string name="qr_scan_desc">Point the camera at the configuration QR code to import</string>
     <string name="qr_frame_progress">Frame %1$d of %2$d — keep the camera pointed at the screen</string>
-    <string name="qr_scan_progress">Collected %1$d of %2$d parts — keep scanning</string>
+    <plurals name="qr_scan_progress">
+        <item quantity="one">Collected %1$d of %2$d part — keep scanning</item>
+        <item quantity="other">Collected %1$d of %2$d parts — keep scanning</item>
+    </plurals>
     <string name="qr_force_static_label">Single QR code</string>
     <string name="qr_force_static_hint">For scanning with other apps that don\'t support multi-frame codes; may not scan reliably</string>
     <string name="settings_group_kernel_params">Kernel settings</string>
@@ -951,7 +959,10 @@
     <string name="profile_default_name">Profile</string>
     <string name="profile_select">Select</string>
     <string name="profile_selected_count">Selected: %1$d</string>
-    <string name="profile_delete_selected_confirm">Delete %1$d selected profiles?</string>
+    <plurals name="profile_delete_selected_confirm">
+        <item quantity="one">Delete %1$d selected profile?</item>
+        <item quantity="other">Delete %1$d selected profiles?</item>
+    </plurals>
     <string name="subscription_delete_confirm">Delete subscription %1$s?</string>
     <string name="subscription_delete_desc">All profiles associated with this subscription will be removed.</string>
     <string name="profile_none_selected">No profiles</string>
