@@ -82,6 +82,10 @@ data class Subscription(
     @SerializedName("pinned") val pinned: Boolean = false,
     @SerializedName("collapsed") val collapsed: Boolean = false,
     @SerializedName("sortMode") val sortMode: String = SORT_SERVER,
+    // Its profiles whose last check failed (ProfileManager.PING_FAILED) left out of the list -
+    // kept, not deleted: a refresh would bring deleted ones back, and a later check that gets
+    // through shows them again.
+    @SerializedName("hideUnavailable") val hideUnavailable: Boolean = false,
     // The User-Agent it's fetched with: null - automatic, see SubscriptionUserAgents.
     @SerializedName("userAgent") val userAgent: String? = null,
     // The app settings it sends (SubscriptionSettings.KEYS, raw, lowercase keys) as of its last

@@ -1104,6 +1104,7 @@ class ProfileManager(
                                     pinned = existingSub?.pinned ?: false,
                                     collapsed = existingSub?.collapsed ?: false,
                                     sortMode = existingSub?.sortMode ?: Subscription.SORT_SERVER,
+                                    hideUnavailable = existingSub?.hideUnavailable ?: false,
                                     userAgent = existingSub?.userAgent ?: chosenUserAgent,
                                     managedSettings = managedSettings,
                                     settingsAllowed = existingSub?.settingsAllowed == true && !settingsGrew,

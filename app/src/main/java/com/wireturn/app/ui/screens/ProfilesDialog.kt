@@ -276,13 +276,26 @@ fun ProfilesDialog(
     val profilePings by viewModel.profilePings.collectAsStateWithLifecycle()
     val testingSubIds by viewModel.testingSubIds.collectAsStateWithLifecycle()
     val pingingProfileIds by viewModel.pingingProfileIds.collectAsStateWithLifecycle()
+    // A profile its subscription hides (Subscription.hideUnavailable): its last check failed. The
+    // selected one stays in sight.
+    fun hiddenAsUnavailable(sub: Subscription, profile: Profile) = sub.hideUnavailable &&
+            profile.id != currentId &&
+            profilePings[profile.id] == com.wireturn.app.domain.ProfileManager.PING_FAILED
+    // How many each subscription hides - none there: not in the map.
+    val hiddenCounts by remember {
+        derivedStateOf {
+            subscriptions.filter { it.hideUnavailable }.associate { sub ->
+                sub.id to profiles.count { it.subscriptionId == sub.id && hiddenAsUnavailable(sub, it) }
+            }.filterValues { it > 0 }
+        }
+    }
     // Pinned subscriptions first (sortedBy is stable: each part keeps its own order), and a
     // subscription sorted by ping lists its profiles in that order - only here, on screen: the
     // stored order stays the server's, so a refresh doesn't undo the sorting.
     val subscriptionGroups by remember {
         derivedStateOf {
             subscriptions.sortedBy { !it.pinned }.map { sub ->
-                val own = profiles.filter { it.subscriptionId == sub.id }
+                val own = profiles.filter { it.subscriptionId == sub.id && !hiddenAsUnavailable(sub, it) }
                 sub to if (sub.sortMode == Subscription.SORT_PING) sortedByPing(
                     own,
                     profilePings,
@@ -810,9 +823,10 @@ fun ProfilesDialog(
 
                             // A subscription sorted by ping shows its profiles in an order that
                             // isn't the stored one the drag rearranges - no manual reorder there.
+                            // Nor with profiles hidden: it would move past ones not on screen.
                             val targetSubId = profiles.find { it.id == targetId }?.subscriptionId
-                            if (targetSubId != null &&
-                                subscriptions.find { it.id == targetSubId }?.sortMode == Subscription.SORT_PING
+                            if (targetSubId != null && (targetSubId in hiddenCounts ||
+                                        subscriptions.find { it.id == targetSubId }?.sortMode == Subscription.SORT_PING)
                             ) return@awaitEachGesture
 
                             HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -982,6 +996,10 @@ fun ProfilesDialog(
                                     }
                                 },
                                 isTestingPings = sub.id in testingSubIds,
+                                onToggleHideUnavailable = {
+                                    HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                                    viewModel.updateSubscriptionById(sub.id) { it.copy(hideUnavailable = !it.hideUnavailable) }
+                                },
                                 onTestPings = if (subProfiles.none { it.kernelConfig is com.wireturn.app.data.KernelConfig.Xray }) null else {
                                     {
                                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -1024,9 +1042,10 @@ fun ProfilesDialog(
                                 draggedItemId = draggedItemId,
                                 dragOffset = dragOffsetProvider,
                                 // A subscription sorted by ping isn't in the stored order a move
-                                // rearranges - same as the drag, no manual reorder there.
+                                // rearranges - same as the drag, no manual reorder there; nor one
+                                // with profiles hidden.
                                 onMove = if (isSelectionMode || draggedItemId != null ||
-                                    sub.sortMode == Subscription.SORT_PING
+                                    sub.sortMode == Subscription.SORT_PING || sub.id in hiddenCounts
                                 ) null else { step -> moveProfile(profile.id, step) },
                                 isSelectionMode = isSelectionMode,
                                 onDismiss = onDismiss,
@@ -1059,7 +1078,7 @@ fun ProfilesDialog(
 
                         if (subProfiles.isEmpty() && !sub.collapsed) {
                             item(key = "sub_empty_${sub.id}") {
-                                SubscriptionEmptyRow()
+                                SubscriptionEmptyRow(allHidden = sub.id in hiddenCounts)
                             }
                         }
                     }
@@ -1547,6 +1566,7 @@ private fun SubscriptionHeaderRow(
     onTogglePinned: () -> Unit = {},
     onToggleSortByPing: () -> Unit = {},
     onToggleCollapsed: () -> Unit = {},
+    onToggleHideUnavailable: () -> Unit = {},
     // Null: nothing in it can be pinged on its own (no Xray-only profiles).
     onTestPings: (() -> Unit)? = null,
     isTestingPings: Boolean = false
@@ -1764,7 +1784,7 @@ private fun SubscriptionHeaderRow(
                                 )
                                 // The subscription's own actions, then - past a divider - the provider's
                                 // links; each part shapes its items on its own (MenuDefaults.itemShape).
-                                val itemCount = if (onTestPings != null) 4 else 3
+                                val itemCount = if (onTestPings != null) 5 else 4
                                 var itemIndex = 0
                                 DropdownMenuItem(
                                     onClick = { showMenu = false; onTogglePinned() },
@@ -1809,6 +1829,27 @@ private fun SubscriptionHeaderRow(
                                     leadingIcon = {
                                         Icon(
                                             painterResource(R.drawable.sort_24px),
+                                            null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    checkedLeadingIcon = {
+                                        Icon(
+                                            painterResource(R.drawable.check_24px),
+                                            null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                )
+                                CheckableDropdownMenuItem(
+                                    checked = sub.hideUnavailable,
+                                    onCheckedChange = { showMenu = false; onToggleHideUnavailable() },
+                                    text = { Text(stringResource(R.string.subscription_hide_unavailable)) },
+                                    shapes = MenuDefaults.itemShape(itemIndex++, itemCount),
+                                    colors = MenuDefaults.selectableItemColors(containerColor = Color.Transparent),
+                                    leadingIcon = {
+                                        Icon(
+                                            painterResource(R.drawable.visibility_off_24px),
                                             null,
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -2262,8 +2303,9 @@ private fun SubscriptionDescriptionText(
     }
 }
 
+// allHidden: it has profiles, all hidden as unavailable (Subscription.hideUnavailable).
 @Composable
-private fun SubscriptionEmptyRow() {
+private fun SubscriptionEmptyRow(allHidden: Boolean = false) {
     // The last segment under the subscription header, like the profile rows it stands in for.
     SegmentedListItem(
         shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
@@ -2278,7 +2320,7 @@ private fun SubscriptionEmptyRow() {
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = stringResource(R.string.profiles_empty),
+                text = stringResource(if (allHidden) R.string.subscription_all_hidden else R.string.profiles_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.outline
             )

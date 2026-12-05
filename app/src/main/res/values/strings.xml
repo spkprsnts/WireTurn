@@ -954,6 +954,8 @@
     <string name="subscription_pin">Pin to top</string>
     <string name="subscription_unpin">Unpin</string>
     <string name="subscription_sort_by_ping">Sort by ping</string>
+    <string name="subscription_hide_unavailable">Hide unavailable</string>
+    <string name="subscription_all_hidden">All profiles are unavailable and hidden</string>
     <string name="subscription_collapse">Collapse</string>
     <string name="subscription_expand">Expand</string>
     <string name="subscription_pinned">Pinned</string>

@@ -875,6 +875,8 @@
     <string name="subscription_pin">Закрепить наверху</string>
     <string name="subscription_unpin">Открепить</string>
     <string name="subscription_sort_by_ping">Сортировать по пингу</string>
+    <string name="subscription_hide_unavailable">Скрывать недоступные</string>
+    <string name="subscription_all_hidden">Все профили недоступны и скрыты</string>
     <string name="subscription_collapse">Свернуть</string>
     <string name="subscription_expand">Развернуть</string>
     <string name="subscription_pinned">Закреплена</string>
