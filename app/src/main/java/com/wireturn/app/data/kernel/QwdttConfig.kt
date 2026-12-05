@@ -50,9 +50,19 @@ data class QwdttConfig(
     // Account mode's streams per call link (1.4.6+ "-account-per-hash"): VK gives an account 10
     // TURN relays per call, the core's default of 8 keeps 2 spare for connections a network change
     // left behind. Takes the place of [workers] there, so switching modes keeps both. Local too.
-    @SerializedName("account_per_hash") val accountPerHash: Int = DEFAULT_ACCOUNT_PER_HASH
+    @SerializedName("account_per_hash") val accountPerHash: Int = DEFAULT_ACCOUNT_PER_HASH,
+    // A subscription's TURN credentials service (TURNPLUS's "credsUrl"): set = the calls and
+    // their TURN servers come from it (kernel/TurnCredsService) - account mode on its calls, with
+    // no VK sign-in and no call IDs of the profile's own. Not part of any link.
+    @SerializedName("creds_url") val credsUrl: String = "",
+    // Its bearer token ("credsToken") - a secret like the password: never logged.
+    @SerializedName("creds_token") val credsToken: String = ""
 ) {
-    fun isValid(): Boolean = peer.isNotBlank() && vkHashes.isNotBlank() && password.isNotBlank()
+    fun isValid(): Boolean = peer.isNotBlank() && password.isNotBlank() &&
+            (vkHashes.isNotBlank() || hasCredsService())
+
+    /** Whether the calls and their credentials come from [credsUrl] - see the field. */
+    fun hasCredsService(): Boolean = credsUrl.isNotBlank() && credsToken.isNotBlank()
 
     /** [accountPerHash] within what VK gives an account per call; unset (0) is the default. */
     fun accountStreamsPerCall(): Int =
@@ -90,7 +100,9 @@ data class QwdttConfig(
         rawPort = (rawPort as Any?)?.toString()?.filter(Char::isDigit)?.take(5) ?: "",
         diagKey = (diagKey as Any?)?.toString()?.trim()?.take(512) ?: "",
         deviceId = deviceId?.trim()?.take(128),
-        accountPerHash = accountStreamsPerCall()
+        accountPerHash = accountStreamsPerCall(),
+        credsUrl = (credsUrl as Any?)?.toString()?.trim()?.take(500) ?: "",
+        credsToken = (credsToken as Any?)?.toString()?.trim()?.take(1000) ?: ""
     )
 
     /** What goes to -device-id, given this device's ANDROID_ID - see [deviceId]. */

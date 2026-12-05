@@ -363,6 +363,8 @@ data class ClientConfig(
                     )
                 ) else k
 
+            // One on a credentials service gets its calls from there (QwdttKernel.prepare) - these
+            // are what it joins as the VK account when the service can't be reached.
             is KernelConfig.Qwdtt ->
                 if (k.config.vkHashes.isBlank()) KernelConfig.Qwdtt(k.config.copy(vkHashes = all)) else k
 

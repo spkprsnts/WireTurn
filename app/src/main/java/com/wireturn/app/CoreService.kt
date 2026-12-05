@@ -18,6 +18,7 @@ import com.wireturn.app.data.WatchdogSettings
 import com.wireturn.app.kernel.BinaryOutputState
 import com.wireturn.app.kernel.KernelCommandContext
 import com.wireturn.app.kernel.KernelLogContext
+import com.wireturn.app.kernel.KernelPrepareException
 import com.wireturn.app.kernel.KernelRegistry
 import com.wireturn.app.kernel.NetworkQuality
 import com.wireturn.app.kernel.canUpdateConnectingStatus
@@ -184,6 +185,11 @@ class CoreService : Service() {
                 cookies.getCookie("https://login.vk.ru/").orEmpty()
                     .ifBlank { cookies.getCookie("https://login.vk.com/").orEmpty() }
             }.getOrDefault("")
+        override val appUserAgent: String
+            get() = "WireTurn/" + (runCatching {
+                packageManager.getPackageInfo(packageName, 0).versionName
+            }.getOrNull() ?: "1.0")
+
         override val webUserAgent: String
             get() = runCatching {
                 android.webkit.WebSettings.getDefaultUserAgent(this@CoreService)
@@ -772,7 +778,18 @@ class CoreService : Service() {
         return true
     }
 
-    private suspend fun runBinary(cfg: ClientConfig): Boolean = coroutineScope {
+    private suspend fun runBinary(profileCfg: ClientConfig): Boolean = coroutineScope {
+        val kernel = KernelRegistry.get(profileCfg.kernelVariant)
+        val cfg = try {
+            kernel.prepare(commandContext, profileCfg)
+        } catch (e: KernelPrepareException) {
+            if (!e.retryable) nonRetryableFailure = true
+            val reason = getString(e.messageRes)
+            lastKnownFailureReason = reason
+            CoreServiceState.setStatus(CoreStatus.Error(reason))
+            updateNotification(getString(R.string.error_connecting))
+            return@coroutineScope false
+        }
         val cmdArgs = buildCommandArgs(cfg)
 
         if (CoreServiceState.status.value is CoreStatus.Error) {
@@ -787,7 +804,6 @@ class CoreService : Service() {
             return@coroutineScope false
         }
 
-        val kernel = KernelRegistry.get(cfg.kernelVariant)
         val state = BinaryOutputState()
         var startedProc: Process? = null
 

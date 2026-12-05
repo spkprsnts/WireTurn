@@ -361,6 +361,10 @@
     <string name="error_vk_anon_blocked">VK blocked anonymous join - no account mode in this kernel</string>
     <string name="error_vk_anon_blocked_account">VK blocked anonymous join - turn on \"VK account\"</string>
     <string name="error_vk_signin_needed">Sign in to VK in the profile</string>
+    <string name="error_creds_service_denied">Subscription expired</string>
+    <string name="error_creds_service_failed">Credentials service unavailable</string>
+    <string name="qwdtt_creds_service_label">Calls from the subscription</string>
+    <string name="qwdtt_creds_service_desc">Calls and TURN credentials come from %1$s. If it is unreachable, the calls below are joined as your VK account</string>
     <string name="qwdtt_raw_port_label">Raw port</string>
     <string name="qwdtt_raw_port_desc">The server\'s -listen-raw port. When set, VPN without Xray runs straight through the kernel, without hev</string>
     <string name="qwdtt_advanced_settings">Advanced Settings</string>
@@ -766,6 +770,7 @@
     <string name="kernel_tag_tile" translatable="false">Tile</string>
     <string name="kernel_tag_manual_captcha" translatable="false">Manual Captcha</string>
     <string name="kernel_tag_vk_account" translatable="false">VK Account</string>
+    <string name="kernel_tag_creds_service" translatable="false">Creds Service</string>
     <string name="kernel_tag_no_server" translatable="false">Serverless</string>
 
     <string name="xray_uri_mux">Mux concurrency</string>

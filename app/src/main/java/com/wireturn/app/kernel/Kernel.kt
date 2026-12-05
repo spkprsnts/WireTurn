@@ -41,7 +41,16 @@ interface KernelCommandContext {
     // to login.vk.ru, blank when signed out - and their User-Agent, the one it was signed in with.
     val vkCookies: String get() = ""
     val webUserAgent: String get() = ""
+
+    // The app's own User-Agent ("WireTurn/<version>"), for what a kernel fetches itself.
+    val appUserAgent: String get() = "WireTurn"
 }
+
+/**
+ * [Kernel.prepare] couldn't get what the run needs - [messageRes] is the status shown. Not
+ * [retryable]: no restart would change it (a subscription the service no longer accepts).
+ */
+class KernelPrepareException(val messageRes: Int, val retryable: Boolean) : Exception()
 
 /**
  * Whether a run hands the VPN's TUN to the kernel itself: VPN mode on, no Xray on top (Xray needs
@@ -285,6 +294,13 @@ interface Kernel {
 
     /** Full argv (binary path at index 0) for launching this kernel's binary with [cfg]. */
     fun buildCommand(ctx: KernelCommandContext, cfg: ClientConfig): List<String>
+
+    /**
+     * What runs, resolved right before each start of the binary - for what the kernel fetches
+     * first (qWDTT's credentials service). The rest of the run gets the result.
+     * Throws [KernelPrepareException].
+     */
+    suspend fun prepare(ctx: KernelCommandContext, cfg: ClientConfig): ClientConfig = cfg
 
     /** Extra environment variables for the binary's process. */
     fun environment(ctx: KernelCommandContext, cfg: ClientConfig): Map<String, String> = emptyMap()

@@ -218,7 +218,8 @@ internal class SubscriptionParser(private val gson: Gson) {
      * Null when the content isn't that shape. A bundle with no profiles when it is, but no entry
      * is usable here. A blank or missing "hashes" is kept blank: the official client fills it from
      * its global hashes setting, WireTurn from its default call links (ClientConfig.withVkDefaults)
-     * - TURNPLUS's panel sends such entries, with TURN credentials from its own service instead.
+     * - TURNPLUS's panel sends such entries, with "credsUrl"/"credsToken" for its credentials
+     * service instead (QwdttConfig.credsUrl; https only, the token is a bearer secret).
      *
      * [base64Decoded] is the body decoded as base64 - only asked for when it isn't JSON as is.
      */
@@ -282,7 +283,11 @@ internal class SubscriptionParser(private val gson: Gson) {
                 workers = number(obj, "workers", "workersPerHash")?.toInt()
                     ?: QwdttConfig().workers,
                 diagKey = string(obj, "diagKey", "dk").orEmpty(),
-                deviceId = QwdttConfig.THIS_DEVICE
+                deviceId = QwdttConfig.THIS_DEVICE,
+                // TURNPLUS's "v": 2 entries: the calls' TURN credentials from its own service.
+                credsUrl = string(obj, "credsUrl")
+                    ?.takeIf { it.startsWith("https://", ignoreCase = true) }.orEmpty(),
+                credsToken = string(obj, "credsToken").orEmpty()
             ).sanitize()
             Profile(
                 // From the peer as the panel sends it, not with the default port added: profiles

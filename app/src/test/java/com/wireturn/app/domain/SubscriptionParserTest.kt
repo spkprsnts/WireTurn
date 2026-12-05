@@ -140,12 +140,17 @@ class SubscriptionParserTest {
     fun qwdttBlankOrMissingHashes_isKeptBlank() {
         val bundle = parsed(
             """{"profiles": [
-                {"peer": "h:1", "password": "p", "hashes": "", "workersPerHash": 16, "credsUrl": "https://x", "v": 2},
-                {"peer": "h:2", "pass": "p", "workers": 9}
+                {"peer": "h:1", "password": "p", "hashes": "", "workersPerHash": 16, "credsUrl": "https://x/creds", "credsToken": "tps2.a.b.c", "credsKey": "", "v": 2},
+                {"peer": "h:2", "pass": "p", "workers": 9, "credsUrl": "http://x/creds", "credsToken": "t"}
             ]}"""
         )
         assertEquals(listOf("", ""), bundle.profiles.map { qwdtt(it).vkHashes })
         assertEquals(16, qwdtt(bundle.profiles[0]).workers)
+        // Its credentials service - https only.
+        assertEquals("https://x/creds", qwdtt(bundle.profiles[0]).credsUrl)
+        assertEquals("tps2.a.b.c", qwdtt(bundle.profiles[0]).credsToken)
+        assertTrue(qwdtt(bundle.profiles[0]).hasCredsService())
+        assertEquals("", qwdtt(bundle.profiles[1]).credsUrl)
     }
 
     @Test

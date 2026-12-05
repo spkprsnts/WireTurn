@@ -57,12 +57,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.wireturn.app.R
 import com.wireturn.app.data.kernel.QwdttConfig
 import com.wireturn.app.ui.AppDropdownMenu
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ItemPosition
+import com.wireturn.app.ui.LabelGroup
 import com.wireturn.app.ui.LabeledButtonGroup
 import com.wireturn.app.ui.PortInput
 import com.wireturn.app.ui.QrCodeDialog
@@ -347,7 +349,18 @@ fun QwdttConfigScreen(
                         supportingText = stringResource(R.string.qwdtt_peer_desc)
                     )
                 }
-                SectionItem {
+                // A subscription's credentials service gives the calls (QwdttConfig.credsUrl):
+                // no mode to pick. The call IDs and the VK sign-in below are its fallback, for
+                // when the service can't be reached (QwdttKernel.prepare).
+                if (config.hasCredsService()) SectionItem {
+                    LabelGroup(
+                        label = stringResource(R.string.qwdtt_creds_service_label),
+                        supportingText = stringResource(
+                            R.string.qwdtt_creds_service_desc,
+                            config.credsUrl.toUri().host.orEmpty().redact(isPrivacyActive)
+                        )
+                    )
+                } else SectionItem {
                     // The button group's items aren't composable: their labels, read here.
                     val accountModeLabel = stringResource(R.string.csqtt_vk_mode_account)
                     val otherModeLabel = stringResource(R.string.qwdtt_vk_mode_anonymous)
@@ -376,7 +389,8 @@ fun QwdttConfigScreen(
                             if (!isPrivacyActive) config = config.copy(vkHashes = it)
                         },
                         readOnly = isPrivacyActive,
-                        isError = config.vkHashes.isBlank() && defaultVkCalls.isEmpty(),
+                        isError = config.vkHashes.isBlank() && defaultVkCalls.isEmpty() &&
+                                !config.hasCredsService(),
                         placeholder = defaultVkCalls.joinToString(", ").redact(isPrivacyActive),
                         isModified = isEditMode && config.vkHashes != initialConfig.vkHashes,
                         privacyMode = isPrivacyActive,
@@ -387,7 +401,7 @@ fun QwdttConfigScreen(
                     )
                 }
                 // The account calls are joined as: the app WebViews' VK session (VkCallJoin).
-                if (config.vkAccount && !isPrivacyActive) {
+                if ((config.vkAccount || config.hasCredsService()) && !isPrivacyActive) {
                     VkSignInItem(signInDescription = stringResource(R.string.qwdtt_vk_signin_desc))
                 }
                 SectionItem(position = ItemPosition.Bottom) {
@@ -409,7 +423,7 @@ fun QwdttConfigScreen(
             SectionGroup(title = stringResource(R.string.server_settings_title)) {
                 SectionItem(position = ItemPosition.Top) {
                     // Account mode counts streams per call link - see QwdttConfig.accountPerHash.
-                    if (config.vkAccount) SliderRow(
+                    if (config.vkAccount || config.hasCredsService()) SliderRow(
                         label = stringResource(R.string.qwdtt_account_per_hash_label),
                         value = config.accountStreamsPerCall().toFloat(),
                         onValueChange = { config = config.copy(accountPerHash = it.roundToInt()) },
