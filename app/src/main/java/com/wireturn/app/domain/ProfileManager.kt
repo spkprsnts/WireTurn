@@ -273,6 +273,14 @@ class ProfileManager(
 
     suspend fun saveProfilePings(pings: Map<String, Long>) = prefs.saveProfilePings(pings)
 
+    // Whether the profile list leaves it out (Subscription.hideUnavailable): its subscription
+    // hides unavailable ones and its last check failed. Not what to switch to on one's own.
+    private fun hiddenAsUnavailable(profile: Profile, subs: List<Subscription>): Boolean {
+        val subId = profile.subscriptionId ?: return false
+        return subs.find { it.id == subId }?.hideUnavailable == true &&
+                profilePings.value[profile.id] == PING_FAILED
+    }
+
     companion object {
         const val PING_FAILED = -1L
 
@@ -723,9 +731,13 @@ class ProfileManager(
                         callback?.invoke(updatedVersionOfCurrent)
                     }
                 } else if (wasEmpty || (wasSelectedFromThisSub && !isStillSelected)) {
-                    // Auto-select based on recommendation OR fallback to first
-                    val bestToSelect = importedList.find { it.id == resolvedRecommendedLocalId }
-                        ?: importedList.firstOrNull()
+                    // Auto-select based on recommendation OR fallback to first - one the list
+                    // shows, if there is one.
+                    val subs = subscriptions.value
+                    val shown = importedList.filterNot { hiddenAsUnavailable(it, subs) }
+                        .ifEmpty { importedList }
+                    val bestToSelect = shown.find { it.id == resolvedRecommendedLocalId }
+                        ?: shown.firstOrNull()
                     bestToSelect?.let { callback?.invoke(it) }
                 } else if (!isStillSelected && newList.isNotEmpty()) {
                     val fallback = findBestFallbackProfile(newList, subscriptions.value)
@@ -1183,38 +1195,40 @@ class ProfileManager(
         preferredSubId: String? = null
     ): Profile? {
         if (allProfiles.isEmpty()) return null
+        // Ones the list hides aren't picked - unless nothing else is left (step 4).
+        val candidates = allProfiles.filterNot { hiddenAsUnavailable(it, allSubs) }
 
         // 1. If we were in a sub, try to stay in it
         if (preferredSubId != null) {
             val sub = allSubs.find { it.id == preferredSubId }
             if (sub != null) {
                 val activeInSub =
-                    allProfiles.find { it.id == sub.activeProfileId && it.subscriptionId == sub.id }
+                    candidates.find { it.id == sub.activeProfileId && it.subscriptionId == sub.id }
                 if (activeInSub != null) return activeInSub
 
-                val firstInSub = allProfiles.find { it.subscriptionId == sub.id }
+                val firstInSub = candidates.find { it.subscriptionId == sub.id }
                 if (firstInSub != null) return firstInSub
             }
         }
 
         // 2. Try first standalone profile
-        val standalone = allProfiles.find { it.subscriptionId == null }
+        val standalone = candidates.find { it.subscriptionId == null }
         if (standalone != null) return standalone
 
         // 3. Try active profile from any subscription
         allSubs.forEach { sub ->
             if (sub.id != preferredSubId) {
                 val activeInSub =
-                    allProfiles.find { it.id == sub.activeProfileId && it.subscriptionId == sub.id }
+                    candidates.find { it.id == sub.activeProfileId && it.subscriptionId == sub.id }
                 if (activeInSub != null) return activeInSub
 
-                val firstInSub = allProfiles.find { it.subscriptionId == sub.id }
+                val firstInSub = candidates.find { it.subscriptionId == sub.id }
                 if (firstInSub != null) return firstInSub
             }
         }
 
         // 4. Just first one ever
-        return allProfiles.firstOrNull()
+        return candidates.firstOrNull() ?: allProfiles.firstOrNull()
     }
 
     fun updateAllSubscriptions(transform: (Subscription) -> Subscription) {
