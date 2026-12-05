@@ -42,13 +42,17 @@ sealed interface VkCallJoinResult {
     /** VK's pages asked to sign in: the WebView holds no VK session. */
     data object SignInNeeded : VkCallJoinResult
 
+    /** VK refused the profile's own token (qWDTT's "by token"). */
+    data object TokenRejected : VkCallJoinResult
+
     data class Failed(val reason: String) : VkCallJoinResult
 }
 
 /**
  * Joins a VK call as the account the app's WebViews are signed in to (VkLoginActivity) and takes
  * the TURN server VK gives it there - qWDTT's account mode, where the core asks for these per call
- * link instead of joining anonymously. First through VK's API (VkApiJoin); failing that, in a
+ * link instead of joining anonymously. With the profile's own token, through VK's API (VkApiJoin)
+ * only - nothing of the session is used. Otherwise first through the API; failing that, in a
  * WebView that's never shown - the official qWDTT app's silent join (VkAuthWebViewManager): VK's
  * call page does the joining, a script in it reads "turn_server" out of VK's API responses. Owned
  * by CoreService, so it works with the app in the background.
@@ -64,12 +68,17 @@ internal class VkCallJoin(private val context: Context) {
     // first ask is still running (each stream group asks on its own), all of them get that answer.
     private val inFlight = HashMap<String, Deferred<VkCallJoinResult>>()
 
-    /** Joins [link]'s call and gives the outcome to [onResult], on the main thread. */
-    fun join(link: String, onResult: (VkCallJoinResult) -> Unit) {
+    /**
+     * Joins [link]'s call and gives the outcome to [onResult], on the main thread. [token]: the
+     * profile's access token to join with, instead of the WebViews' session.
+     */
+    fun join(link: String, token: String?, onResult: (VkCallJoinResult) -> Unit) {
         scope.launch {
+            // A run has one way in: a link asked again while a join is under way gets its answer.
             val join = inFlight[link] ?: scope.async(start = CoroutineStart.LAZY) {
                 try {
-                    mutex.withLock { joinOnce(link) }
+                    if (token != null) joinWithToken(link, token)
+                    else mutex.withLock { joinOnce(link) }
                 } finally {
                     inFlight.remove(link)
                 }
@@ -81,6 +90,21 @@ internal class VkCallJoin(private val context: Context) {
     /** Drops every join under way - the run they were for ended. Their callers get nothing. */
     fun cancelAll() {
         scope.coroutineContext.cancelChildren()
+    }
+
+    // No page to fall back on: the call page would join as the session, not the token's account.
+    private suspend fun joinWithToken(link: String, token: String): VkCallJoinResult {
+        val hash = callHash(link) ?: return VkCallJoinResult.Failed("not a VK call link")
+        return VkApiJoin.join(context, hash, token).fold(
+            onSuccess = {
+                AppLogsState.addLog("VK: joined the call with the token")
+                VkCallJoinResult.Joined(it)
+            },
+            onFailure = {
+                if (it is VkApiJoin.TokenRejectedException) VkCallJoinResult.TokenRejected
+                else VkCallJoinResult.Failed(it.message ?: it.javaClass.simpleName)
+            }
+        )
     }
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")

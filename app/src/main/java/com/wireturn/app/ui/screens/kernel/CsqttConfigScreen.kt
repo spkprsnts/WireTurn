@@ -4,7 +4,6 @@
 
 package com.wireturn.app.ui.screens.kernel
 
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -63,7 +62,6 @@ import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.ExpandableSection
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ItemPosition
-import com.wireturn.app.ui.LabelGroup
 import com.wireturn.app.ui.LabeledButtonGroup
 import com.wireturn.app.ui.QrCodeDialog
 import com.wireturn.app.ui.ScreenSubtitle
@@ -71,11 +69,9 @@ import com.wireturn.app.ui.SectionGroup
 import com.wireturn.app.ui.SectionItem
 import com.wireturn.app.ui.ShareDropdownMenu
 import com.wireturn.app.ui.SliderRow
-import com.wireturn.app.ui.StandardLeadingIcon
 import com.wireturn.app.ui.SwitchRow
 import com.wireturn.app.ui.TextFieldRow
 import com.wireturn.app.ui.ValidatorUtils
-import com.wireturn.app.ui.activities.kernel.VkLoginActivity
 import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.redact
 import com.wireturn.app.ui.screens.QrScannerDialog
@@ -140,15 +136,6 @@ fun CsqttConfigScreen(
             context.showExclusiveToast(importSuccessMessage)
         } else if (!silentIfBlank || text.isNotBlank()) {
             context.showExclusiveToast(importErrorMessage)
-        }
-    }
-
-    // The token VkLoginActivity hands back goes into the field, the way a typed one would.
-    val vkLoginLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        result.data?.getStringExtra(VkLoginActivity.EXTRA_TOKEN)?.let {
-            config = config.copy(vkToken = it)
         }
     }
 
@@ -375,45 +362,14 @@ fun CsqttConfigScreen(
                 }
                 // The account's token - typed in, or got by signing in to VK (VkLoginActivity).
                 if (config.vkAccount) {
-                    SectionItem {
-                        TextFieldRow(
-                            label = stringResource(R.string.csqtt_vk_token_label),
-                            value = config.vkToken.redact(isPrivacyActive),
-                            onValueChange = {
-                                if (!isPrivacyActive) config = config.copy(vkToken = it)
-                            },
-                            readOnly = isPrivacyActive,
-                            isError = config.profileToken().isEmpty() && !hasDefaultVkToken,
-                            placeholder = if (hasDefaultVkToken) {
-                                stringResource(R.string.csqtt_vk_token_default)
-                            } else "",
-                            isModified = isEditMode && config.vkToken != initialConfig.vkToken,
-                            privacyMode = isPrivacyActive,
-                            isSecret = true,
-                            supportingText = stringResource(R.string.csqtt_vk_token_desc)
-                        )
-                    }
-                    if (!isPrivacyActive) SectionItem(
-                        onClick = {
-                            HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                            vkLoginLauncher.launch(Intent(context, VkLoginActivity::class.java))
-                        }
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            StandardLeadingIcon {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_vk),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            LabelGroup(
-                                label = stringResource(R.string.csqtt_vk_token_get),
-                                supportingText = stringResource(R.string.csqtt_vk_token_get_desc),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
+                    VkTokenItems(
+                        token = config.vkToken,
+                        onTokenChange = { config = config.copy(vkToken = it) },
+                        cleanToken = config.profileToken(),
+                        hasDefaultToken = hasDefaultVkToken,
+                        isModified = isEditMode && config.vkToken != initialConfig.vkToken,
+                        isPrivacyActive = isPrivacyActive
+                    )
                 } else SectionItem {
                     TextFieldRow(
                         label = stringResource(R.string.qwdtt_hashes_label),

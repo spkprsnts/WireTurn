@@ -16,13 +16,21 @@ import java.util.UUID
  * Joins a VK call through VK's and OK's APIs instead of its page - the official qWDTT app's way
  * since 1.4.6 (VkApiJoin), about a second instead of a page load:
  *  1. login.vk.ru/?act=web_token - the web version's own access token, from the app WebViews' VK
- *     session cookies (VkLoginActivity), no window involved;
+ *     session cookies (VkLoginActivity), no window involved; or the profile's own access token
+ *     (qWDTT's "by token", QwdttConfig.vkToken);
  *  2. messages.getCallToken - a calls token for that account;
  *  3. OK auth.anonymLogin with it as session_data's auth_token - a session;
  *  4. OK vchat.joinConversationByLink - whose answer has the turn_server.
- * A failure leaves the call page (VkCallJoin) to try. Blocking network, off the main thread.
+ * A failure leaves the call page (VkCallJoin) to try - with the session's token only. Blocking
+ * network, off the main thread.
  */
 internal object VkApiJoin {
+    /** VK refused the profile's own token (API error 5): it was revoked, or never was one. */
+    class TokenRejectedException(message: String) : Exception(message)
+
+    // VK's "User authorization failed".
+    private const val AUTH_FAILED = 5
+
     private const val WEB_APP_ID = "6287487"
     private const val API_VERSION = "5.275"
     private const val OK_APP_KEY = "CGMMEJLGDIHBABABA"
@@ -45,19 +53,29 @@ internal object VkApiJoin {
         tokenFailedAt = 0L
     }
 
-    suspend fun join(context: Context, hash: String): Result<VkTurnCreds> =
+    /**
+     * [hash]'s TURN server. [ownToken]: the profile's access token, used as is - otherwise the
+     * session's web token. Fails with [TokenRejectedException] when VK refuses [ownToken].
+     */
+    suspend fun join(context: Context, hash: String, ownToken: String? = null): Result<VkTurnCreds> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val ua = WebSettings.getDefaultUserAgent(context).replace("; wv)", ")")
-                val token = token(ua) ?: error("no VK web token - signed out of VK?")
+                val token = ownToken ?: token(ua) ?: error("no VK web token - signed out of VK?")
 
                 val call = post(
                     "https://api.vk.ru/method/messages.getCallToken?v=$API_VERSION",
                     mapOf("access_token" to token), ua
                 )
                 apiError(call)?.let {
-                    // A token VK no longer takes: the next ask gets a fresh one.
-                    cachedToken = null
+                    if (ownToken != null) {
+                        if (apiErrorCode(call) == AUTH_FAILED) {
+                            throw TokenRejectedException("getCallToken: $it")
+                        }
+                    } else {
+                        // A token VK no longer takes: the next ask gets a fresh one.
+                        cachedToken = null
+                    }
                     error("getCallToken: $it")
                 }
                 val callResp = call.optJSONObject("response") ?: error("getCallToken: no response")
@@ -194,6 +212,10 @@ internal object VkApiJoin {
             connection.disconnect()
         }
     }
+
+    /** VK's error code, or null. */
+    fun apiErrorCode(json: JSONObject): Int? =
+        json.optJSONObject("error")?.optInt("error_code")?.takeIf { it != 0 }
 
     /** VK's or OK's error as "code message", with any token in it cut out. */
     fun apiError(json: JSONObject): String? {

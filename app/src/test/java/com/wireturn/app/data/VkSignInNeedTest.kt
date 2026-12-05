@@ -36,6 +36,21 @@ class VkSignInNeedTest {
     }
 
     @Test
+    fun qwdttByToken_needsATokenOfItsOwnOrTheSettings_notTheSession() {
+        val byToken = KernelConfig.Qwdtt(QwdttConfig(vkAccount = true, vkByToken = true))
+        assertEquals(VkSignInNeed.Token, cfg(byToken).vkSignInNeed(signedIn = true))
+        assertNull(cfg(byToken, defaultToken = "shared").vkSignInNeed(signedIn = false))
+        assertNull(
+            cfg(KernelConfig.Qwdtt(QwdttConfig(vkAccount = true, vkByToken = true, vkToken = "own")))
+                .vkSignInNeed(signedIn = false)
+        )
+        // Anonymous, the switch means nothing.
+        assertNull(
+            cfg(KernelConfig.Qwdtt(QwdttConfig(vkAccount = false, vkByToken = true))).vkSignInNeed(signedIn = false)
+        )
+    }
+
+    @Test
     fun csqttAccount_needsATokenOfItsOwnOrTheSettings_notTheSession() {
         val account = KernelConfig.Csqtt(CsqttConfig(vkAccount = true))
         assertEquals(VkSignInNeed.Token, cfg(account).vkSignInNeed(signedIn = true))

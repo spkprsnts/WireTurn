@@ -297,7 +297,7 @@
     <string name="olcrtc_video_tile_rs">Tile RS</string>
     <string name="freeturn_links_label">Call IDs</string>
     <string name="freeturn_links_desc">VK: «https://vk.com/call/join/[ID]». VK WorkSpace: the whole «https://calls.myteam.mail.ru/join/[code]» link, no VK sign-in needed. Multiple can be separated by commas, but not mixed.</string>
-    <string name="freeturn_vk_signin_desc">FreeTurn joins calls with a VK account. The sign-in is shared by every profile</string>
+    <string name="freeturn_vk_signin_desc">FreeTurn joins calls with a VK account, shared by every profile. VK may ban the account - better use a spare one</string>
     <string name="freeturn_sub_label">Subscription URL</string>
     <string name="freeturn_sub_desc">URL to fetch servers automatically</string>
     <string name="freeturn_peer_label">Server address</string>
@@ -357,9 +357,11 @@
     <string name="qwdtt_account_per_hash_desc">VK gives an account up to 10 per call link; 8 leaves room for reconnects</string>
     <string name="qwdtt_vk_mode_label">Joining calls</string>
     <string name="qwdtt_vk_mode_anonymous">Anonymous</string>
-    <string name="qwdtt_vk_mode_desc">With an account the app joins calls as the VK account it\'s signed in to - for when VK doesn\'t let anonymous guests into calls. VK may freeze an account used this way, so better use a spare one</string>
+    <string name="qwdtt_vk_mode_desc">With an account the app joins calls as you. VK may ban the account - better use a spare one</string>
     <string name="qwdtt_vk_signin">Sign in to VK</string>
     <string name="qwdtt_vk_signin_desc">The sign-in stays in the app and is shared by every profile</string>
+    <string name="qwdtt_vk_by_token">By token</string>
+    <string name="qwdtt_vk_by_token_desc">Instead of the VK sign-in. A token doesn\'t expire and is easy to swap</string>
     <string name="qwdtt_vk_signin_done">Signed in to VK</string>
     <string name="error_vk_anon_blocked">VK blocked anonymous join - no account mode in this kernel</string>
     <string name="error_vk_anon_blocked_account">VK blocked anonymous join - turn on \"VK account\"</string>
@@ -367,7 +369,7 @@
     <string name="error_creds_service_denied">Subscription expired</string>
     <string name="error_creds_service_failed">Credentials service unavailable</string>
     <string name="qwdtt_creds_service_label">Calls from the subscription</string>
-    <string name="qwdtt_creds_service_desc">Calls and TURN credentials come from %1$s. If it is unreachable, the calls below are joined as your VK account</string>
+    <string name="qwdtt_creds_service_desc">Calls and credentials come from %1$s. If it\'s unreachable, from your VK account. VK may ban the account - better use a spare one</string>
     <string name="qwdtt_raw_port_label">Raw port</string>
     <string name="qwdtt_raw_port_desc">The server\'s -listen-raw port. When set, VPN without Xray runs straight through the kernel, without hev</string>
     <string name="qwdtt_advanced_settings">Advanced Settings</string>
@@ -377,13 +379,13 @@
     <string name="csqtt_vk_mode_label">VK calls</string>
     <string name="csqtt_vk_mode_hashes">Call IDs</string>
     <string name="csqtt_vk_mode_account">VK account</string>
-    <string name="csqtt_vk_mode_desc">With an account the core creates its own call and joins it as you - for when VK doesn\'t let anonymous guests into calls</string>
+    <string name="csqtt_vk_mode_desc">With an account the core creates its own call and joins it as you. VK may ban the account - better use a spare one</string>
     <string name="csqtt_vk_token_label">VK token</string>
     <string name="csqtt_vk_token_get">Get by signing in to VK</string>
     <string name="csqtt_vk_token_get_desc">Sign in to VK and allow access - the token goes into the field</string>
     <string name="csqtt_vk_token_default">The default token from the advanced settings</string>
-    <string name="csqtt_vk_token_desc">The account\'s access token. The whole address with access_token= works too. VK may freeze an account used this way, so better use a spare one</string>
-    <string name="error_csqtt_vk_token_invalid">VK rejected the token - get a new one</string>
+    <string name="csqtt_vk_token_desc">The whole address with access_token= works too</string>
+    <string name="error_vk_token_invalid">VK rejected the token - get a new one</string>
     <string name="csqtt_gooby_label">Gooby</string>
     <string name="csqtt_gooby_desc">Experimental DPI bypass: splits the first TURN requests and the TLS ClientHello into small pieces while connecting. Try it if TCP/TLS gets blocked</string>
     <string name="csqtt_gooby_strategy_label">Gooby strategy</string>
@@ -654,7 +656,7 @@
     <string name="vk_signin_other_account">Other account</string>
     <string name="vk_signed_in">Signed in to VK</string>
     <string name="vk_signed_in_desc">Shared by qWDTT and FreeTurn in every profile. Tap to sign out or switch accounts</string>
-    <string name="vk_signin_settings_desc">For qWDTT in VK account mode and FreeTurn. The sign-in is shared by every profile</string>
+    <string name="vk_signin_settings_desc">For qWDTT and FreeTurn, shared by every profile. VK may ban the account - better use a spare one</string>
     <string name="vk_sign_out_title">Sign out of VK?</string>
     <string name="vk_sign_out_desc">qWDTT in VK account mode and FreeTurn won\'t be able to join calls until you sign in again. CSQTT tokens keep working.</string>
     <string name="error_openflux_cups_rooms_gone">Cups rooms are closed</string>
@@ -680,9 +682,9 @@
     <string name="captcha_partial_card_desc">The tunnel works, but not over all connections. Complete the check to bring the rest back</string>
     <string name="captcha_card_action">Solve</string>
     <string name="vk_signin_card_title">VK sign-in needed</string>
-    <string name="vk_signin_card_desc">This profile joins calls with a VK account</string>
+    <string name="vk_signin_card_desc">This profile joins calls with a VK account. VK may ban the account - better use a spare one</string>
     <string name="vk_token_card_title">VK token needed</string>
-    <string name="vk_token_card_desc">CSQTT in VK account mode runs on a token</string>
+    <string name="vk_token_card_desc">This profile runs on a VK token. VK may ban the account - better use a spare one</string>
     <string name="vk_signin_card_action">Sign in</string>
     <string name="vk_prompt_signin_desc">The added profiles join calls with a VK account. Without signing in they will not connect</string>
     <string name="vk_prompt_token_desc">The added CSQTT profiles need a VK token. Without it they will not connect</string>
@@ -778,6 +780,7 @@
     <string name="kernel_tag_tile" translatable="false">Tile</string>
     <string name="kernel_tag_manual_captcha" translatable="false">Manual Captcha</string>
     <string name="kernel_tag_vk_account" translatable="false">VK Account</string>
+    <string name="kernel_tag_vk_token" translatable="false">VK Token</string>
     <string name="kernel_tag_creds_service" translatable="false">Creds Service</string>
     <string name="kernel_tag_no_server" translatable="false">Serverless</string>
 
@@ -814,7 +817,7 @@
     <string name="default_vk_calls_label">Default call IDs</string>
     <string name="default_vk_calls_desc">For profiles that leave their call IDs blank. Several, comma-separated: FreeTurn, qWDTT and CSQTT use all of them, Turnable the first. \"https://vk.com/call/join/[ID]\" links work too</string>
     <string name="default_vk_token_label">Default VK token</string>
-    <string name="default_vk_token_desc">For CSQTT profiles in VK account mode that leave their token blank. VK may freeze an account used this way, so better use a spare one</string>
+    <string name="default_vk_token_desc">For token profiles without their own. VK may ban the account - better use a spare one</string>
     <string name="settings_group_kernel_socks5">Kernel SOCKS5 settings</string>
     <string name="xray_settings_group_connection">Connection</string>
     <string name="xray_protocol_desc">Choose protocol for Xray-core</string>

@@ -56,10 +56,19 @@ data class QwdttConfig(
     // no VK sign-in and no call IDs of the profile's own. Not part of any link.
     @SerializedName("creds_url") val credsUrl: String = "",
     // Its bearer token ("credsToken") - a secret like the password: never logged.
-    @SerializedName("creds_token") val credsToken: String = ""
+    @SerializedName("creds_token") val credsToken: String = "",
+    // Account mode "by token": the app joins the calls through VK's API with a VK access token
+    // ([vkToken], or the settings' ClientConfig.defaultVkToken when blank) instead of the app
+    // WebViews' VK session - a token doesn't expire, and one bought is swapped in a field. Local
+    // like vkAccount: the official client has nothing of the kind, links don't carry it.
+    @SerializedName("vk_by_token") val vkByToken: Boolean = false,
+    // The account's token, as CsqttConfig.vkToken: typed in, got by signing in (VkLoginActivity),
+    // or a whole OAuth redirect address. A secret: never logged, never in a link.
+    @SerializedName("vk_token") val vkToken: String = ""
 ) {
     fun isValid(): Boolean = peer.isNotBlank() && password.isNotBlank() &&
-            (vkHashes.isNotBlank() || hasCredsService())
+            (vkHashes.isNotBlank() || hasCredsService()) &&
+            (!joinsByVkToken() || profileToken().isNotEmpty())
 
     /** Whether the calls and their credentials come from [credsUrl] - see the field. */
     fun hasCredsService(): Boolean = credsUrl.isNotBlank() && credsToken.isNotBlank()
@@ -69,6 +78,18 @@ data class QwdttConfig(
 
     /** Whether the calls are joined as the app's VK account: account mode, no credentials service. */
     fun joinsAsVkAccount(): Boolean = vkAccount && !hasCredsService()
+
+    /** Whether they're joined with [vkToken] rather than the VK sign-in - see [vkByToken]. */
+    fun joinsByVkToken(): Boolean = joinsAsVkAccount() && vkByToken
+
+    /** [vkToken] as VK's API takes it: the access_token of a pasted redirect, or as is. */
+    fun profileToken(): String = CsqttConfig.cleanVkToken(vkToken)
+
+    /**
+     * The token the app joins with when it joins as the VK account - also a credentials service's
+     * fallback (QwdttKernel.prepare). Null: by the VK sign-in.
+     */
+    fun joinToken(): String? = if (vkByToken) profileToken() else null
 
     /** [accountPerHash] within what VK gives an account per call; unset (0) is the default. */
     fun accountStreamsPerCall(): Int =
@@ -110,7 +131,8 @@ data class QwdttConfig(
         credsUrl = (credsUrl as Any?)?.toString()?.trim()?.take(500) ?: "",
         // A bearer token is printable ASCII - anything else HttpURLConnection refuses as a header.
         credsToken = (credsToken as Any?)?.toString()?.trim()?.take(1000)
-            ?.takeIf { token -> token.all { it in '!'..'~' } } ?: ""
+            ?.takeIf { token -> token.all { it in '!'..'~' } } ?: "",
+        vkToken = (vkToken as Any?)?.toString()?.trim()?.take(4096) ?: ""
     )
 
     /** What goes to -device-id, given this device's ANDROID_ID - see [deviceId]. */
@@ -197,7 +219,9 @@ data class QwdttConfig(
                     diagKey = current.diagKey,
                     deviceId = current.deviceId ?: THIS_DEVICE,
                     vkAccount = current.vkAccount,
-                    accountPerHash = current.accountPerHash
+                    accountPerHash = current.accountPerHash,
+                    vkByToken = current.vkByToken,
+                    vkToken = current.vkToken
                 )
             }
 
@@ -230,7 +254,9 @@ data class QwdttConfig(
                     diagKey = current.diagKey,
                     deviceId = current.deviceId ?: THIS_DEVICE,
                     vkAccount = current.vkAccount,
-                    accountPerHash = current.accountPerHash
+                    accountPerHash = current.accountPerHash,
+                    vkByToken = current.vkByToken,
+                    vkToken = current.vkToken
                 )
             }
 
@@ -268,7 +294,9 @@ data class QwdttConfig(
                     // A link is a new profile's config: this device's id, not the legacy "unknown".
                     deviceId = current.deviceId ?: THIS_DEVICE,
                     vkAccount = current.vkAccount,
-                    accountPerHash = current.accountPerHash
+                    accountPerHash = current.accountPerHash,
+                    vkByToken = current.vkByToken,
+                    vkToken = current.vkToken
                 )
             } catch (_: Exception) {
                 null

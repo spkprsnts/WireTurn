@@ -36,14 +36,17 @@ object QwdttKernel : Kernel {
 
     // The device id a password is bound to is local, never the subscription's: a refresh must not
     // move a profile off "unknown" (or whatever the user set), or the server would refuse it as a
-    // new device - see QwdttConfig.deviceId. Account mode is local too, links don't carry it.
+    // new device - see QwdttConfig.deviceId. Account mode is local too, links don't carry it, and
+    // so is joining by token, with the token itself.
     override fun mergeSubscriptionUpdate(old: KernelConfig, new: KernelConfig): KernelConfig {
         val local = (old as KernelConfig.Qwdtt).config
         return KernelConfig.Qwdtt(
             (new as KernelConfig.Qwdtt).config.copy(
                 deviceId = local.deviceId,
                 vkAccount = local.vkAccount,
-                accountPerHash = local.accountPerHash
+                accountPerHash = local.accountPerHash,
+                vkByToken = local.vkByToken,
+                vkToken = local.vkToken
             )
         )
     }
@@ -62,8 +65,9 @@ object QwdttKernel : Kernel {
         val callCount = config.callCount()
         return listOfNotNull(
             context.getString(R.string.kernel_tag_creds_service).takeIf { config.hasCredsService() },
-            context.getString(R.string.kernel_tag_vk_account)
-                .takeIf { config.joinsAsVkAccount() },
+            context.getString(
+                if (config.vkByToken) R.string.kernel_tag_vk_token else R.string.kernel_tag_vk_account
+            ).takeIf { config.joinsAsVkAccount() },
             context.getString(R.string.kernel_tag_video_obfs).takeIf { config.obfsMode == "video" },
             context.getString(R.string.kernel_tag_no_tls).takeIf { config.noTls },
             context.getString(R.string.kernel_tag_turn_tcp).takeIf { config.turnTcp },
@@ -122,9 +126,9 @@ object QwdttKernel : Kernel {
             val fallbackCalls = o.vkHashes.ifBlank {
                 TurnCredsService.knownCalls(o.credsUrl, o.credsToken).orEmpty().joinToString(",")
             }
-            // Only signed in: the profile never asked for a VK sign-in (vkSignInNeed), a run that
-            // ended on one would blame the wrong thing.
-            if (fallbackCalls.isBlank() || ctx.vkCookies.isBlank()) {
+            // Only signed in (or with a token, by token): the profile never asked for a VK sign-in
+            // (vkSignInNeed), a run that ended on one would blame the wrong thing.
+            if (fallbackCalls.isBlank() || !canJoinAsVkAccount(o, ctx.vkCookies.isNotBlank())) {
                 throw KernelPrepareException(R.string.error_creds_service_failed, retryable = true)
             }
             AppLogsState.addLog("qWDTT: joining the calls as the VK account instead")
@@ -252,11 +256,14 @@ object QwdttKernel : Kernel {
             return true
         }
 
-        // Account mode: a call join found the WebView signed out of VK - every other join would too,
-        // so the run ends here instead of the core asking again and again.
-        if (state.vkSignInNeeded) {
+        // Account mode: a call join found the WebView signed out of VK, or VK refused the token -
+        // every other join would too, so the run ends here instead of the core asking again and again.
+        if (state.vkSignInNeeded || state.vkTokenRejected) {
             if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
-                val reason = ctx.getString(R.string.error_vk_signin_needed)
+                val reason = ctx.getString(
+                    if (state.vkTokenRejected) R.string.error_vk_token_invalid
+                    else R.string.error_vk_signin_needed
+                )
                 CoreServiceState.setStatus(CoreStatus.Error(reason))
                 ctx.setLastFailureReason(reason)
                 ctx.updateNotification(ctx.getString(R.string.error_connecting))
@@ -300,13 +307,13 @@ object QwdttKernel : Kernel {
                 }
                 when {
                     answer != null -> ctx.writeToKernel(answer)
-                    ctx.vkSignedIn -> joinAsVkAccount(ctx, state, link)
+                    canJoinAsVkAccount(o, ctx.vkSignedIn) -> joinAsVkAccount(ctx, state, link, o)
                     else -> {
-                        AppLogsState.addLog("qWDTT: not signed in to VK - no way into this call for now")
+                        AppLogsState.addLog("qWDTT: no VK sign-in or token - no way into this call for now")
                         ctx.writeToKernel(TURN_CREDS_CANCELLED)
                     }
                 }
-            } else joinAsVkAccount(ctx, state, link)
+            } else joinAsVkAccount(ctx, state, link, o)
             return false
         }
 
@@ -471,11 +478,28 @@ object QwdttKernel : Kernel {
 
     private const val TURN_CREDS_CANCELLED = "TURN_CREDS|error:cancelled"
 
-    // The call joined as the app's VK account (VkCallJoin), its TURN server handed to the core.
-    private fun joinAsVkAccount(ctx: KernelLogContext, state: BinaryOutputState, link: String) {
-        ctx.joinVkCall(link) { result ->
+    // Whether a credentials service's fallback has a way in as the VK account: the token, by token
+    // (withVkDefaults filled in the settings' one), the sign-in otherwise.
+    private fun canJoinAsVkAccount(o: QwdttConfig, signedIn: Boolean): Boolean =
+        o.joinToken()?.isNotEmpty() ?: signedIn
+
+    // The call joined as the app's VK account, or the token's (VkCallJoin), its TURN server handed
+    // to the core.
+    private fun joinAsVkAccount(
+        ctx: KernelLogContext,
+        state: BinaryOutputState,
+        link: String,
+        o: QwdttConfig
+    ) {
+        ctx.joinVkCall(link, o.joinToken()) { result ->
             when (result) {
                 is VkCallJoinResult.Joined -> ctx.writeToKernel(turnCredsLine(link, result.creds))
+
+                VkCallJoinResult.TokenRejected -> {
+                    AppLogsState.addLog("VK: the token was rejected")
+                    state.vkTokenRejected = true
+                    ctx.writeToKernel(TURN_CREDS_CANCELLED)
+                }
 
                 VkCallJoinResult.SignInNeeded -> {
                     AppLogsState.addLog("VK: the call page asked to sign in - signed out of VK")

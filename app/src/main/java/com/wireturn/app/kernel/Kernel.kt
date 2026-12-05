@@ -108,10 +108,11 @@ interface KernelLogContext {
     // Whether the app's WebViews hold a VK session (KernelCommandContext.vkCookies not blank).
     val vkSignedIn: Boolean get() = false
 
-    // Joins a VK call as the account the app is signed in to and gives [onResult] VK's TURN
-    // server for it, off the main thread - qWDTT's account mode (com.wireturn.app.VkCallJoin).
-    // Never answered if the run ends first. The default for runs that can't join any.
-    fun joinVkCall(link: String, onResult: (VkCallJoinResult) -> Unit) {
+    // Joins a VK call as the account the app is signed in to - or [token]'s, when given - and gives
+    // [onResult] VK's TURN server for it, off the main thread: qWDTT's account mode
+    // (com.wireturn.app.VkCallJoin). Never answered if the run ends first. The default for runs
+    // that can't join any.
+    fun joinVkCall(link: String, token: String?, onResult: (VkCallJoinResult) -> Unit) {
         onResult(VkCallJoinResult.Failed("not supported"))
     }
 }
@@ -156,6 +157,10 @@ class BinaryOutputState {
     // join (KernelLogContext.joinVkCall) - the run is ended on the next line, see QwdttKernel.
     @Volatile
     var vkSignInNeeded = false
+
+    // qWDTT "by token": VK refused the token on a call join - as vkSignInNeeded.
+    @Volatile
+    var vkTokenRejected = false
 
     // qWDTT on a credentials service: it refused the subscription on a renewal, found off the
     // log thread (KernelLogContext.launch) - the run is ended on the next line, see QwdttKernel.

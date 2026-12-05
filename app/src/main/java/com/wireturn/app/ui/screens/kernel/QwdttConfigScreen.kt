@@ -97,6 +97,8 @@ fun QwdttConfigScreen(
     privacyMode: Boolean = false,
     // ClientConfig.defaultVkCallIds - what a blank hashes field runs with.
     defaultVkCalls: List<String> = emptyList(),
+    // ClientConfig.defaultVkToken is set - what a blank token field runs with, by token.
+    hasDefaultVkToken: Boolean = false,
     onBack: () -> Unit,
     onSave: (QwdttConfig) -> Unit
 ) {
@@ -400,9 +402,28 @@ fun QwdttConfigScreen(
                         supportingText = stringResource(R.string.qwdtt_hashes_desc)
                     )
                 }
-                // The account calls are joined as: the app WebViews' VK session (VkCallJoin).
-                if (config.accountMode() && !isPrivacyActive) {
-                    VkSignInItem(signInDescription = stringResource(R.string.qwdtt_vk_signin_desc))
+                // The account calls are joined as (VkCallJoin): a VK token's (QwdttConfig.vkByToken),
+                // or the app WebViews' VK session.
+                if (config.accountMode()) {
+                    SectionItem {
+                        SwitchRow(
+                            label = stringResource(R.string.qwdtt_vk_by_token),
+                            checked = config.vkByToken,
+                            onCheckedChange = { config = config.copy(vkByToken = it) },
+                            supportingText = stringResource(R.string.qwdtt_vk_by_token_desc),
+                            isModified = isEditMode && config.vkByToken != initialConfig.vkByToken
+                        )
+                    }
+                    if (config.vkByToken) VkTokenItems(
+                        token = config.vkToken,
+                        onTokenChange = { config = config.copy(vkToken = it) },
+                        cleanToken = config.profileToken(),
+                        hasDefaultToken = hasDefaultVkToken,
+                        isModified = isEditMode && config.vkToken != initialConfig.vkToken,
+                        isPrivacyActive = isPrivacyActive
+                    ) else if (!isPrivacyActive) {
+                        VkSignInItem(signInDescription = stringResource(R.string.qwdtt_vk_signin_desc))
+                    }
                 }
                 SectionItem(position = ItemPosition.Bottom) {
                     TextFieldRow(

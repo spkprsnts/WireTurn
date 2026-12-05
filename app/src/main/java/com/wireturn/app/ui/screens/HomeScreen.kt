@@ -154,7 +154,8 @@ fun HomeScreen(
     ) { result ->
         vkSignedIn = VkLoginActivity.isSignedIn()
         // The settings' token, not the profile's: a subscription refresh would overwrite that one,
-        // and every CSQTT account profile without its own runs with this (withVkDefaults).
+        // and every profile on a token without its own (CSQTT's account mode, qWDTT's "by token")
+        // runs with this (withVkDefaults).
         result.data?.getStringExtra(VkLoginActivity.EXTRA_TOKEN)?.takeIf { it.isNotBlank() }?.let {
             viewModel.saveClientConfig(viewModel.clientConfig.value.copy(defaultVkToken = it.trim()))
         }

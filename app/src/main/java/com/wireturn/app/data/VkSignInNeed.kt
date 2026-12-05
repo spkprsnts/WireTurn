@@ -9,7 +9,7 @@ enum class VkSignInNeed {
     /** The app WebViews' VK session: qWDTT's account mode, FreeTurn 5.0+ over VK Calls. */
     Session,
 
-    /** An access token: CSQTT's account mode, with none in the profile or the settings. */
+    /** An access token: CSQTT's account mode or qWDTT's "by token", none in the profile or the settings. */
     Token
 }
 
@@ -20,7 +20,14 @@ fun ClientConfig.vkSignInNeed(signedIn: Boolean): VkSignInNeed? = when (val k = 
         !k.config.isDirect && !k.config.usesWorkspace && !signedIn
     }
     // On a credentials service the calls are joined by the service, not the app.
-    is KernelConfig.Qwdtt -> VkSignInNeed.Session.takeIf { k.config.joinsAsVkAccount() && !signedIn }
+    is KernelConfig.Qwdtt -> when {
+        !k.config.joinsAsVkAccount() -> null
+        k.config.vkByToken -> VkSignInNeed.Token.takeIf {
+            (withVkDefaults().kernelConfig as KernelConfig.Qwdtt).config.profileToken().isEmpty()
+        }
+
+        else -> VkSignInNeed.Session.takeIf { !signedIn }
+    }
     // withVkDefaults: a blank token runs with the settings' one.
     is KernelConfig.Csqtt -> VkSignInNeed.Token.takeIf {
         k.config.vkAccount &&

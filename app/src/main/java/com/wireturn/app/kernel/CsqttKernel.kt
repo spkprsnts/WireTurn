@@ -259,7 +259,7 @@ object CsqttKernel : Kernel {
                     (lower.contains("messages.getcalltoken") && lower.contains("api 5:")) ||
                             lower.contains("vk access token отсутствует"))
         ) {
-            val reason = ctx.getString(R.string.error_csqtt_vk_token_invalid)
+            val reason = ctx.getString(R.string.error_vk_token_invalid)
             ctx.setLastFailureReason(reason)
             if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
                 CoreServiceState.setStatus(CoreStatus.Error(reason))

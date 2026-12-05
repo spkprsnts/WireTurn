@@ -255,8 +255,9 @@ data class ClientConfig(
     // VK call IDs (or whole call links), comma separated, for the profiles that leave their own
     // blank - see withVkDefaults. A device setting, never part of a profile.
     val defaultVkCalls: String = "",
-    // A VK account's access token for CSQTT account-mode profiles that leave their own blank - see
-    // withVkDefaults. A device setting like defaultVkCalls: never in a profile or its links.
+    // A VK account's access token for the profiles that run on one and leave their own blank (CSQTT's
+    // account mode, qWDTT's "by token") - see withVkDefaults. A device setting like defaultVkCalls:
+    // never in a profile or its links.
     val defaultVkToken: String = "",
     val kernelConfig: KernelConfig = KernelConfig.Turnable(),
     // Universal quick-input field: the scheme in the link (turnable://, olcrtc://, webdav(s)://,
@@ -341,9 +342,10 @@ data class ClientConfig(
     /**
      * This config with the kernel's blank VK call field taken from [defaultVkCalls]: all of the
      * IDs where the kernel takes several at once (FreeTurn's links, qWDTT's and CSQTT's hashes),
-     * the first where it takes one (Turnable's call, on VK only); and a CSQTT account profile's
-     * blank token from [defaultVkToken]. What runs and what's checked - never saved, so the
-     * profile itself stays blank and follows the settings.
+     * the first where it takes one (Turnable's call, on VK only); and a blank token, where the
+     * profile runs on one (CSQTT's account mode, qWDTT's "by token"), from [defaultVkToken]. What
+     * runs and what's checked - never saved, so the profile itself stays blank and follows the
+     * settings.
      */
     fun withVkDefaults(): ClientConfig {
         val token = ((defaultVkToken as String?) ?: "").trim()
@@ -353,9 +355,14 @@ data class ClientConfig(
         ) {
             return copy(kernelConfig = KernelConfig.Csqtt(k0.config.copy(vkToken = token)))
         }
-        val ids = defaultVkCallIds.takeIf { it.isNotEmpty() } ?: return this
+        // qWDTT takes both: a credentials service's fallback joins with the token too.
+        val k1 = if (k0 is KernelConfig.Qwdtt && k0.config.vkByToken &&
+            k0.config.profileToken().isEmpty() && token.isNotEmpty()
+        ) KernelConfig.Qwdtt(k0.config.copy(vkToken = token)) else k0
+        val ids = defaultVkCallIds.takeIf { it.isNotEmpty() }
+            ?: return if (k1 === k0) this else copy(kernelConfig = k1)
         val all = ids.joinToString(",")
-        val filled = when (val k = kernelConfig) {
+        val filled = when (val k = k1) {
             is KernelConfig.FreeTurn ->
                 if (!k.config.isDirect && k.config.links.isBlank()) KernelConfig.FreeTurn(
                     k.config.copy(

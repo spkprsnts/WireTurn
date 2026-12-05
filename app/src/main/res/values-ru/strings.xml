@@ -252,7 +252,7 @@
     <string name="olcrtc_video_tile_rs">Tile RS</string>
     <string name="freeturn_links_label">ID звонков</string>
     <string name="freeturn_links_desc">VK: Звонки «https://vk.com/call/join/[ID]». VK WorkSpace: ссылка «https://calls.myteam.mail.ru/join/[код]» целиком, вход в ВК не нужен. Можно указать несколько через запятую, но не вперемешку.</string>
-    <string name="freeturn_vk_signin_desc">FreeTurn входит в звонки через аккаунт ВК. Вход общий для всех профилей</string>
+    <string name="freeturn_vk_signin_desc">FreeTurn входит в звонки через аккаунт ВК, общий для всех профилей. Аккаунт могут забанить — лучше взять запасной</string>
     <string name="freeturn_sub_label">URL подписки</string>
     <string name="freeturn_sub_desc">Ссылка для авто-обновления серверов</string>
     <string name="freeturn_peer_label">Адрес сервера</string>
@@ -309,9 +309,11 @@
     <string name="qwdtt_account_per_hash_desc">ВК даёт аккаунту до 10 на каждую ссылку; 8 оставляют запас на переподключения</string>
     <string name="qwdtt_vk_mode_label">Вход в звонки</string>
     <string name="qwdtt_vk_mode_anonymous">Анонимно</string>
-    <string name="qwdtt_vk_mode_desc">С аккаунтом приложение входит в звонки от имени аккаунта ВК, в который вы вошли, — на случай, если ВК не пускает анонимных гостей. ВК может заморозить аккаунт, используемый так, — лучше взять запасной</string>
+    <string name="qwdtt_vk_mode_desc">С аккаунтом приложение входит в звонки от вашего имени. Аккаунт могут забанить — лучше взять запасной</string>
     <string name="qwdtt_vk_signin">Войти в ВК</string>
     <string name="qwdtt_vk_signin_desc">Вход сохраняется в приложении и общий для всех профилей</string>
+    <string name="qwdtt_vk_by_token">По токену</string>
+    <string name="qwdtt_vk_by_token_desc">Вместо входа в ВК. Токен не истекает, его легко заменить</string>
     <string name="qwdtt_vk_signin_done">Вход в ВК выполнен</string>
     <string name="error_vk_anon_blocked">ВК запретил анонимный вход — ядро не умеет входить через аккаунт</string>
     <string name="error_vk_anon_blocked_account">ВК запретил анонимный вход — включите «Аккаунт ВК»</string>
@@ -319,7 +321,7 @@
     <string name="error_creds_service_denied">Подписка истекла</string>
     <string name="error_creds_service_failed">Сервис кредов недоступен</string>
     <string name="qwdtt_creds_service_label">Звонки из подписки</string>
-    <string name="qwdtt_creds_service_desc">Звонки и TURN-креды выдаёт %1$s. Если он недоступен, звонки ниже идут через аккаунт ВК</string>
+    <string name="qwdtt_creds_service_desc">Звонки и креды выдаёт %1$s, а если он недоступен — аккаунт ВК. Аккаунт могут забанить — лучше взять запасной</string>
     <string name="qwdtt_raw_port_label">Порт raw</string>
     <string name="qwdtt_raw_port_desc">Порт -listen-raw на сервере. Если задан, VPN без Xray работает напрямую через ядро, без hev</string>
     <string name="qwdtt_advanced_settings">Расширенные настройки</string>
@@ -329,13 +331,13 @@
     <string name="csqtt_vk_mode_label">Звонки ВК</string>
     <string name="csqtt_vk_mode_hashes">ID звонков</string>
     <string name="csqtt_vk_mode_account">Аккаунт ВК</string>
-    <string name="csqtt_vk_mode_desc">С аккаунтом ядро само создаёт звонок и входит в него от вашего имени — на случай, если ВК не пускает в звонки анонимных гостей</string>
+    <string name="csqtt_vk_mode_desc">С аккаунтом ядро само создаёт звонок и входит в него от вашего имени. Аккаунт могут забанить — лучше взять запасной</string>
     <string name="csqtt_vk_token_label">Токен ВК</string>
     <string name="csqtt_vk_token_get">Получить через вход в ВК</string>
     <string name="csqtt_vk_token_get_desc">Войдите в ВК и разрешите доступ — токен подставится в поле</string>
     <string name="csqtt_vk_token_default">Токен по умолчанию из расширенных настроек</string>
-    <string name="csqtt_vk_token_desc">Токен доступа аккаунта. Можно вставить и весь адрес с access_token=. ВК может заморозить аккаунт, используемый так, — лучше взять запасной</string>
-    <string name="error_csqtt_vk_token_invalid">ВК не принял токен — получите новый</string>
+    <string name="csqtt_vk_token_desc">Можно вставить и весь адрес с access_token=</string>
+    <string name="error_vk_token_invalid">ВК не принял токен — получите новый</string>
     <string name="csqtt_gooby_label">Gooby</string>
     <string name="csqtt_gooby_desc">Экспериментальный обход DPI: при подключении дробит первые запросы TURN и TLS ClientHello на мелкие части. Попробуйте, если TCP/TLS блокируется</string>
     <string name="csqtt_gooby_strategy_label">Стратегия Gooby</string>
@@ -607,7 +609,7 @@
     <string name="vk_signin_other_account">Другой аккаунт</string>
     <string name="vk_signed_in">Вход в ВК выполнен</string>
     <string name="vk_signed_in_desc">Общий для qWDTT и FreeTurn во всех профилях. Нажмите, чтобы выйти или сменить аккаунт</string>
-    <string name="vk_signin_settings_desc">Для qWDTT в режиме «Аккаунт ВК» и FreeTurn. Вход общий для всех профилей</string>
+    <string name="vk_signin_settings_desc">Для qWDTT и FreeTurn, общий для всех профилей. Аккаунт могут забанить — лучше взять запасной</string>
     <string name="vk_sign_out_title">Выйти из ВК?</string>
     <string name="vk_sign_out_desc">qWDTT в режиме «Аккаунт ВК» и FreeTurn не смогут входить в звонки, пока вы снова не войдёте. Токены CSQTT продолжат работать.</string>
     <string name="error_openflux_cups_rooms_gone">Комнаты Cups закрыты</string>
@@ -630,9 +632,9 @@
     <string name="captcha_partial_card_desc">Туннель работает, но не на всех соединениях. Пройдите проверку, чтобы вернуть остальные</string>
     <string name="captcha_card_action">Пройти</string>
     <string name="vk_signin_card_title">Нужен вход в ВК</string>
-    <string name="vk_signin_card_desc">Профиль входит в звонки через аккаунт ВК</string>
+    <string name="vk_signin_card_desc">Профиль входит в звонки через аккаунт ВК. Аккаунт могут забанить — лучше взять запасной</string>
     <string name="vk_token_card_title">Нужен токен ВК</string>
-    <string name="vk_token_card_desc">CSQTT в режиме «Аккаунт ВК» работает по токену</string>
+    <string name="vk_token_card_desc">Профиль работает по токену ВК. Аккаунт могут забанить — лучше взять запасной</string>
     <string name="vk_signin_card_action">Войти</string>
     <string name="vk_prompt_signin_desc">Добавленные профили входят в звонки через аккаунт ВК. Без входа они не подключатся</string>
     <string name="vk_prompt_token_desc">Добавленным профилям CSQTT нужен токен ВК. Без него они не подключатся</string>
@@ -732,7 +734,7 @@
     <string name="default_vk_calls_label">ID звонков по умолчанию</string>
     <string name="default_vk_calls_desc">Для профилей, где ID звонков не указаны. Несколько — через запятую: FreeTurn, qWDTT и CSQTT используют все, Turnable — первый. Подходят и ссылки «https://vk.com/call/join/[ID]»</string>
     <string name="default_vk_token_label">Токен ВК по умолчанию</string>
-    <string name="default_vk_token_desc">Для профилей CSQTT в режиме «Аккаунт ВК», где токен не указан. ВК может заморозить аккаунт, используемый так, — лучше взять запасной</string>
+    <string name="default_vk_token_desc">Для профилей по токену без своего. Аккаунт могут забанить — лучше взять запасной</string>
     <string name="settings_group_kernel_socks5">SOCKS5-параметры ядра</string>
     <string name="xray_settings_group_connection">Подключение</string>
     <string name="local_address_title">Копировать адрес</string>

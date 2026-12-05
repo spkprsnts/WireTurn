@@ -47,11 +47,7 @@ data class CsqttConfig(
             if (vkAccount) profileToken().isNotEmpty() else hashList().isNotEmpty()
 
     /** [vkToken] as the client gets it: the access_token of a pasted redirect, or as is. */
-    fun profileToken(): String {
-        val raw = vkToken.trim()
-        val token = ACCESS_TOKEN_REGEX.find(raw)?.groupValues?.get(1) ?: raw
-        return token.takeIf { it.none(Char::isWhitespace) }.orEmpty()
-    }
+    fun profileToken(): String = cleanVkToken(vkToken)
 
     // Whole call links are fine too - the part after /call/join/ is what counts (as in the
     // official app's stripVkUrl).
@@ -261,6 +257,13 @@ data class CsqttConfig(
             if (host.contains(':') && !host.startsWith('[')) "[$host]" else host
 
         private val ACCESS_TOKEN_REGEX = Regex("""access_token=([^&#\s]+)""")
+
+        /** A VK token as a client sends it: the access_token of a pasted redirect, or as is. */
+        fun cleanVkToken(raw: String): String {
+            val trimmed = raw.trim()
+            val token = ACCESS_TOKEN_REGEX.find(trimmed)?.groupValues?.get(1) ?: trimmed
+            return token.takeIf { it.none(Char::isWhitespace) }.orEmpty()
+        }
 
         private val VK_CALL_PREFIX =
             Regex("""^(?:https?://)?(?:m\.)?vk\.(?:com|ru)/call/join/""", RegexOption.IGNORE_CASE)

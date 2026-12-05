@@ -1,12 +1,18 @@
 package com.wireturn.app.kernel
 
+import com.wireturn.app.CoreServiceState
+import com.wireturn.app.CoreStatus
+import com.wireturn.app.R
 import com.wireturn.app.VkApiJoin
 import com.wireturn.app.VkCallJoin
+import com.wireturn.app.VkCallJoinResult
 import com.wireturn.app.VkTurnCreds
 import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.kernel.QwdttConfig
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -35,6 +41,31 @@ class QwdttKernelTest {
     )
 
     private fun cfg(c: QwdttConfig) = ClientConfig(kernelConfig = KernelConfig.Qwdtt(c))
+
+    // What the kernel asked VkCallJoin for (the token, null: the session), and what it answers.
+    private val joinTokens = mutableListOf<String?>()
+    private var joinResult: VkCallJoinResult = VkCallJoinResult.Failed("test")
+
+    private val logCtx = object : KernelLogContext {
+        override fun getString(resId: Int, vararg args: Any) =
+            if (resId == R.string.error_vk_token_invalid) "token-invalid" else ""
+        override fun updateNotification(text: String) {}
+        override fun isNetworkAvailable() = true
+        override suspend fun getNetworkQuality() = throw UnsupportedOperationException()
+        override suspend fun isNetworkMissingAndHandled() = false
+        override fun launchCaptchaActivityIfForeground(url: String) {}
+        override fun joinVkCall(link: String, token: String?, onResult: (VkCallJoinResult) -> Unit) {
+            joinTokens += token
+            onResult(joinResult)
+        }
+    }
+
+    @After
+    fun tearDown() = CoreServiceState.setStatus(CoreStatus.Idle)
+
+    private fun feed(run: ClientConfig, state: BinaryOutputState, line: String) = runBlocking {
+        QwdttKernel.parseLogLine(line, line.lowercase(), state, logCtx, run)
+    }
 
     @Test
     fun account_runsItsStreamsPerCallLink() {
@@ -78,6 +109,60 @@ class QwdttKernelTest {
         assertTrue(merged.config.vkAccount)
         assertEquals(5, merged.config.accountPerHash)
         assertEquals("new12345", merged.config.vkHashes)
+    }
+
+    @Test
+    fun byToken_staysLocal_andNeverInALink() {
+        val byToken = base.copy(vkAccount = true, vkByToken = true, vkToken = "tok123")
+        assertFalse(byToken.toUri().contains("tok123"))
+        val link = "qwdtt://config?peer=203.0.113.10:56000&hashes=xyz12345&pass=s"
+        val parsed = QwdttConfig.parse(link, current = byToken)!!
+        assertTrue(parsed.vkByToken)
+        assertEquals("tok123", parsed.vkToken)
+
+        val merged = QwdttKernel.mergeSubscriptionUpdate(
+            KernelConfig.Qwdtt(byToken), KernelConfig.Qwdtt(base.copy(vkHashes = "new12345"))
+        ) as KernelConfig.Qwdtt
+        assertTrue(merged.config.vkByToken)
+        assertEquals("tok123", merged.config.vkToken)
+    }
+
+    @Test
+    fun byToken_needsATokenOfItsOwnOrTheSettings() {
+        val byToken = base.copy(vkAccount = true, vkByToken = true)
+        assertEquals(R.string.error_settings_empty, cfg(byToken).getValidationErrorResId())
+        assertNull(cfg(byToken).copy(defaultVkToken = "shared").getValidationErrorResId())
+        // A pasted OAuth redirect counts by its access_token.
+        val pasted = byToken.copy(vkToken = "https://oauth.vk.ru/blank.html#access_token=abc&user_id=1")
+        assertEquals("abc", pasted.profileToken())
+        assertNull(cfg(pasted).getValidationErrorResId())
+        // Not by token, the sign-in is what's used: no token asked for.
+        assertNull(cfg(base.copy(vkAccount = true)).getValidationErrorResId())
+    }
+
+    @Test
+    fun byToken_joinsWithTheToken_andEndsTheRunWhenVkRefusesIt() {
+        val ask = "VK_AUTH_REQUIRED|abcdefgh123"
+        val account = base.copy(vkAccount = true)
+        joinResult = VkCallJoinResult.Joined(VkTurnCreds("u", "p", listOf("turn:a")))
+
+        feed(cfg(account.copy(vkByToken = true, vkToken = "own")).withVkDefaults(), BinaryOutputState(), ask)
+        feed(
+            cfg(account.copy(vkByToken = true)).copy(defaultVkToken = "shared").withVkDefaults(),
+            BinaryOutputState(), ask
+        )
+        feed(cfg(account).copy(defaultVkToken = "shared").withVkDefaults(), BinaryOutputState(), ask)
+        assertEquals(listOf("own", "shared", null), joinTokens)
+
+        CoreServiceState.setStatus(CoreStatus.Connecting)
+        joinResult = VkCallJoinResult.TokenRejected
+        val run = cfg(account.copy(vkByToken = true, vkToken = "own"))
+        val state = BinaryOutputState()
+        assertFalse(feed(run, state, ask))
+        assertTrue(state.vkTokenRejected)
+        assertTrue(feed(run, state, "any line"))
+        assertTrue(state.startupFailed)
+        assertEquals(CoreStatus.Error("token-invalid"), CoreServiceState.status.value)
     }
 
     @Test

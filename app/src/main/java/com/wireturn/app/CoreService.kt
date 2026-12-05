@@ -257,8 +257,8 @@ class CoreService : Service() {
 
         override fun writeToKernel(line: String) = writeKernelStdin(line)
 
-        override fun joinVkCall(link: String, onResult: (VkCallJoinResult) -> Unit) {
-            vkCallJoin.join(link) { result -> serviceScope.launch { onResult(result) } }
+        override fun joinVkCall(link: String, token: String?, onResult: (VkCallJoinResult) -> Unit) {
+            vkCallJoin.join(link, token) { result -> serviceScope.launch { onResult(result) } }
         }
 
         override fun launch(block: suspend () -> Unit) {
