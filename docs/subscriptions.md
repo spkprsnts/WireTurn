@@ -266,6 +266,8 @@ qwdtt://config?peer=1.2.3.4:56000&hashes=abc123def&pass=Sup3rSecret&workers=9&na
 
 Профиль валиден, только если заполнены `peer` и `hashes`, и (для `qwdtt://config`) `pass`/`password`.
 
+**Подписка qWDTT** (JSON официального клиента: `profiles`/`servers` с `peer`, `hashes`, `password`/`pass`, `workers`/`workersPerHash`) принимается и с пустым или отсутствующим `hashes` — как официальный клиент подставляет свои глобальные хеши, WireTurn подставляет при запуске ссылки на звонки по умолчанию из настроек. Так отдаёт профили панель TURNPLUS: TURN-креды у неё приходят из собственного сервиса (`credsUrl`/`credsToken`), который WireTurn не поддерживает.
+
 ### 2.6 `openflux://`
 
 ```

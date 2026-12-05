@@ -127,11 +127,25 @@ class SubscriptionParserTest {
     }
 
     @Test
-    fun qwdttWithoutHashes_isUnusable() {
+    fun qwdttWithoutPassword_isUnusable() {
         assertEquals(
             SubscriptionParser.Result.QwdttUnusable,
-            parser.parse("""{"profiles": [{"peer": "h:1", "pass": "p", "workers": 9}]}""")
+            parser.parse("""{"profiles": [{"peer": "h:1", "hashes": "H", "workers": 9}]}""")
         )
+    }
+
+    // TURNPLUS's panel: no call hashes, TURN credentials from its own service. Kept blank, for the
+    // default call links to fill in (ClientConfig.withVkDefaults).
+    @Test
+    fun qwdttBlankOrMissingHashes_isKeptBlank() {
+        val bundle = parsed(
+            """{"profiles": [
+                {"peer": "h:1", "password": "p", "hashes": "", "workersPerHash": 16, "credsUrl": "https://x", "v": 2},
+                {"peer": "h:2", "pass": "p", "workers": 9}
+            ]}"""
+        )
+        assertEquals(listOf("", ""), bundle.profiles.map { qwdtt(it).vkHashes })
+        assertEquals(16, qwdtt(bundle.profiles[0]).workers)
     }
 
     @Test

@@ -20,7 +20,7 @@ internal class SubscriptionParser(private val gson: Gson) {
     sealed interface Result {
         data class Parsed(val bundle: ProfileBundle) : Result
 
-        /** A qWDTT subscription none of whose entries WireTurn can run (no hashes or password). */
+        /** A qWDTT subscription none of whose entries WireTurn can run (no peer or password). */
         data object QwdttUnusable : Result
         data object Unrecognized : Result
     }
@@ -216,8 +216,9 @@ internal class SubscriptionParser(private val gson: Gson) {
      * "workers", "pass", "dk", ...}), not WireTurn's kernelConfig wrapper, so it isn't left to Gson.
      *
      * Null when the content isn't that shape. A bundle with no profiles when it is, but no entry
-     * is usable here: the official client fills a blank "hashes" from its global hashes setting,
-     * WireTurn has none, so such an entry can't run.
+     * is usable here. A blank or missing "hashes" is kept blank: the official client fills it from
+     * its global hashes setting, WireTurn from its default call links (ClientConfig.withVkDefaults)
+     * - TURNPLUS's panel sends such entries, with TURN credentials from its own service instead.
      *
      * [base64Decoded] is the body decoded as base64 - only asked for when it isn't JSON as is.
      */
@@ -272,7 +273,7 @@ internal class SubscriptionParser(private val gson: Gson) {
 
         val profiles = qwdttEntries.mapNotNull { obj ->
             val rawPeer = string(obj, "peer") ?: return@mapNotNull null
-            val hashes = string(obj, "hashes", "vkHashes") ?: return@mapNotNull null
+            val hashes = string(obj, "hashes", "vkHashes").orEmpty()
             val password = string(obj, "password", "pass") ?: return@mapNotNull null
             val config = QwdttConfig(
                 peer = QwdttConfig.peerWithPort(rawPeer),

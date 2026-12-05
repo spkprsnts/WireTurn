@@ -994,7 +994,7 @@ class ProfileManager(
                         val bundle = when (val parsed = subscriptionParser.parse(content)) {
                             is SubscriptionParser.Result.Parsed -> parsed.bundle
                             SubscriptionParser.Result.QwdttUnusable -> {
-                                com.wireturn.app.AppLogsState.addLog("Subscription Error ($logLabel): qWDTT profiles without hashes or password")
+                                com.wireturn.app.AppLogsState.addLog("Subscription Error ($logLabel): qWDTT profiles without peer or password")
                                 null
                             }
 
