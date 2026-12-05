@@ -301,7 +301,7 @@ fun AppExceptionsScreen(
     val appsImportedFormat = stringResource(R.string.apps_imported_count)
     val listCopiedMsg = stringResource(R.string.list_copied)
 
-    val onImportFromClipboard = {
+    val onImportFromClipboard: () -> Unit = {
         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
         scope.launch {
             val clipData = clipboard.getClipEntry()?.clipData
@@ -338,7 +338,7 @@ fun AppExceptionsScreen(
         }
     }
 
-    val onExportToClipboard = {
+    val onExportToClipboard: () -> Unit = {
         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
         val text = excludedApps.joinToString("\n")
         scope.launch {

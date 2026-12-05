@@ -127,7 +127,7 @@ class XrayLinkTester(private val context: Context) {
             // Its log (stderr) only matters if something goes wrong - drained so it can't block.
             val stderr = StringBuilder()
             val stderrReader = Thread {
-                runCatching {
+                val _ = runCatching {
                     process.errorStream.bufferedReader()
                         .forEachLine { if (stderr.length < 4000) stderr.appendLine(it) }
                 }

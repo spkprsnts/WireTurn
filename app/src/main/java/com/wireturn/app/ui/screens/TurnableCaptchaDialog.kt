@@ -78,7 +78,7 @@ fun TurnableCaptchaDialog(
         // The page is about to open: Turnable then gives at least 5 more minutes (/ping) - what
         // the script itself would do through the manager's request API.
         withContext(Dispatchers.IO) {
-            runCatching { httpGet(userScriptUrl.substringBeforeLast('/') + "/ping") }
+            val _ = runCatching { httpGet(userScriptUrl.substringBeforeLast('/') + "/ping") }
         }
     }
 

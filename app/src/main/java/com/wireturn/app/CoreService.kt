@@ -1283,7 +1283,7 @@ class CoreService : Service() {
     }
 
     private fun unregisterScreenReceiver() {
-        screenReceiver?.let { runCatching { unregisterReceiver(it) } }
+        screenReceiver?.let { val _ = runCatching { unregisterReceiver(it) } }
         screenReceiver = null
     }
 

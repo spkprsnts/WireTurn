@@ -349,7 +349,7 @@ object OpenFluxKernel : Kernel {
             return
         }
         // Three fields are a valid file to the gate (dialgate.go's adopt: n >= 3), with no TAT.
-        runCatching { file.writeText(fields.take(3).joinToString(" ") + "\n") }
+        val _ = runCatching { file.writeText(fields.take(3).joinToString(" ") + "\n") }
     }
 
     override fun buildCommand(ctx: KernelCommandContext, cfg: ClientConfig): List<String> {

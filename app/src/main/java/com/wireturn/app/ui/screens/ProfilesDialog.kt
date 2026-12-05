@@ -1883,7 +1883,7 @@ private fun SubscriptionHeaderRow(
                                             onClick = {
                                                 showMenu = false
                                                 // No app for the link (e.g. tg:// without Telegram) - nothing to open.
-                                                runCatching { uriHandler.openUri(link) }
+                                                val _ = runCatching { uriHandler.openUri(link) }
                                             },
                                             text = { Text(stringResource(labelRes)) },
                                             shape = MenuDefaults.itemShape(
