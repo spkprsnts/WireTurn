@@ -11,7 +11,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,7 +28,7 @@ class SubscriptionParserTest {
     private fun parsed(content: String): ProfileBundle =
         when (val result = parser.parse(content)) {
             is SubscriptionParser.Result.Parsed -> result.bundle
-            else -> fail("expected a parsed bundle, got $result") as Nothing
+            else -> throw AssertionError("expected a parsed bundle, got $result")
         }
 
     private fun qwdtt(profile: Profile): QwdttConfig = (profile.kernelConfig as KernelConfig.Qwdtt).config

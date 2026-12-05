@@ -2,7 +2,6 @@ package com.wireturn.app.data.kernel
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -10,7 +9,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class QwdttConfigTest {
 
-    private fun parse(link: String): QwdttConfig = QwdttConfig.parse(link) ?: fail("not parsed: $link") as Nothing
+    private fun parse(link: String): QwdttConfig = QwdttConfig.parse(link) ?: throw AssertionError("not parsed: $link")
 
     @Test
     fun qwdttLink() {
