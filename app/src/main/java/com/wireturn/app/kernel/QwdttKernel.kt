@@ -13,6 +13,7 @@ import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.KernelVariant
 import com.wireturn.app.data.kernel.QwdttConfig
+import com.wireturn.app.data.kernel.VkMode
 import com.wireturn.app.ui.activities.kernel.QwdttConfigActivity
 import org.json.JSONArray
 import org.json.JSONObject
@@ -280,6 +281,14 @@ object QwdttKernel : Kernel {
             return true
         }
 
+        // On a credentials service: a renewal it couldn't give - a restart, not an error: its start
+        // fetches the calls again, or goes on in the profile's own mode (prepare). The watchdog's
+        // restart, the run having been up.
+        if (state.credsServiceRestart) {
+            AppLogsState.addLog("qWDTT: restarting without the credentials service's renewal")
+            return true
+        }
+
         // Account mode: a call join found the WebView signed out of VK, or VK refused the token -
         // every other join would too, so the run ends here instead of the core asking again and again.
         if (state.vkSignInNeeded || state.vkTokenRejected) {
@@ -317,23 +326,31 @@ object QwdttKernel : Kernel {
                 state.startupEmitted = true
             }
             // From the profile's credentials service - off the output loop, a renewal waits on the
-            // network; failing that, joined as the VK account if signed in to it (the profile never
-            // asked for that), else this ask given up - the core asks again.
+            // network. Unreachable, the profile's own mode, as a start would go on (prepare): joined
+            // as the VK account in place, keeping the run; any other mode - or the service no longer
+            // offering this call - is a restart (credsServiceRestart). Asked when the credentials
+            // are near their end (TurnCredsService.EXPIRY_MARGIN_MS): the run has little left anyway.
             val o = (cfg.kernelConfig as KernelConfig.Qwdtt).config
             if (o.hasCredsService()) ctx.launch {
-                val answer = try {
-                    credsServiceAnswer(o, ctx.appUserAgent, link)
+                val calls = try {
+                    TurnCredsService.credentials(o.credsUrl, o.credsToken, ctx.appUserAgent)
                 } catch (_: TurnCredsService.DeniedException) {
                     AppLogsState.addLog("qWDTT: the credentials service refused the subscription")
                     state.credsServiceDenied = true
                     ctx.writeToKernel(TURN_CREDS_CANCELLED)
                     return@launch
+                } catch (e: java.io.IOException) {
+                    AppLogsState.addLog("qWDTT: couldn't renew credentials from the service: ${e.message}")
+                    null
                 }
+                val creds = calls?.get(link)
                 when {
-                    answer != null -> ctx.writeToKernel(answer)
-                    canJoinAsVkAccount(o, ctx.vkSignedIn) -> joinAsVkAccount(ctx, state, link, o)
+                    creds != null -> ctx.writeToKernel(turnCredsLine(link, creds))
+                    calls == null && o.vkMode() == VkMode.ACCOUNT && canJoinAsVkAccount(o, ctx.vkSignedIn) ->
+                        joinAsVkAccount(ctx, state, link, o)
                     else -> {
-                        AppLogsState.addLog("qWDTT: no VK sign-in or token - no way into this call for now")
+                        if (calls != null) AppLogsState.addLog("qWDTT: the credentials service no longer offers this call")
+                        state.credsServiceRestart = true
                         ctx.writeToKernel(TURN_CREDS_CANCELLED)
                     }
                 }
@@ -537,24 +554,6 @@ object QwdttKernel : Kernel {
                 }
             }
         }
-    }
-
-    // A call's credentials from the profile's service - fetched again once the cached ones expire.
-    // Null when it can't give them (unreachable, or the call no longer among its own). Throws
-    // TurnCredsService.DeniedException: the subscription refused.
-    private suspend fun credsServiceAnswer(o: QwdttConfig, userAgent: String, link: String): String? {
-        val calls = try {
-            TurnCredsService.credentials(o.credsUrl, o.credsToken, userAgent)
-        } catch (e: java.io.IOException) {
-            if (e is TurnCredsService.DeniedException) throw e
-            AppLogsState.addLog("qWDTT: couldn't renew credentials from the service: ${e.message}")
-            return null
-        }
-        val creds = calls[link] ?: run {
-            AppLogsState.addLog("qWDTT: the credentials service no longer offers this call")
-            return null
-        }
-        return turnCredsLine(link, creds)
     }
 
     // go_client's periodic "[СТАТИСТИКА] Активных: N | ..." line - a fallback Connected signal

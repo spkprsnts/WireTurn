@@ -1,10 +1,14 @@
 package com.wireturn.app.kernel
 
+import com.wireturn.app.CoreServiceState
+import com.wireturn.app.CoreStatus
+import com.wireturn.app.VkCallJoinResult
 import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.kernel.QwdttConfig
 import com.wireturn.app.data.kernel.VkMode
 import com.wireturn.app.data.vkSignInNeed
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,6 +23,9 @@ import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 class TurnCredsServiceTest {
+
+    @After
+    fun tearDown() = CoreServiceState.setStatus(CoreStatus.Idle)
 
     @Test
     fun answer_givesEachCallsCredentials_andExpiresBeforeTheFirstOne() {
@@ -140,5 +147,50 @@ class TurnCredsServiceTest {
     @Test
     fun unreachableService_withoutCalls_isAnError() = runBlocking {
         assertNoRun(profile("e").withVkMode(VkMode.ANONYMOUS))
+    }
+
+    private class RenewalCtx(override val vkSignedIn: Boolean) : KernelLogContext {
+        val written = mutableListOf<String>()
+        val joined = mutableListOf<String>()
+        override fun getString(resId: Int, vararg args: Any) = ""
+        override fun updateNotification(text: String) {}
+        override fun isNetworkAvailable() = true
+        override suspend fun getNetworkQuality() = throw UnsupportedOperationException()
+        override suspend fun isNetworkMissingAndHandled() = false
+        override fun launchCaptchaActivityIfForeground(url: String) {}
+        override fun writeToKernel(line: String) { written += line }
+        override fun joinVkCall(link: String, token: String?, onResult: (VkCallJoinResult) -> Unit) {
+            joined += link
+        }
+    }
+
+    private fun renew(profile: QwdttConfig, logCtx: RenewalCtx, state: BinaryOutputState): Boolean = runBlocking {
+        val run = ClientConfig(kernelConfig = KernelConfig.Qwdtt(profile.copy(vkHashes = "call1")))
+        QwdttKernel.parseLogLine("VK_AUTH_REQUIRED|call1", "vk_auth_required|call1", state, logCtx, run)
+        QwdttKernel.parseLogLine("[СТАТИСТИКА] Активных: 1", "[статистика] активных: 1", state, logCtx, run)
+    }
+
+    // Unreachable mid-run: the profile's own mode - a restart into it (prepare), or the VK account
+    // joined in place, the run kept.
+    @Test
+    fun unreachableOnARenewal_restartsIntoTheOwnMode() {
+        for (mode in listOf(VkMode.TEAMS, VkMode.ANONYMOUS, VkMode.ACCOUNT)) {
+            val logCtx = RenewalCtx(vkSignedIn = mode != VkMode.ACCOUNT)
+            val state = BinaryOutputState()
+            assertTrue(renew(profile("f-$mode").withVkMode(mode), logCtx, state))
+            assertTrue(state.credsServiceRestart)
+            assertFalse(state.startupFailed)
+            assertEquals(listOf("TURN_CREDS|error:cancelled"), logCtx.written)
+            assertTrue(logCtx.joined.isEmpty())
+        }
+    }
+
+    @Test
+    fun unreachableOnARenewal_accountMode_joinsInPlace() {
+        val logCtx = RenewalCtx(vkSignedIn = true)
+        val state = BinaryOutputState()
+        assertFalse(renew(profile("g").withVkMode(VkMode.ACCOUNT), logCtx, state))
+        assertFalse(state.credsServiceRestart)
+        assertEquals(listOf("call1"), logCtx.joined)
     }
 }

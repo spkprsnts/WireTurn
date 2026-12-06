@@ -179,6 +179,11 @@ class BinaryOutputState {
     @Volatile
     var credsServiceDenied = false
 
+    // qWDTT on a credentials service: a renewal it couldn't give - the run is restarted on the next
+    // line, its start (QwdttKernel.prepare) then going on as the profile without the service.
+    @Volatile
+    var credsServiceRestart = false
+
     // "Give up after N repeats" counters for failure patterns that keep recurring without ever
     // surfacing a terminal error on their own (e.g. a transport that reconnects forever with its
     // own backoff and never logs giving up). Each window must stay comfortably above that
