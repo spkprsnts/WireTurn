@@ -16,6 +16,7 @@ import com.wireturn.app.data.kernel.OlcrtcConfig
 import com.wireturn.app.data.kernel.OpenFluxConfig
 import com.wireturn.app.data.kernel.QwdttConfig
 import com.wireturn.app.data.kernel.TurnableConfig
+import com.wireturn.app.data.kernel.VkMode
 import com.wireturn.app.data.kernel.WebdavConfig
 import com.wireturn.app.data.kernel.XrayLinkConfig
 import com.wireturn.app.ui.ValidatorUtils
@@ -370,10 +371,12 @@ data class ClientConfig(
                     )
                 ) else k
 
-            // One on a credentials service gets its calls from there (QwdttKernel.prepare) - these
-            // are what it joins as the VK account when the service can't be reached.
+            // Not VK Teams, which starts calls of its own. On a credentials service these are for its
+            // own mode, the one it runs in when the service can't be reached (QwdttKernel.prepare).
             is KernelConfig.Qwdtt ->
-                if (k.config.vkHashes.isBlank()) KernelConfig.Qwdtt(k.config.copy(vkHashes = all)) else k
+                if (k.config.vkHashes.isBlank() && k.config.vkMode() != VkMode.TEAMS) {
+                    KernelConfig.Qwdtt(k.config.copy(vkHashes = all))
+                } else k
 
             is KernelConfig.Csqtt ->
                 if (k.config.vkHashes.isBlank()) KernelConfig.Csqtt(k.config.copy(vkHashes = all)) else k

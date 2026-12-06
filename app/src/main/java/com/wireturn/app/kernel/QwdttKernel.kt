@@ -113,9 +113,10 @@ object QwdttKernel : Kernel {
 
     // A profile on a credentials service (QwdttConfig.credsUrl): its calls are the service's, run
     // in account mode - fetched before each start, so a restart picks up calls the service changed.
-    // Unreachable (a network letting only some sites through, where VK still is), the run joins
-    // calls as the app's VK account instead: the profile's own call IDs or the default ones
-    // (withVkDefaults), else the ones the service last gave.
+    // Unreachable (a network letting only some sites through), the run goes on as if the profile
+    // had no service: in its own mode (VkMode), with its own call IDs or the default ones
+    // (withVkDefaults), else the ones the service last gave. A refused subscription still ends the
+    // start: the server's password goes with it.
     override suspend fun prepare(ctx: KernelCommandContext, cfg: ClientConfig): ClientConfig {
         val o = (cfg.kernelConfig as KernelConfig.Qwdtt).config
         if (!o.hasCredsService()) return cfg
@@ -129,24 +130,20 @@ object QwdttKernel : Kernel {
             null
         }
         val run = if (calls != null) o.copy(vkHashes = calls.keys.joinToString(",")) else {
-            val fallbackCalls = o.vkHashes.ifBlank {
-                TurnCredsService.knownCalls(o.credsUrl, o.credsToken).orEmpty().joinToString(",")
+            val own = o.copy(credsUrl = "", credsToken = "").let { own ->
+                if (own.usesVkTeams() || own.vkHashes.isNotBlank()) own
+                else own.copy(
+                    vkHashes = TurnCredsService.knownCalls(o.credsUrl, o.credsToken).orEmpty().joinToString(",")
+                )
             }
-            // Only signed in (or with a token, by token): the profile never asked for a VK sign-in
-            // (vkSignInNeed), a run that ended on one would blame the wrong thing.
-            if (fallbackCalls.isBlank() || !canJoinAsVkAccount(o, ctx.vkCookies.isNotBlank())) {
+            // VK Teams needs nothing; the calls need IDs, and joined as the VK account a sign-in (or
+            // a token) - the profile never asked for one (vkSignInNeed), a run that ended on it
+            // would blame the wrong thing.
+            if (!own.isValid() || (own.joinsAsVkAccount() && !canJoinAsVkAccount(own, ctx.vkCookies.isNotBlank()))) {
                 throw KernelPrepareException(R.string.error_creds_service_failed, retryable = true)
             }
-            AppLogsState.addLog("qWDTT: joining the calls as the VK account instead")
-            // Without the service in what runs: the core's asks go to the account (joinVkCall) -
-            // not to VK Teams, which the profile's own mode may be once the service is out of it.
-            o.copy(
-                vkHashes = fallbackCalls,
-                vkAccount = true,
-                vkTeams = false,
-                credsUrl = "",
-                credsToken = ""
-            )
+            AppLogsState.addLog("qWDTT: going on without the service, in the profile's own mode (${own.vkMode().name.lowercase()})")
+            own
         }
         return cfg.copy(kernelConfig = KernelConfig.Qwdtt(run))
     }

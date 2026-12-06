@@ -388,9 +388,9 @@
     <string name="error_vk_anon_blocked_account">VK blocked anonymous join - turn on \"VK account\"</string>
     <string name="error_vk_signin_needed">Sign in to VK in the profile</string>
     <string name="error_creds_service_denied">Subscription expired</string>
-    <string name="error_creds_service_failed">Credentials service unavailable</string>
     <string name="qwdtt_creds_service_label">Calls from the subscription</string>
-    <string name="qwdtt_creds_service_desc">Calls and credentials come from %1$s. If it\'s unreachable, from your VK account. VK may ban the account - better use a spare one</string>
+    <string name="qwdtt_creds_service_desc">Calls and credentials come from %1$s. If it\'s unreachable, the mode below is used</string>
+    <string name="error_creds_service_failed">Credentials service unavailable</string>
     <string name="qwdtt_raw_port_label">Raw port</string>
     <string name="qwdtt_raw_port_desc">The server\'s -listen-raw port. When set, VPN without Xray runs straight through the kernel, without hev</string>
     <string name="qwdtt_advanced_settings">Advanced Settings</string>

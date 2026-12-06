@@ -3,6 +3,7 @@ package com.wireturn.app.kernel
 import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.kernel.QwdttConfig
+import com.wireturn.app.data.kernel.VkMode
 import com.wireturn.app.data.vkSignInNeed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -81,45 +82,63 @@ class TurnCredsServiceTest {
         val profile = profile("a")
         assertTrue(profile.isValid())
         assertFalse(profile.copy(credsToken = "").isValid())
-        // The default calls still go in - the fallback's.
+        // The default calls are its own mode's, for when the service can't be reached.
         val cfg = ClientConfig(kernelConfig = KernelConfig.Qwdtt(profile), defaultVkCalls = "defaultCall")
         assertEquals("defaultCall", (cfg.withVkDefaults().kernelConfig as KernelConfig.Qwdtt).config.vkHashes)
+        val teams = cfg.copy(kernelConfig = KernelConfig.Qwdtt(profile.withVkMode(VkMode.TEAMS)))
+        assertEquals("", (teams.withVkDefaults().kernelConfig as KernelConfig.Qwdtt).config.vkHashes)
         assertNull(cfg.vkSignInNeed(signedIn = false))
     }
 
+    private suspend fun unreachable(profile: QwdttConfig, signedIn: Boolean = true): QwdttConfig =
+        (QwdttKernel.prepare(ctx(signedIn), ClientConfig(kernelConfig = KernelConfig.Qwdtt(profile)))
+            .kernelConfig as KernelConfig.Qwdtt).config
+
+    private suspend fun assertNoRun(profile: QwdttConfig, signedIn: Boolean = true) {
+        try {
+            unreachable(profile, signedIn)
+            fail("ran without the service")
+        } catch (e: KernelPrepareException) {
+            assertTrue(e.retryable)
+        }
+    }
+
+    // Unreachable at a start: the profile's own mode, as if it had no service.
     @Test
-    fun unreachableService_joinsTheCallsAsTheVkAccount() = runBlocking {
-        // In VK Teams too: the service gave the calls, not its guests.
-        val cfg = ClientConfig(kernelConfig = KernelConfig.Qwdtt(profile("b").copy(vkHashes = "own", vkTeams = true)))
-        val run = (QwdttKernel.prepare(ctx, cfg).kernelConfig as KernelConfig.Qwdtt).config
-        assertEquals("own", run.vkHashes)
-        assertTrue(run.vkAccount)
-        assertTrue(run.accountMode())
-        assertFalse(run.usesVkTeams())
+    fun unreachableService_vkTeamsProfile_runsItsGuests() = runBlocking {
+        for (signedIn in listOf(true, false)) {
+            val run = unreachable(profile("b").withVkMode(VkMode.TEAMS), signedIn)
+            assertFalse(run.hasCredsService())
+            assertTrue(run.usesVkTeams())
+            assertTrue(QwdttKernel.initialStdin(ctx, ClientConfig(kernelConfig = KernelConfig.Qwdtt(run))).isEmpty())
+            val cmd = QwdttKernel.buildCommand(ctx, ClientConfig(kernelConfig = KernelConfig.Qwdtt(run)))
+            assertEquals("teams", cmd[cmd.indexOf("-vk-auth") + 1])
+        }
+    }
+
+    @Test
+    fun unreachableService_anonymousProfile_joinsItsCalls() = runBlocking {
+        val run = unreachable(profile("c").withVkMode(VkMode.ANONYMOUS).copy(vkHashes = "own"), signedIn = false)
         assertFalse(run.hasCredsService())
-        assertTrue(QwdttKernel.initialStdin(ctx, cfg).isEmpty())
+        assertFalse(run.accountMode())
+        assertEquals("own", run.vkHashes)
+        val cmd = QwdttKernel.buildCommand(ctx, ClientConfig(kernelConfig = KernelConfig.Qwdtt(run)))
+        assertEquals("own", cmd[cmd.indexOf("-vk") + 1])
+        assertFalse("-vk-auth" in cmd)
     }
 
     @Test
-    fun unreachableService_withNoCallsToFallBackOn_isARetryableError() = runBlocking {
-        val cfg = ClientConfig(kernelConfig = KernelConfig.Qwdtt(profile("c")))
-        try {
-            QwdttKernel.prepare(ctx, cfg)
-            fail("expected KernelPrepareException")
-        } catch (e: KernelPrepareException) {
-            assertTrue(e.retryable)
-        }
+    fun unreachableService_accountProfile_needsTheSignIn() = runBlocking {
+        val profile = profile("d").withVkMode(VkMode.ACCOUNT).copy(vkHashes = "own")
+        val run = unreachable(profile, signedIn = true)
+        assertFalse(run.hasCredsService())
+        assertTrue(run.joinsAsVkAccount())
+        assertEquals("own", run.vkHashes)
+        assertNoRun(profile, signedIn = false)
     }
 
-    // The profile never asked for a VK sign-in: signed out, no fallback to end on "sign in".
     @Test
-    fun unreachableService_signedOutOfVk_isARetryableError() = runBlocking {
-        val cfg = ClientConfig(kernelConfig = KernelConfig.Qwdtt(profile("d").copy(vkHashes = "own")))
-        try {
-            QwdttKernel.prepare(ctx(signedIn = false), cfg)
-            fail("expected KernelPrepareException")
-        } catch (e: KernelPrepareException) {
-            assertTrue(e.retryable)
-        }
+    fun unreachableService_withoutCalls_isAnError() = runBlocking {
+        assertNoRun(profile("e").withVkMode(VkMode.ANONYMOUS))
     }
 }

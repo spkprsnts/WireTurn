@@ -352,9 +352,9 @@ fun QwdttConfigScreen(
                         supportingText = stringResource(R.string.qwdtt_peer_desc)
                     )
                 }
-                // A subscription's credentials service gives the calls (QwdttConfig.credsUrl):
-                // no mode to pick. The call IDs and the VK sign-in below are its fallback, for
-                // when the service can't be reached (QwdttKernel.prepare).
+                // A subscription's credentials service gives the calls (QwdttConfig.credsUrl); when it
+                // can't be reached at a start, the mode below runs as if there were none
+                // (QwdttKernel.prepare). The VK sign-in answers a renewal it can't give mid-run.
                 if (config.hasCredsService()) SectionItem {
                     LabelGroup(
                         label = stringResource(R.string.qwdtt_creds_service_label),
@@ -363,7 +363,8 @@ fun QwdttConfigScreen(
                             config.credsUrl.toUri().host.orEmpty().redact(isPrivacyActive)
                         )
                     )
-                } else SectionItem {
+                }
+                SectionItem {
                     // The button group's items aren't composable: their labels, read here.
                     val labels = mapOf(
                         VkMode.TEAMS to stringResource(R.string.qwdtt_vk_mode_teams),
@@ -387,8 +388,9 @@ fun QwdttConfigScreen(
                         }
                     }
                 }
-                // VK Teams starts calls of its own: no call IDs to give.
-                if (!config.usesVkTeams()) SectionItem {
+                // VK Teams starts calls of its own: no call IDs. A credentials service gives them,
+                // these are its profile's calls for when it can't be reached.
+                if (config.vkMode() != VkMode.TEAMS) SectionItem {
                     TextFieldRow(
                         label = stringResource(R.string.qwdtt_hashes_label),
                         value = config.vkHashes.redact(isPrivacyActive),

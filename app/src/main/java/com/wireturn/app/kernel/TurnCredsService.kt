@@ -39,7 +39,7 @@ object TurnCredsService {
     }
 
     // Kept past expiry, replaced only by a fetch that succeeds: its calls are also what a run joins
-    // as the VK account when the service can't be reached (knownCalls). In memory only.
+    // when the service can't be reached and the profile has none of its own (knownCalls). In memory only.
     private val cache = ConcurrentHashMap<String, Fetched>()
     private val mutex = Mutex()
 
@@ -58,7 +58,7 @@ object TurnCredsService {
     private const val DEFAULT_LIFETIME_MS = 10 * 60_000L
 
     // Short: an unreachable service (a network that lets only some sites through) falls back to
-    // the VK account, and a start waits this long for it.
+    // the profile's own mode, and a start waits this long for it.
     private const val CONNECT_TIMEOUT_MS = 8_000
     private const val READ_TIMEOUT_MS = 10_000
 

@@ -338,9 +338,9 @@
     <string name="error_vk_anon_blocked_account">ВК запретил анонимный вход — включите «Аккаунт ВК»</string>
     <string name="error_vk_signin_needed">Войдите в ВК в настройках профиля</string>
     <string name="error_creds_service_denied">Подписка истекла</string>
-    <string name="error_creds_service_failed">Сервис кредов недоступен</string>
     <string name="qwdtt_creds_service_label">Звонки из подписки</string>
-    <string name="qwdtt_creds_service_desc">Звонки и креды выдаёт %1$s, а если он недоступен — аккаунт ВК. Аккаунт могут забанить — лучше взять запасной</string>
+    <string name="qwdtt_creds_service_desc">Звонки и креды выдаёт %1$s, а если он недоступен — работает режим ниже</string>
+    <string name="error_creds_service_failed">Сервис кредов недоступен</string>
     <string name="qwdtt_raw_port_label">Порт raw</string>
     <string name="qwdtt_raw_port_desc">Порт -listen-raw на сервере. Если задан, VPN без Xray работает напрямую через ядро, без hev</string>
     <string name="qwdtt_advanced_settings">Расширенные настройки</string>
