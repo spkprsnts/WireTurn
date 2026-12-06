@@ -21,7 +21,7 @@
 	url = https://github.com/SpaceNeuroX/proxy-turn-vk-android.git
 [submodule "external/openflux"]
 	path = external/openflux
-	url = https://github.com/p1neappleXpress/OpenFlux.git
+	url = https://github.com/OpenFluxTeam/OpenFlux.git
 [submodule "external/csqtt"]
 	path = external/csqtt
 	url = https://github.com/Afteroid/csqttr.git

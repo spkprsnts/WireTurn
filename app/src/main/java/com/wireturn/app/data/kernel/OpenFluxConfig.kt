@@ -48,8 +48,8 @@ data class OpenFluxConfig(
     // exit-node that hasn't been updated past that point yet. False keeps the new default.
     @SerializedName("legacy_codec") val legacyCodec: Boolean = false,
     // Explicit encryption context (--session-context), the salt the keys are derived from along
-    // with the secret. Blank uses 0.17+'s fixed default. Explicit contexts from links and
-    // migrated profiles must reach the core unchanged, even when they equal the document URL.
+    // with the secret. Blank = the core's own rule, see [derivedContext]. Explicit contexts from
+    // links and migrated profiles must reach the core unchanged, even when they equal that rule.
     @SerializedName("session_context") val sessionContext: String = "",
     // The mode without a server (`--mode=stream`, share.ModeStream): the exit is a PHP node on
     // ordinary web hosting (deploy/phpbox), reached over one cups.online room or Mail.ru document,
@@ -57,7 +57,7 @@ data class OpenFluxConfig(
     // own - encryptionKey/legacyCodec/sessionContext are kept but don't apply while it's on.
     @SerializedName("stream_mode") val streamMode: Boolean = false,
     // Missing in pre-0.17 WireTurn JSON. The adapter pins its old implicit context on read;
-    // new profiles and subsequent saves use version 1 and the core's fixed default.
+    // new profiles and subsequent saves use version 1 and the core's own rule.
     @SerializedName("context_version") val contextVersion: Int = 1
 ) {
     /** Stream mode as it actually runs: only the carriers a PHP exit has (see [STREAM_TRANSPORTS]). */
@@ -102,8 +102,8 @@ data class OpenFluxConfig(
         streamMode = (streamMode as Any?) == true
     )
 
-    /** OpenFlux 0.17+ uses one default, independent of the carrier URL. */
-    val derivedContext: String get() = CONTEXT_PLACEHOLDER
+    /** The context the core derives on its own for this profile - see [defaultContext]. */
+    val derivedContext: String get() = defaultContext(transport, url)
 
     /** Explicit values are never elided: the same context is used for launch and sharing. */
     val effectiveSessionContext: String?
@@ -174,8 +174,22 @@ data class OpenFluxConfig(
     companion object {
         const val V1_PREFIX = "openflux://v1/"
 
-        // The core's fixed default encryption context since 0.17.
+        // The core's --url default, and the context of a channel with nothing to name it.
         const val CONTEXT_PLACEHOLDER = "http://#"
+
+        /**
+         * The context the core derives for a single-transport client with no explicit one
+         * (external/openflux transport/kdfcontext.go, KDFContexts, OpenFluxTeam 0.18): the
+         * document URL, except where it can't name the channel - a cupsonline or avito room list
+         * (its exit creates the rooms, so it can't know it beforehand) and MAX, with none. The
+         * p1neappleXpress 0.17 line pinned the placeholder instead; each side tries the other's
+         * as an alternate, so the two still meet, only after a few seconds.
+         */
+        fun defaultContext(transport: String, url: String): String = when {
+            transport == "cupsonline" || transport == "avito" || transport == "oneme" -> CONTEXT_PLACEHOLDER
+            url.isBlank() -> CONTEXT_PLACEHOLDER
+            else -> url
+        }
 
         /**
          * The pre-0.17 encryption context, used only for old JSON and legacy link formats:

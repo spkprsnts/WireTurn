@@ -27,6 +27,21 @@ class OpenFluxKernelTest {
     @After
     fun tearDown() = CoreServiceState.setStatus(CoreStatus.Idle)
 
+    // OpenFluxTeam 0.18's KDFContexts: the document URL, or the placeholder where it can't name
+    // the channel - and a blank field shares what the core derives, as its own share.Make does.
+    @Test
+    fun blankContext_isTheCoresRule_andGoesIntoTheLink() {
+        val doc = "https://disk.yandex.ru/i/abc"
+        assertEquals(doc, OpenFluxConfig(transport = "yandex", url = doc).derivedContext)
+        for (t in listOf("cupsonline", "avito", "oneme")) {
+            assertEquals(OpenFluxConfig.CONTEXT_PLACEHOLDER, OpenFluxConfig(transport = t, url = doc).derivedContext)
+        }
+        assertEquals(OpenFluxConfig.CONTEXT_PLACEHOLDER, OpenFluxConfig(transport = "mailru").derivedContext)
+
+        val shared = OpenFluxConfig(transport = "yandex", url = doc, encryptionKey = "k".repeat(16)).toUri()
+        assertEquals(doc, OpenFluxConfig.parse(shared)!!.sessionContext)
+    }
+
     private fun feed(transport: String, vararg lines: String) = runBlocking {
         val cfg = ClientConfig(kernelConfig = KernelConfig.OpenFlux(OpenFluxConfig(transport = transport)))
         val state = BinaryOutputState()
