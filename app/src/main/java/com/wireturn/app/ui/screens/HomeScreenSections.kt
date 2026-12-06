@@ -41,7 +41,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -620,10 +619,7 @@ internal fun DeepLinkImportDialogs(
                         enabled = !isImportingDeepLink
                     ) {
                         if (isImportingDeepLink) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp
-                            )
+                            LoadingIndicator(modifier = Modifier.size(24.dp))
                             Spacer(Modifier.width(8.dp))
                         }
                         Text(stringResource(R.string.btn_add))
@@ -697,10 +693,7 @@ internal fun DeepLinkImportDialogs(
                             enabled = !isImportingDeepLink
                         ) {
                             if (isImportingDeepLink) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp
-                                )
+                                LoadingIndicator(modifier = Modifier.size(24.dp))
                                 Spacer(Modifier.width(8.dp))
                             }
                             Text(stringResource(R.string.btn_add))

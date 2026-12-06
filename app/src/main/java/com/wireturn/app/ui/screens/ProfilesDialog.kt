@@ -1,5 +1,6 @@
 @file:OptIn(
     androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
     androidx.compose.foundation.ExperimentalFoundationApi::class
 )
 
@@ -1730,9 +1731,8 @@ private fun SubscriptionHeaderRow(
                             if (isAnyChildSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
                         IconButton(onClick = onUpdate, enabled = !isUpdating) {
                             if (isUpdating) {
-                                androidx.compose.material3.CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
+                                androidx.compose.material3.LoadingIndicator(
+                                    modifier = Modifier.size(24.dp),
                                     color = if (isAnyChildSelected) MaterialTheme.colorScheme.onSecondaryContainer
                                     else MaterialTheme.colorScheme.primary
                                 )
