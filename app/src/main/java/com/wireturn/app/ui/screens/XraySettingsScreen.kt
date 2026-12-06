@@ -580,7 +580,7 @@ fun XraySettingsScreen(
                     }
                 }
 
-                if (offerFullGeo) {
+                ExpandableSection(visible = offerFullGeo) {
                     SectionItem(
                         position = ItemPosition.Middle,
                         onClick = {

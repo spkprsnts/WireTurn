@@ -62,6 +62,7 @@ import com.wireturn.app.R
 import com.wireturn.app.data.kernel.FreeTurnConfig
 import com.wireturn.app.ui.AppDropdownMenu
 import com.wireturn.app.ui.AppTopAppBar
+import com.wireturn.app.ui.ExpandableSection
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ItemPosition
 import com.wireturn.app.ui.LabelGroupDefaults
@@ -424,7 +425,7 @@ fun FreeTurnConfigScreen(
                     }
                     // 5.0+: VK Calls let the core in only with an account - the app WebViews'
                     // session. WorkSpace links are joined as a guest.
-                    if (!isPrivacyActive && !config.usesWorkspace) {
+                    ExpandableSection(visible = !isPrivacyActive && !config.usesWorkspace) {
                         VkSignInItem(signInDescription = stringResource(R.string.freeturn_vk_signin_desc))
                     }
                 }

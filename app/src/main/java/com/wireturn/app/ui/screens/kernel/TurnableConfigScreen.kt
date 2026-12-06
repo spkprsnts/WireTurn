@@ -73,6 +73,7 @@ import com.wireturn.app.data.kernel.TurnableConfig
 import com.wireturn.app.data.kernel.TurnableRoute
 import com.wireturn.app.ui.AppDropdownMenu
 import com.wireturn.app.ui.AppTopAppBar
+import com.wireturn.app.ui.ExpandableSection
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.IconTextButton
 import com.wireturn.app.ui.ItemPosition
@@ -516,31 +517,37 @@ fun TurnableConfigScreen(
                 // outer masking does instead (the binary runs only the selected route, see toUri).
                 val activeRoute = config.routes.find { it.routeId == config.selectedRouteId }
                     ?: config.routes.firstOrNull()
-                if (activeRoute?.transport == "mpath") SectionItem(position = ItemPosition.Bottom) {
-                    SwitchRow(
-                        label = stringResource(R.string.turnable_mask_label),
-                        supportingText = stringResource(R.string.turnable_mask_desc),
-                        helpText = stringResource(R.string.turnable_mask_help),
-                        checked = config.mask != "off",
-                        // On is the binary's default - left out of the link rather than spelled out.
-                        onCheckedChange = { config = config.copy(mask = if (it) null else "off") },
-                        isModified = isEditMode && config.mask != initialConfig.mask
-                    )
-                } else SectionItem(position = ItemPosition.Bottom) {
-                    LabeledButtonGroup(
-                        label = stringResource(R.string.encryption_label),
-                        supportingText = stringResource(R.string.encryption_desc),
-                        isModified = isEditMode && config.encryption != initialConfig.encryption
-                    ) {
-                        val options = listOf("handshake", "full")
-                        options.forEachIndexed { index, e ->
-                            selectableButtonItem(
-                                selected = config.encryption == e,
-                                onSelect = { config = config.copy(encryption = e) },
-                                label = e.replaceFirstChar { it.uppercase() },
-                                index = index,
-                                count = options.size
-                            )
+                val isMpath = activeRoute?.transport == "mpath"
+                ExpandableSection(visible = isMpath) {
+                    SectionItem(position = ItemPosition.Bottom) {
+                        SwitchRow(
+                            label = stringResource(R.string.turnable_mask_label),
+                            supportingText = stringResource(R.string.turnable_mask_desc),
+                            helpText = stringResource(R.string.turnable_mask_help),
+                            checked = config.mask != "off",
+                            // On is the binary's default - left out of the link rather than spelled out.
+                            onCheckedChange = { config = config.copy(mask = if (it) null else "off") },
+                            isModified = isEditMode && config.mask != initialConfig.mask
+                        )
+                    }
+                }
+                ExpandableSection(visible = !isMpath) {
+                    SectionItem(position = ItemPosition.Bottom) {
+                        LabeledButtonGroup(
+                            label = stringResource(R.string.encryption_label),
+                            supportingText = stringResource(R.string.encryption_desc),
+                            isModified = isEditMode && config.encryption != initialConfig.encryption
+                        ) {
+                            val options = listOf("handshake", "full")
+                            options.forEachIndexed { index, e ->
+                                selectableButtonItem(
+                                    selected = config.encryption == e,
+                                    onSelect = { config = config.copy(encryption = e) },
+                                    label = e.replaceFirstChar { it.uppercase() },
+                                    index = index,
+                                    count = options.size
+                                )
+                            }
                         }
                     }
                 }
