@@ -1,5 +1,6 @@
 package com.wireturn.app.kernel
 
+import android.os.SystemClock
 import com.wireturn.app.CaptchaSession
 import com.wireturn.app.CoreServiceState
 import com.wireturn.app.CoreStatus
@@ -33,6 +34,10 @@ object OpenFluxChecks {
     @Volatile
     private var live: OpenFluxIpc? = null
 
+    // The check whose page settled without a pass (submit's passed = false), and when.
+    @Volatile
+    private var unpassed: Pair<Long, Long>? = null
+
     /** Holds this run's IPC connection while its core is up (Kernel.onStarted). */
     suspend fun serve(socketName: String) = withContext(Dispatchers.IO) {
         val ipc = OpenFluxIpc.connect(socketName) ?: return@withContext
@@ -45,9 +50,16 @@ object OpenFluxChecks {
         }
     }
 
-    /** Asks the user to pass the check on [docUrl] - unless one is waiting already. */
+    /**
+     * Asks the user to pass the check on [docUrl] - unless one is waiting already. One whose page
+     * already settled without a pass, the core still asking a while after, is done with: what it
+     * gave didn't get the core through, and left up it held off every check after - a network
+     * change (Yandex's pass is bound to the address) found no dialog to pass it in (seen live).
+     * The new one loads the page again, for the check Yandex shows now.
+     */
     fun request(ctx: KernelLogContext, transport: String, docUrl: String) {
-        if (CoreServiceState.captchaSession.value?.yandexCheckTransport != null) return
+        val pending = CoreServiceState.captchaSession.value
+        if (pending?.yandexCheckTransport != null && !settledLongAgo(pending.sessionId)) return
         if (CoreServiceState.status.value is CoreStatus.Suppressed) return
         requestCaptcha(
             ctx,
@@ -55,13 +67,27 @@ object OpenFluxChecks {
         )
     }
 
-    /** What [session]'s check left: to the live core, else into its store. Blocking. */
-    fun submit(filesDir: File, session: CaptchaSession, jar: Map<String, String>) {
+    /**
+     * What [session]'s check left: to the live core, else into its store. Blocking. Not [passed]:
+     * cookies from a page let through without a check, which may get the core through or not - the
+     * check stays up until the carrier comes up (OpenFluxKernel's connectedAfterCheck).
+     */
+    fun submit(filesDir: File, session: CaptchaSession, jar: Map<String, String>, passed: Boolean = true) {
         val transport = session.yandexCheckTransport ?: return
-        if (CoreServiceState.captchaSession.value?.sessionId == session.sessionId) {
+        if (!passed) {
+            unpassed = session.sessionId to SystemClock.elapsedRealtime()
+        } else if (CoreServiceState.captchaSession.value?.sessionId == session.sessionId) {
             CoreServiceState.setCaptchaSession(null)
         }
         if (jar.isEmpty() || live?.offerCookies(transport, jar) == true) return
         OpenFluxCookieStore.merge(OpenFluxCookieStore.file(filesDir, transport), session.url, jar)
+    }
+
+    // Long enough for the core to try what the page gave (yandex.go asks again every 30s).
+    private const val RENEW_AFTER_MS = 30_000L
+
+    private fun settledLongAgo(sessionId: Long): Boolean {
+        val (id, at) = unpassed ?: return false
+        return id == sessionId && SystemClock.elapsedRealtime() - at >= RENEW_AFTER_MS
     }
 }

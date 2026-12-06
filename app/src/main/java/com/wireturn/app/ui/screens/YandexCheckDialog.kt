@@ -47,43 +47,54 @@ import kotlinx.coroutines.delay
  * OpenFlux's Yandex check (kernel/OpenFluxChecks): the carrier's document, opened from the core's
  * address (the app stays out of its own VPN) as the core, for the user to pass the SmartCaptcha
  * Yandex shows there. Passed once the page settles on a regular page with a new "spravka" - the
- * cookie Yandex leaves for a passed check, which is what gets the core through: a page Yandex let
- * through without a check leaves the core where it was (seen live - and closing then only had the
- * core ask again, the dialog coming and going). [onPassed] then gets the document's cookies.
+ * cookie Yandex leaves for a passed check, which is what gets the core through: [onCookies] gets
+ * the document's cookies, passed. A page Yandex let through without a check may still hold one
+ * the core lacks (one from the other Yandex carrier's check - the core keeps a store per carrier,
+ * seen live), so those go too, once, not passed: the dialog stays, for a check to come or the
+ * carrier to come up (which ends it) - closing then only had the core ask again, the dialog
+ * coming and going (seen live). The core asking on after that has OpenFluxChecks load it anew. A
+ * check page Yandex keeps answering with a bare 403 ends the same way.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun YandexCheckDialog(
     docUrl: String,
-    onPassed: (Map<String, String>) -> Unit,
+    onCookies: (jar: Map<String, String>, passed: Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     var loading by remember { mutableStateOf(true) }
     var pageUrl by remember { mutableStateOf("") }
-    val currentOnPassed by rememberUpdatedState(onPassed)
+    var gaveUp by remember { mutableStateOf(false) }
+    val currentOnCookies by rememberUpdatedState(onCookies)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val spravkaBefore = remember(docUrl) { spravka(docUrl) }
 
     LaunchedEffect(docUrl) {
         var settledSince = 0L
+        var offered = false
         while (true) {
             delay(300)
             val url = pageUrl
-            val settled = !loading && url.startsWith("https://") && !isCheckpoint(url) &&
-                spravka(docUrl).let { it != null && it != spravkaBefore }
             val now = SystemClock.elapsedRealtime()
-            if (!settled) settledSince = 0L
-            else if (settledSince == 0L) settledSince = now
-            else if (now - settledSince >= SETTLE_MS) break
+            if (gaveUp) {
+                currentOnCookies(cookies(docUrl, url), false)
+                break
+            }
+            if (loading || !url.startsWith("https://") || isCheckpoint(url)) {
+                settledSince = 0L
+                continue
+            }
+            if (settledSince == 0L) settledSince = now
+            if (now - settledSince < SETTLE_MS) continue
+            if (spravka(docUrl).let { it != null && it != spravkaBefore }) {
+                currentOnCookies(cookies(docUrl, url), true)
+                break
+            }
+            if (!offered) {
+                offered = true
+                currentOnCookies(cookies(docUrl, url), false)
+            }
         }
-        // WebView doesn't say a cookie's domain: the document's host first, as the core asks it.
-        val cookies = CookieManager.getInstance()
-        val jar = linkedMapOf<String, String>()
-        for (url in listOf(docUrl, pageUrl).distinct()) {
-            OpenFluxCookieStore.parseHeader(cookies.getCookie(url))
-                .forEach { (name, value) -> jar.putIfAbsent(name, value) }
-        }
-        currentOnPassed(jar)
     }
 
     Dialog(
@@ -175,7 +186,10 @@ fun YandexCheckDialog(
                                         errorResponse: WebResourceResponse
                                     ) {
                                         if (!request.isForMainFrame || !isCheckpoint(request.url.toString())) return
-                                        if (retries >= CHECK_RETRIES) return
+                                        if (retries >= CHECK_RETRIES) {
+                                            gaveUp = true
+                                            return
+                                        }
                                         retries++
                                         AppLogsState.addLog(
                                             "Yandex check: HTTP ${errorResponse.statusCode} on the check page, loading the document again ($retries/$CHECK_RETRIES)"
@@ -220,6 +234,17 @@ private const val CORE_USER_AGENT =
 // The SmartCaptcha (its page, and the answer's), or the sign-in a document closed to guests sends to.
 private fun isCheckpoint(url: String) =
     "showcaptcha" in url || "checkcaptcha" in url || "passport.yandex" in url
+
+// WebView doesn't say a cookie's domain: the document's host first, as the core asks it.
+private fun cookies(docUrl: String, pageUrl: String): Map<String, String> {
+    val cookies = CookieManager.getInstance()
+    val jar = linkedMapOf<String, String>()
+    for (url in listOf(docUrl, pageUrl).distinct()) {
+        OpenFluxCookieStore.parseHeader(cookies.getCookie(url))
+            .forEach { (name, value) -> jar.putIfAbsent(name, value) }
+    }
+    return jar
+}
 
 // What Yandex leaves (on .yandex.ru) once its check is passed.
 private fun spravka(docUrl: String): String? =

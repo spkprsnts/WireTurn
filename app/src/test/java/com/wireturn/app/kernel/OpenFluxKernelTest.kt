@@ -122,6 +122,34 @@ class OpenFluxKernelTest {
         assertTrue(state.startupFailed)
     }
 
+    // A check whose page settled without a pass held off every check after it (seen live, after a
+    // network change): the core asking on a while later gets a new one.
+    @Test
+    fun unpassedCheck_givesWayToTheNextAsk() {
+        CoreServiceState.setStatus(CoreStatus.Connecting)
+        val o = OpenFluxConfig(transport = "yandex", url = doc)
+        val line = "[YDOCS] fetchDocInfo needs external help: yandex docs: captcha required"
+        feedCfg(o, line)
+        val first = CoreServiceState.captchaSession.value!!
+        OpenFluxChecks.submit(dir, first, emptyMap(), passed = false)
+        assertEquals(first, CoreServiceState.captchaSession.value)
+
+        // Not before the core had the time to try what it gave.
+        feedCfg(o, line)
+        assertEquals(first.sessionId, CoreServiceState.captchaSession.value?.sessionId)
+
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(35))
+        feedCfg(o, line)
+        val next = CoreServiceState.captchaSession.value
+        assertNotNull(next)
+        assertTrue(next!!.sessionId != first.sessionId)
+
+        // One still being passed stays.
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(35))
+        feedCfg(o, line)
+        assertEquals(next.sessionId, CoreServiceState.captchaSession.value?.sessionId)
+    }
+
     // vyandex without a key fails Start() with it: the check stays for the next start.
     @Test
     fun vyandexCaptcha_onAStartThatFailed_endsTheRun_butKeepsTheCheck() {

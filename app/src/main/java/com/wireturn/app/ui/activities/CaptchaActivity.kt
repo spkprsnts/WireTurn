@@ -51,9 +51,9 @@ class CaptchaActivity : AppCompatActivity() {
                         // OpenFlux's Yandex check: the carrier's document page.
                         com.wireturn.app.ui.screens.YandexCheckDialog(
                             docUrl = session.url,
-                            onPassed = { jar ->
-                                viewModel.submitYandexCheck(session, jar)
-                                finish()
+                            onCookies = { jar, passed ->
+                                viewModel.submitYandexCheck(session, jar, passed)
+                                if (passed) finish()
                             },
                             onDismiss = { finish() }
                         )
