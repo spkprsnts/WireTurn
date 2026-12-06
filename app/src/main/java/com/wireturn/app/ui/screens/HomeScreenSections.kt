@@ -877,8 +877,12 @@ internal fun XrayVpnSection(
                 useLargeIcon = true,
                 leadingIcon = {
                     when (vpnServiceState) {
+                        // Outlined while off, filled while the VPN runs - M3's off/on icon pair.
                         VpnState.Idle, VpnState.Running, is VpnState.Error -> Icon(
-                            painter = painterResource(R.drawable.vpn_key_24px),
+                            painter = painterResource(
+                                if (vpnServiceState == VpnState.Running) R.drawable.vpn_key_fill_24px
+                                else R.drawable.vpn_key_24px
+                            ),
                             contentDescription = null,
                             tint = if (vpnServiceState == VpnState.Running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
