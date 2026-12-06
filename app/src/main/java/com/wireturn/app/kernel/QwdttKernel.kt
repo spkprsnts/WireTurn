@@ -36,14 +36,15 @@ object QwdttKernel : Kernel {
 
     // The device id a password is bound to is local, never the subscription's: a refresh must not
     // move a profile off "unknown" (or whatever the user set), or the server would refuse it as a
-    // new device - see QwdttConfig.deviceId. Account mode is local too, links don't carry it, and
-    // so is joining by token, with the token itself.
+    // new device - see QwdttConfig.deviceId. Account mode and VK Teams are local too, links don't
+    // carry them, and so is joining by token, with the token itself.
     override fun mergeSubscriptionUpdate(old: KernelConfig, new: KernelConfig): KernelConfig {
         val local = (old as KernelConfig.Qwdtt).config
         return KernelConfig.Qwdtt(
             (new as KernelConfig.Qwdtt).config.copy(
                 deviceId = local.deviceId,
                 vkAccount = local.vkAccount,
+                vkTeams = local.vkTeams,
                 accountPerHash = local.accountPerHash,
                 vkByToken = local.vkByToken,
                 vkToken = local.vkToken
@@ -65,6 +66,7 @@ object QwdttKernel : Kernel {
         val callCount = config.callCount()
         return listOfNotNull(
             context.getString(R.string.kernel_tag_creds_service).takeIf { config.hasCredsService() },
+            context.getString(R.string.kernel_tag_vk_teams).takeIf { config.usesVkTeams() },
             context.getString(
                 if (config.vkByToken) R.string.kernel_tag_vk_token else R.string.kernel_tag_vk_account
             ).takeIf { config.joinsAsVkAccount() },
@@ -72,13 +74,17 @@ object QwdttKernel : Kernel {
             context.getString(R.string.kernel_tag_no_tls).takeIf { config.noTls },
             context.getString(R.string.kernel_tag_turn_tcp).takeIf { config.turnTcp },
             context.getString(R.string.kernel_tag_manual_captcha).takeIf { config.manualCaptcha },
-            context.getString(R.string.kernel_tag_call_count, callCount).takeIf { callCount > 1 }
+            context.getString(R.string.kernel_tag_call_count, callCount)
+                .takeIf { callCount > 1 && !config.usesVkTeams() }
         )
     }
 
     override fun iconRes(cfg: KernelConfig, outlined: Boolean): Int = R.drawable.ic_vk
 
     override val defaultProfileName: String = "qWDTT Server"
+
+    // VK Teams' credentials cache (-teams-cache): tokens and TURN passwords, app-private.
+    private const val TEAMS_CACHE_FILE = "qwdtt_teams_creds.json"
 
     override fun decodeUri(uri: String): KernelConfig? =
         QwdttConfig.parse(uri)?.let { KernelConfig.Qwdtt(it) }
@@ -132,8 +138,15 @@ object QwdttKernel : Kernel {
                 throw KernelPrepareException(R.string.error_creds_service_failed, retryable = true)
             }
             AppLogsState.addLog("qWDTT: joining the calls as the VK account instead")
-            // Without the service in what runs: the core's asks go to the account (joinVkCall).
-            o.copy(vkHashes = fallbackCalls, vkAccount = true, credsUrl = "", credsToken = "")
+            // Without the service in what runs: the core's asks go to the account (joinVkCall) -
+            // not to VK Teams, which the profile's own mode may be once the service is out of it.
+            o.copy(
+                vkHashes = fallbackCalls,
+                vkAccount = true,
+                vkTeams = false,
+                credsUrl = "",
+                credsToken = ""
+            )
         }
         return cfg.copy(kernelConfig = KernelConfig.Qwdtt(run))
     }
@@ -179,14 +192,26 @@ object QwdttKernel : Kernel {
         }
         cmdArgs.addAll(
             listOf(
-                "-vk", o.vkHashes,
+                // VK Teams starts its own calls: the core puts its placeholder here itself.
+                "-vk", if (o.usesVkTeams()) QwdttConfig.TEAMS_LINK_PLACEHOLDER else o.vkHashes,
                 "-password", o.password,
                 "-n", o.workerCount().toString(),
                 "-listen", cfg.listenAddr.ifBlank { ClientConfig.DEFAULT_LISTEN_ADDR },
                 "-obfs", o.obfsMode
             )
         )
-        if (o.accountMode()) {
+        if (o.usesVkTeams()) {
+            // The guests' TURN credentials kept across restarts (the core reuses them for up to 2
+            // hours), so a reconnect doesn't register new guests - in the app's private files.
+            cmdArgs.addAll(
+                listOf(
+                    "-vk-auth",
+                    "teams",
+                    "-teams-cache",
+                    java.io.File(ctx.filesDir, TEAMS_CACHE_FILE).absolutePath
+                )
+            )
+        } else if (o.accountMode()) {
             cmdArgs.addAll(
                 listOf(
                     "-vk-auth",
@@ -230,6 +255,8 @@ object QwdttKernel : Kernel {
         "[VK Auth] TURN urls (",
         "[VK Auth]   [",
         "[VK Auth] Using cached credentials",
+        // VK Teams' equivalent, once per stream on every (re)connect.
+        "[VK Teams] Креды получены из кэша",
         "[VK Auth] Throttling",
         "[ДИСП] Воркер #",
         "] TURN UDP (",

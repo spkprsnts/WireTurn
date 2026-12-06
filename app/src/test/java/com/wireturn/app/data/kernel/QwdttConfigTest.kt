@@ -1,7 +1,9 @@
 package com.wireturn.app.data.kernel
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -37,10 +39,21 @@ class QwdttConfigTest {
     }
 
     @Test
-    fun withoutPeerOrHashes_isNotALink() {
-        assertNull(QwdttConfig.parse("qwdtt://config?peer=h:1"))
+    fun withoutPeer_isNotALink() {
         assertNull(QwdttConfig.parse("qwdtt://config?hashes=a"))
         assertNull(QwdttConfig.parse("https://example.com"))
+    }
+
+    // VK Teams starts calls of its own: a link without them is a profile all the same (as the
+    // official client takes it since 1.5.0), complete in VK Teams only.
+    @Test
+    fun withoutCalls_isAVkTeamsProfile() {
+        val config = parse("qwdtt://config?peer=h:1&pass=pw")
+        assertEquals("", config.vkHashes)
+        assertTrue(config.usesVkTeams())
+        assertTrue(config.isValid())
+        assertFalse(config.withVkMode(VkMode.ANONYMOUS).isValid())
+        assertFalse(config.withVkMode(VkMode.ACCOUNT).isValid())
     }
 
     @Test

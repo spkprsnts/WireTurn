@@ -327,7 +327,8 @@
     <string name="qwdtt_account_per_hash_desc">ВК даёт аккаунту до 10 на каждую ссылку; 8 оставляют запас на переподключения</string>
     <string name="qwdtt_vk_mode_label">Вход в звонки</string>
     <string name="qwdtt_vk_mode_anonymous">Анонимно</string>
-    <string name="qwdtt_vk_mode_desc">С аккаунтом приложение входит в звонки от вашего имени. Аккаунт могут забанить — лучше взять запасной</string>
+    <string name="qwdtt_vk_mode_desc">VK Teams не нужны ни аккаунт, ни ссылки на звонки. С аккаунтом приложение входит в звонки от вашего имени. Аккаунт могут забанить — лучше взять запасной</string>
+    <string name="qwdtt_teams_workers_desc">Каждые 9 — отдельный гость VK Teams</string>
     <string name="qwdtt_vk_signin">Войти в ВК</string>
     <string name="qwdtt_vk_signin_desc">Вход сохраняется в приложении и общий для всех профилей</string>
     <string name="qwdtt_vk_by_token">По токену</string>

@@ -89,10 +89,13 @@ class TurnCredsServiceTest {
 
     @Test
     fun unreachableService_joinsTheCallsAsTheVkAccount() = runBlocking {
-        val cfg = ClientConfig(kernelConfig = KernelConfig.Qwdtt(profile("b").copy(vkHashes = "own")))
+        // In VK Teams too: the service gave the calls, not its guests.
+        val cfg = ClientConfig(kernelConfig = KernelConfig.Qwdtt(profile("b").copy(vkHashes = "own", vkTeams = true)))
         val run = (QwdttKernel.prepare(ctx, cfg).kernelConfig as KernelConfig.Qwdtt).config
         assertEquals("own", run.vkHashes)
         assertTrue(run.vkAccount)
+        assertTrue(run.accountMode())
+        assertFalse(run.usesVkTeams())
         assertFalse(run.hasCredsService())
         assertTrue(QwdttKernel.initialStdin(ctx, cfg).isEmpty())
     }

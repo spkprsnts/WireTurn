@@ -55,8 +55,9 @@ class QwdttConfigActivity : ComponentActivity() {
                 } else if (isEditMode) {
                     (clientConfig.kernelConfig as? KernelConfig.Qwdtt)?.config ?: QwdttConfig()
                 } else {
-                    // A new profile: this device's id (QwdttConfig.deviceId), not the legacy "unknown".
-                    QwdttConfig(deviceId = QwdttConfig.THIS_DEVICE)
+                    // A new profile: this device's id (QwdttConfig.deviceId), not the legacy
+                    // "unknown", and VK Teams (QwdttConfig.vkTeams).
+                    QwdttConfig(deviceId = QwdttConfig.THIS_DEVICE, vkTeams = true)
                 }
             }
 

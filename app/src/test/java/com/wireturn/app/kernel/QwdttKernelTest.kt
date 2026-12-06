@@ -10,6 +10,8 @@ import com.wireturn.app.VkTurnCreds
 import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.kernel.QwdttConfig
+import com.wireturn.app.data.kernel.VkMode
+import com.wireturn.app.data.vkSignInNeed
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -82,6 +84,65 @@ class QwdttKernelTest {
         assertFalse("-vk-auth" in anonymous)
         assertFalse("-account-per-hash" in anonymous)
         assertEquals("12", anonymous[anonymous.indexOf("-n") + 1])
+    }
+
+    // VK Teams: the core's own guests and calls - no call IDs, whole guests of 9 streams, the
+    // credentials cache in the app's files.
+    @Test
+    fun vkTeams_runsItsGuests_withNoCallsOrSignIn() {
+        val teams = base.copy(vkTeams = true, vkHashes = "", vkAccount = true)
+        val cmd = QwdttKernel.buildCommand(ctx, cfg(teams))
+        assertEquals("teams", cmd[cmd.indexOf("-vk-auth") + 1])
+        assertEquals(QwdttConfig.TEAMS_LINK_PLACEHOLDER, cmd[cmd.indexOf("-vk") + 1])
+        assertEquals(File(ctx.filesDir, "qwdtt_teams_creds.json").absolutePath, cmd[cmd.indexOf("-teams-cache") + 1])
+        assertEquals("9", cmd[cmd.indexOf("-n") + 1])
+        assertFalse("-account-per-hash" in cmd)
+
+        assertEquals(9, teams.copy(workers = 1).workerCount())
+        assertEquals(18, teams.copy(workers = 26).workerCount())
+        assertEquals(54, teams.copy(workers = 162).workerCount())
+
+        assertTrue(teams.isValid())
+        assertFalse(teams.joinsAsVkAccount())
+        assertNull(cfg(teams).vkSignInNeed(signedIn = false))
+    }
+
+    // A profile from before VK Teams (no such field) keeps the mode it had; a new one - a link, a
+    // link pasted into a profile of before - starts in VK Teams; one switched off stays off.
+    @Test
+    fun vkTeams_forNewProfiles_notForOldOnes() {
+        val old = com.google.gson.Gson().fromJson(
+            """{"peer":"203.0.113.10:56000","hashes":"abc","password":"s","vk_account":true}""",
+            QwdttConfig::class.java
+        )
+        assertEquals(VkMode.ACCOUNT, old.vkMode())
+        assertEquals("account", QwdttKernel.buildCommand(ctx, cfg(old)).let { it[it.indexOf("-vk-auth") + 1] })
+
+        val link = "qwdtt://config?peer=203.0.113.10:56000&hashes=xyz12345&pass=s"
+        assertEquals(VkMode.TEAMS, QwdttConfig.parse(link)!!.vkMode())
+        assertEquals(VkMode.TEAMS, QwdttConfig.parse(link, current = old)!!.vkMode())
+        val off = base.withVkMode(VkMode.ANONYMOUS)
+        assertEquals(VkMode.ANONYMOUS, QwdttConfig.parse(link, current = off)!!.vkMode())
+        assertFalse(base.copy(vkTeams = true).toUri().contains("teams"))
+
+        // A subscription refresh keeps the profile's own.
+        val merged = QwdttKernel.mergeSubscriptionUpdate(
+            KernelConfig.Qwdtt(old), KernelConfig.Qwdtt(base.copy(vkTeams = true))
+        ) as KernelConfig.Qwdtt
+        assertEquals(VkMode.ACCOUNT, merged.config.vkMode())
+    }
+
+    @Test
+    fun vkModes_switchBackAndForth() {
+        val account = base.withVkMode(VkMode.ACCOUNT)
+        assertTrue(account.accountMode())
+        val teams = account.withVkMode(VkMode.TEAMS)
+        assertTrue(teams.usesVkTeams())
+        assertFalse(teams.accountMode())
+        // VK Teams kept the account choice for when it's switched off.
+        assertTrue(teams.vkAccount)
+        assertEquals(VkMode.ANONYMOUS, teams.withVkMode(VkMode.ANONYMOUS).vkMode())
+        assertFalse(teams.withVkMode(VkMode.ANONYMOUS).accountMode())
     }
 
     @Test

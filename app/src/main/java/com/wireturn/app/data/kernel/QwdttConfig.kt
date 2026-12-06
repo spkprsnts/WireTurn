@@ -10,6 +10,9 @@ import com.google.gson.annotations.SerializedName
 // local SOCKS5, same shape as OLCRTC/WEBDAV, so socksAddr/auth live on ClientConfig, not here.
 // The link's own `port` field (its local UDP listen port) isn't kept either - like Turnable/
 // FreeTurn, that's just ClientConfig.listenAddr, a local machine setting, never shared in a link.
+/** A qWDTT profile's way into VK: [QwdttConfig.vkTeams], anonymous, or [QwdttConfig.vkAccount]. */
+enum class VkMode { TEAMS, ANONYMOUS, ACCOUNT }
+
 data class QwdttConfig(
     @SerializedName("peer") val peer: String = "",
     @SerializedName("hashes") val vkHashes: String = "",
@@ -64,20 +67,43 @@ data class QwdttConfig(
     @SerializedName("vk_by_token") val vkByToken: Boolean = false,
     // The account's token, as CsqttConfig.vkToken: typed in, got by signing in (VkLoginActivity),
     // or a whole OAuth redirect address. A secret: never logged, never in a link.
-    @SerializedName("vk_token") val vkToken: String = ""
+    @SerializedName("vk_token") val vkToken: String = "",
+    // "-vk-auth teams" (1.5.0+): the core registers a VK Teams guest for every 9 streams, starts
+    // its own OK Calls call and takes the TURN server from the reply - no VK account, no call IDs.
+    // Takes the place of [vkAccount] when on. Null = a profile from before it, kept in the mode it
+    // had; new profiles and links get true (like deviceId). A credentials service still wins.
+    // Local like vkAccount: the official client keeps it as a device setting, links don't carry it.
+    @SerializedName("vk_teams") val vkTeams: Boolean? = null
 ) {
     fun isValid(): Boolean = peer.isNotBlank() && password.isNotBlank() &&
-            (vkHashes.isNotBlank() || hasCredsService()) &&
+            (vkHashes.isNotBlank() || hasCredsService() || usesVkTeams()) &&
             (!joinsByVkToken() || profileToken().isNotEmpty())
 
     /** Whether the calls and their credentials come from [credsUrl] - see the field. */
     fun hasCredsService(): Boolean = credsUrl.isNotBlank() && credsToken.isNotBlank()
 
-    /** "-vk-auth account": the profile's [vkAccount], and always on a credentials service. */
-    fun accountMode(): Boolean = vkAccount || hasCredsService()
+    /** "-vk-auth teams": the profile's [vkTeams], unless a credentials service gives the calls. */
+    fun usesVkTeams(): Boolean = vkTeams == true && !hasCredsService()
+
+    /** "-vk-auth account": the profile's [vkAccount] outside VK Teams, and always on a credentials service. */
+    fun accountMode(): Boolean = hasCredsService() || (vkAccount && vkTeams != true)
+
+    /** The profile's own way into VK, as its screen offers them - a credentials service aside. */
+    fun vkMode(): VkMode = when {
+        vkTeams == true -> VkMode.TEAMS
+        vkAccount -> VkMode.ACCOUNT
+        else -> VkMode.ANONYMOUS
+    }
+
+    /** This profile in [mode] - VK Teams keeps [vkAccount] for when it's switched off again. */
+    fun withVkMode(mode: VkMode): QwdttConfig = when (mode) {
+        VkMode.TEAMS -> copy(vkTeams = true)
+        VkMode.ANONYMOUS -> copy(vkTeams = false, vkAccount = false)
+        VkMode.ACCOUNT -> copy(vkTeams = false, vkAccount = true)
+    }
 
     /** Whether the calls are joined as the app's VK account: account mode, no credentials service. */
-    fun joinsAsVkAccount(): Boolean = vkAccount && !hasCredsService()
+    fun joinsAsVkAccount(): Boolean = accountMode() && !hasCredsService()
 
     /** Whether they're joined with [vkToken] rather than the VK sign-in - see [vkByToken]. */
     fun joinsByVkToken(): Boolean = joinsAsVkAccount() && vkByToken
@@ -97,9 +123,22 @@ data class QwdttConfig(
             MAX_ACCOUNT_PER_HASH
         )
 
-    /** What goes to -n: [workers], or in account mode [accountStreamsPerCall] for each call link. */
-    fun workerCount(): Int =
-        if (accountMode()) accountStreamsPerCall() * callCount().coerceAtLeast(1) else workers
+    /**
+     * What goes to -n: [workers], in VK Teams [teamsWorkers], in account mode [accountStreamsPerCall]
+     * for each call link.
+     */
+    fun workerCount(): Int = when {
+        usesVkTeams() -> teamsWorkers()
+        accountMode() -> accountStreamsPerCall() * callCount().coerceAtLeast(1)
+        else -> workers
+    }
+
+    /**
+     * [workers] as VK Teams runs them: whole guests of [TEAMS_STREAMS_PER_GUEST] streams each (one
+     * call apiece), up to [MAX_TEAMS_WORKERS] - the official client's own bounds.
+     */
+    fun teamsWorkers(): Int = workers.coerceIn(TEAMS_STREAMS_PER_GUEST, MAX_TEAMS_WORKERS) /
+            TEAMS_STREAMS_PER_GUEST * TEAMS_STREAMS_PER_GUEST
 
     /** How many call links [vkHashes] has. */
     fun callCount(): Int = vkHashes.split(',').count { it.isNotBlank() }
@@ -167,6 +206,13 @@ data class QwdttConfig(
         const val DEFAULT_ACCOUNT_PER_HASH = 8
         const val MAX_ACCOUNT_PER_HASH = 10
 
+        // VK Teams: a guest and its call for every 9 streams (go_client/group.go), at most 6 of them.
+        const val TEAMS_STREAMS_PER_GUEST = 9
+        const val MAX_TEAMS_WORKERS = 54
+
+        // What -vk carries in VK Teams, where there's no call link (go_client's teamsLinkPlaceholder).
+        const val TEAMS_LINK_PLACEHOLDER = "vkteams"
+
         // deviceId values - see the field.
         const val THIS_DEVICE = ""
         const val LEGACY_DEVICE_ID = "unknown"
@@ -221,7 +267,8 @@ data class QwdttConfig(
                     vkAccount = current.vkAccount,
                     accountPerHash = current.accountPerHash,
                     vkByToken = current.vkByToken,
-                    vkToken = current.vkToken
+                    vkToken = current.vkToken,
+                    vkTeams = current.vkTeams ?: true
                 )
             }
 
@@ -256,7 +303,8 @@ data class QwdttConfig(
                     vkAccount = current.vkAccount,
                     accountPerHash = current.accountPerHash,
                     vkByToken = current.vkByToken,
-                    vkToken = current.vkToken
+                    vkToken = current.vkToken,
+                    vkTeams = current.vkTeams ?: true
                 )
             }
 
@@ -276,8 +324,10 @@ data class QwdttConfig(
                     (uri.getQueryParameter("dtls_port")
                         ?: uri.getQueryParameter("server_port"))?.toIntOrNull()
                 )
+                // Optional since VK Teams (the official client's 1.5.0 takes links without them):
+                // isValid says whether the profile's mode needs them.
                 val hashes = uri.getQueryParameter("hashes") ?: current.vkHashes
-                if (peer.isBlank() || hashes.isBlank()) return null
+                if (peer.isBlank()) return null
                 QwdttConfig(
                     peer = peer,
                     vkHashes = hashes,
@@ -296,7 +346,8 @@ data class QwdttConfig(
                     vkAccount = current.vkAccount,
                     accountPerHash = current.accountPerHash,
                     vkByToken = current.vkByToken,
-                    vkToken = current.vkToken
+                    vkToken = current.vkToken,
+                    vkTeams = current.vkTeams ?: true
                 )
             } catch (_: Exception) {
                 null

@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.wireturn.app.R
 import com.wireturn.app.data.kernel.QwdttConfig
+import com.wireturn.app.data.kernel.VkMode
 import com.wireturn.app.ui.AppDropdownMenu
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.HapticUtil
@@ -364,26 +365,30 @@ fun QwdttConfigScreen(
                     )
                 } else SectionItem {
                     // The button group's items aren't composable: their labels, read here.
-                    val accountModeLabel = stringResource(R.string.csqtt_vk_mode_account)
-                    val otherModeLabel = stringResource(R.string.qwdtt_vk_mode_anonymous)
+                    val labels = mapOf(
+                        VkMode.TEAMS to stringResource(R.string.qwdtt_vk_mode_teams),
+                        VkMode.ANONYMOUS to stringResource(R.string.qwdtt_vk_mode_anonymous),
+                        VkMode.ACCOUNT to stringResource(R.string.csqtt_vk_mode_account)
+                    )
                     LabeledButtonGroup(
                         label = stringResource(R.string.qwdtt_vk_mode_label),
                         supportingText = stringResource(R.string.qwdtt_vk_mode_desc),
-                        isModified = isEditMode && config.vkAccount != initialConfig.vkAccount
+                        isModified = isEditMode && config.vkMode() != initialConfig.vkMode()
                     ) {
-                        val options = listOf(false, true)
-                        options.forEachIndexed { index, account ->
+                        val options = VkMode.entries
+                        options.forEachIndexed { index, mode ->
                             selectableButtonItem(
-                                selected = config.vkAccount == account,
-                                onSelect = { config = config.copy(vkAccount = account) },
-                                label = if (account) accountModeLabel else otherModeLabel,
+                                selected = config.vkMode() == mode,
+                                onSelect = { config = config.withVkMode(mode) },
+                                label = labels.getValue(mode),
                                 index = index,
                                 count = options.size
                             )
                         }
                     }
                 }
-                SectionItem {
+                // VK Teams starts calls of its own: no call IDs to give.
+                if (!config.usesVkTeams()) SectionItem {
                     TextFieldRow(
                         label = stringResource(R.string.qwdtt_hashes_label),
                         value = config.vkHashes.redact(isPrivacyActive),
@@ -443,8 +448,17 @@ fun QwdttConfigScreen(
 
             SectionGroup(title = stringResource(R.string.server_settings_title)) {
                 SectionItem(position = ItemPosition.Top) {
-                    // Account mode counts streams per call link - see QwdttConfig.accountPerHash.
-                    if (config.accountMode()) SliderRow(
+                    // Account mode counts streams per call link - see QwdttConfig.accountPerHash;
+                    // VK Teams whole guests of 9 - see QwdttConfig.teamsWorkers.
+                    if (config.usesVkTeams()) SliderRow(
+                        label = stringResource(R.string.qwdtt_workers_label),
+                        value = config.teamsWorkers().toFloat(),
+                        onValueChange = { config = config.copy(workers = it.roundToInt()) },
+                        valueRange = QwdttConfig.TEAMS_STREAMS_PER_GUEST.toFloat()..QwdttConfig.MAX_TEAMS_WORKERS.toFloat(),
+                        steps = QwdttConfig.MAX_TEAMS_WORKERS / QwdttConfig.TEAMS_STREAMS_PER_GUEST - 2,
+                        supportingText = stringResource(R.string.qwdtt_teams_workers_desc),
+                        isModified = isEditMode && config.teamsWorkers() != initialConfig.teamsWorkers()
+                    ) else if (config.accountMode()) SliderRow(
                         label = stringResource(R.string.qwdtt_account_per_hash_label),
                         value = config.accountStreamsPerCall().toFloat(),
                         onValueChange = { config = config.copy(accountPerHash = it.roundToInt()) },

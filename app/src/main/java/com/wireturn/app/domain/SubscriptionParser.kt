@@ -287,6 +287,8 @@ internal class SubscriptionParser(private val gson: Gson) {
                     ?: QwdttConfig().workers,
                 diagKey = string(obj, "diagKey", "dk").orEmpty(),
                 deviceId = QwdttConfig.THIS_DEVICE,
+                // A new profile's mode; a refresh keeps the one the profile has (mergeSubscriptionUpdate).
+                vkTeams = true,
                 // TURNPLUS's "v": 2 entries: the calls' TURN credentials from its own service.
                 credsUrl = string(obj, "credsUrl")
                     ?.takeIf { it.startsWith("https://", ignoreCase = true) }.orEmpty(),
