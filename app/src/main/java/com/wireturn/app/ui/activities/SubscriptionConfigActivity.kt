@@ -108,6 +108,7 @@ class SubscriptionConfigActivity : ComponentActivity() {
             var updateIntervalMinutes by remember(sub) { mutableIntStateOf(sub.updateIntervalMinutes) }
             var userAgent by remember(sub) { mutableStateOf(sub.userAgent) }
             var settingsAllowed by remember(sub) { mutableStateOf(sub.settingsAllowed) }
+            var sendHwid by remember(sub) { mutableStateOf(!sub.hwidDisabled) }
             val subSettingsKeys = remember(sub) { sub.settings.keys }
             val showUserAgentDialog = remember { mutableStateOf(false) }
 
@@ -119,7 +120,8 @@ class SubscriptionConfigActivity : ComponentActivity() {
                     requireTunnelForUpdate != sub.requireTunnelForUpdate ||
                     updateIntervalMinutes != sub.updateIntervalMinutes ||
                     userAgent != sub.userAgent ||
-                    settingsAllowed != sub.settingsAllowed
+                    settingsAllowed != sub.settingsAllowed ||
+                    sendHwid != !sub.hwidDisabled
 
             val showExitDialog = remember { mutableStateOf(false) }
             val showDeleteConfirm = remember { mutableStateOf(false) }
@@ -176,6 +178,7 @@ class SubscriptionConfigActivity : ComponentActivity() {
                                             updateIntervalMinutes = updateIntervalMinutes,
                                             userAgent = userAgent,
                                             settingsAllowed = settingsAllowed,
+                                            hwidDisabled = !sendHwid,
                                             // An answer here is one - the home screen won't ask.
                                             settingsAsked = it.settingsAsked ||
                                                     settingsAllowed != sub.settingsAllowed
@@ -221,7 +224,7 @@ class SubscriptionConfigActivity : ComponentActivity() {
                             }
                             SectionItem(
                                 chevron = true,
-                                position = ItemPosition.Bottom,
+                                position = ItemPosition.Middle,
                                 onClick = {
                                     HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                                     showUserAgentDialog.value = true
@@ -231,6 +234,28 @@ class SubscriptionConfigActivity : ComponentActivity() {
                                     label = stringResource(R.string.subscription_user_agent),
                                     supportingText = subscriptionUserAgentLabel(userAgent),
                                     isModified = userAgent != sub.userAgent
+                                )
+                            }
+                            // On while the provider requires it (Subscription.hwidRequired), whatever
+                            // was chosen here - kept for when it stops.
+                            SectionItem(
+                                position = ItemPosition.Bottom,
+                                lockedBy = if (sub.hwidRequired) stringResource(R.string.subscription_hwid_required) else null,
+                                onClick = {
+                                    val next = !sendHwid
+                                    HapticUtil.perform(
+                                        context,
+                                        if (next) HapticUtil.Pattern.TOGGLE_ON else HapticUtil.Pattern.TOGGLE_OFF
+                                    )
+                                    sendHwid = next
+                                }
+                            ) {
+                                SwitchRow(
+                                    label = stringResource(R.string.subscription_send_hwid),
+                                    supportingText = stringResource(R.string.subscription_send_hwid_desc),
+                                    checked = sendHwid || sub.hwidRequired,
+                                    onCheckedChange = { sendHwid = it },
+                                    isModified = sendHwid != !sub.hwidDisabled
                                 )
                             }
                         }

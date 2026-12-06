@@ -212,6 +212,8 @@ fun ProfilesDialog(
     val errorInvalidProfile = stringResource(R.string.import_error_invalid_profile)
     val errorServerFormat = stringResource(R.string.import_error_server)
     val errorTls = stringResource(R.string.import_error_tls)
+    val errorHwidRequired = stringResource(R.string.import_error_hwid_required)
+    val errorDeviceLimit = stringResource(R.string.import_error_device_limit)
     val errorInsecureHttp = stringResource(R.string.import_insecure_http_title)
 
     fun showSubUpdateError(status: ImportStatus) {
@@ -222,6 +224,8 @@ fun ProfilesDialog(
             // exhaustiveness.
             is ImportStatus.InsecureHttp -> errorInsecureHttp
             is ImportStatus.ServerError -> errorServerFormat.format(status.code)
+            is ImportStatus.HwidRequired -> errorHwidRequired
+            is ImportStatus.DeviceLimit -> errorDeviceLimit
             is ImportStatus.EmptyResponse -> errorEmpty
             is ImportStatus.InvalidFormat -> errorInvalidProfile
             is ImportStatus.Success, is ImportStatus.KernelConfigDetected, is ImportStatus.Cancelled -> return

@@ -146,6 +146,17 @@ class AddProfileActivity : ComponentActivity() {
                         this@AddProfileActivity.showExclusiveToast(errorEmpty)
                     }
 
+                    // A new subscription sends its HWID, so only the limit can come up here.
+                    is ImportStatus.HwidRequired, is ImportStatus.DeviceLimit -> {
+                        HapticUtil.perform(this@AddProfileActivity, HapticUtil.Pattern.ERROR)
+                        this@AddProfileActivity.showExclusiveToast(
+                            this@AddProfileActivity.getString(
+                                if (status is ImportStatus.DeviceLimit) R.string.import_error_device_limit
+                                else R.string.import_error_hwid_required
+                            )
+                        )
+                    }
+
                     is ImportStatus.InvalidFormat -> {
                         HapticUtil.perform(this@AddProfileActivity, HapticUtil.Pattern.ERROR)
                         this@AddProfileActivity.showExclusiveToast(errorInvalidProfile)

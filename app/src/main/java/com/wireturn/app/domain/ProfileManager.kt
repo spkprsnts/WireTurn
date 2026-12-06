@@ -3,6 +3,7 @@ package com.wireturn.app.domain
 import com.google.gson.JsonParser
 import com.wireturn.app.R
 import com.wireturn.app.data.AppPreferences
+import com.wireturn.app.data.DeviceHwid
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.Profile
 import com.wireturn.app.data.Subscription
@@ -53,6 +54,13 @@ sealed class ImportStatus {
     // would travel readable and forgeable, so the user confirms it first - see fetchSubscription.
     data class InsecureHttp(val url: String) : ImportStatus()
     data class ServerError(val code: Int) : ImportStatus()
+
+    // The panel's HWID device limit (Remnawave's x-hwid-* response headers): it wants the HWID
+    // that this subscription is set not to send...
+    object HwidRequired : ImportStatus()
+
+    // ...or this device is one more than the subscription allows.
+    object DeviceLimit : ImportStatus()
     object EmptyResponse : ImportStatus()
     object InvalidFormat : ImportStatus()
 
@@ -855,6 +863,9 @@ class ProfileManager(
         val primaryUserAgent = SubscriptionUserAgents.resolve(chosenUserAgent, userAgent)
         // The provider's backup address from an earlier refresh (Subscription.fallbackUrl).
         val storedFallbackUrl = storedSub?.fallbackUrl?.takeIf { it != url }
+        // A new one is added with it, as Happ and INCY do - turned off in its settings if need be.
+        val hwidHeaders = if (storedSub?.sendsHwid != false) DeviceHwid.headers(prefs.context)
+        else emptyMap()
 
         fun open(target: String, requestUserAgent: String = primaryUserAgent): HttpURLConnection =
             try {
@@ -865,6 +876,7 @@ class ProfileManager(
                     readTimeout = 10000
                     setRequestProperty("User-Agent", requestUserAgent)
                     setRequestProperty("Accept", "application/json, text/plain, */*")
+                    hwidHeaders.forEach { (name, value) -> setRequestProperty(name, value) }
                 }
                 // Trigger connection to check if it works
                 conn.responseCode
@@ -878,6 +890,7 @@ class ProfileManager(
                         readTimeout = 10000
                         setRequestProperty("User-Agent", requestUserAgent)
                         setRequestProperty("Accept", "application/json, text/plain, */*")
+                        hwidHeaders.forEach { (name, value) -> setRequestProperty(name, value) }
                     }
                 } else throw e
             }
@@ -947,7 +960,17 @@ class ProfileManager(
                 }
                 // No fallback either: logged and answered below like any other failure.
                 if (responseCode != HttpURLConnection.HTTP_OK) connectError?.let { throw it }
-                if (responseCode != HttpURLConnection.HTTP_OK) {
+                fun flag(header: String) =
+                    connection.getHeaderField(header)?.trim().equals("true", ignoreCase = true)
+                // Remnawave's limit: the headers say why, whatever the body (an empty list, a
+                // placeholder) - the profiles already imported stay as they are.
+                if (flag("x-hwid-max-devices-reached") || flag("x-hwid-limit")) {
+                    com.wireturn.app.AppLogsState.addLog("Subscription ($logLabel): the panel's device limit is reached")
+                    ImportStatus.DeviceLimit
+                } else if (responseCode != HttpURLConnection.HTTP_OK && flag("x-hwid-not-supported")) {
+                    com.wireturn.app.AppLogsState.addLog("Subscription ($logLabel): the panel requires a HWID, sending it is off")
+                    ImportStatus.HwidRequired
+                } else if (responseCode != HttpURLConnection.HTTP_OK) {
                     com.wireturn.app.AppLogsState.addLog("Subscription HTTP Error ($logLabel): $responseCode")
                     ImportStatus.ServerError(responseCode)
                 } else {
@@ -1122,7 +1145,10 @@ class ProfileManager(
                                     settingsAsked = existingSub?.settingsAsked == true && !settingsGrew,
                                     // The backup address rarely names itself again: kept while it serves.
                                     fallbackUrl = fallbackUrl
-                                        ?: existingSub?.fallbackUrl?.takeIf { servedByFallback }
+                                        ?: existingSub?.fallbackUrl?.takeIf { servedByFallback },
+                                    hwidDisabled = existingSub?.hwidDisabled ?: false,
+                                    hwidRequired = rawSettings[SubscriptionSettings.ALWAYS_HWID]
+                                        ?.let { it == "1" || it.equals("true", ignoreCase = true) } == true
                                 )
                             }
 

@@ -91,6 +91,8 @@
     <string name="import_error_server">Server returned an error: %1$d</string>
     <string name="import_error_empty">Server returned empty response</string>
     <string name="import_error_tls">The subscription server\'s certificate was not accepted</string>
+    <string name="import_error_hwid_required">The provider requires HWID</string>
+    <string name="import_error_device_limit">Device limit reached</string>
     <string name="import_insecure_http_title">Unencrypted subscription</string>
     <string name="import_insecure_http_note">The link uses HTTP: the subscription\'s keys and server addresses travel unencrypted and can be intercepted or altered on the way.</string>
     <string name="import_amneziawg_unsupported">AmneziaWG from the link is not supported, WireGuard not filled in</string>
@@ -1085,6 +1087,9 @@
     <string name="update_interval_min_error">Minimum interval is 20 minutes</string>
     <string name="update_require_tunnel">Update only via tunnel</string>
     <string name="update_require_tunnel_desc">Auto-update will not work if the tunnel is disconnected</string>
+    <string name="subscription_send_hwid">Send HWID</string>
+    <string name="subscription_send_hwid_desc">A device ID for the provider\'s device limit</string>
+    <string name="subscription_hwid_required">The provider requires HWID</string>
     <string name="update_manual_no_tunnel_title">Tunnel disconnected</string>
     <string name="update_manual_no_tunnel_desc">The \"Update only via tunnel\" setting is enabled for this subscription, but the tunnel is currently inactive. The update will proceed via direct connection. Continue?</string>
     <string name="exit_without_saving_title">Exit without saving?</string>

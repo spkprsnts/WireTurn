@@ -96,8 +96,16 @@ data class Subscription(
     @SerializedName("settingsAllowed") val settingsAllowed: Boolean = false,
     @SerializedName("settingsAsked") val settingsAsked: Boolean = false,
     // The provider's backup address (Happ's fallback-url header): fetched when [url] fails.
-    @SerializedName("fallbackUrl") val fallbackUrl: String? = null
+    @SerializedName("fallbackUrl") val fallbackUrl: String? = null,
+    // Fetched without the device's HWID (DeviceHwid) - the user's choice; sent by default.
+    @SerializedName("hwidDisabled") val hwidDisabled: Boolean = false,
+    // The provider requires it (Happ's subscription-always-hwid-enable): sent whatever
+    // [hwidDisabled] says, as of its last refresh.
+    @SerializedName("hwidRequired") val hwidRequired: Boolean = false
 ) {
+    /** Whether it's fetched with the device's HWID. */
+    val sendsHwid: Boolean get() = hwidRequired || !hwidDisabled
+
     /** What it sets, parsed - empty when it sends nothing. */
     val settings: SubscriptionSettings get() = SubscriptionSettings.from(managedSettings)
 

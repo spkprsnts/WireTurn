@@ -86,6 +86,8 @@
     <string name="import_error_server">Ошибка сервера: %1$d</string>
     <string name="import_error_empty">Сервер вернул пустой ответ</string>
     <string name="import_error_tls">Сертификат сервера подписки не принят</string>
+    <string name="import_error_hwid_required">Провайдер требует HWID</string>
+    <string name="import_error_device_limit">Достигнут лимит устройств</string>
     <string name="import_insecure_http_title">Подписка без шифрования</string>
     <string name="import_insecure_http_note">Ссылка использует HTTP: ключи и адреса серверов из подписки передаются в открытом виде, их можно перехватить или подменить по дороге.</string>
     <string name="import_amneziawg_unsupported">AmneziaWG из ссылки не поддерживается, WireGuard не заполнен</string>
@@ -1007,6 +1009,9 @@
     <string name="update_interval_min_error">Минимальный интервал — 20 минут</string>
     <string name="update_require_tunnel">Обновлять только через туннель</string>
     <string name="update_require_tunnel_desc">Автообновление не будет работать, если туннель отключен</string>
+    <string name="subscription_send_hwid">Отправлять HWID</string>
+    <string name="subscription_send_hwid_desc">Идентификатор устройства для лимита устройств у провайдера</string>
+    <string name="subscription_hwid_required">Провайдер требует HWID</string>
     <string name="update_manual_no_tunnel_title">Туннель не запущен</string>
     <string name="update_manual_no_tunnel_desc">Для этой подписки включена настройка «Обновлять только через туннель», но сейчас туннель не активен. Обновление будет выполнено напрямую. Продолжить?</string>
     <string name="exit_without_saving_title">Выйти без сохранения?</string>
