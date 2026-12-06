@@ -67,9 +67,11 @@ import androidx.compose.ui.unit.dp
 import com.wireturn.app.R
 import com.wireturn.app.data.kernel.WebdavBackend
 import com.wireturn.app.data.kernel.WebdavConfig
+import com.wireturn.app.data.kernel.WebdavTuningPreset
 import com.wireturn.app.ui.AppDropdownMenu
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.HapticUtil
+import com.wireturn.app.ui.LabelGroup
 import com.wireturn.app.ui.IconTextButton
 import com.wireturn.app.ui.ItemPosition
 import com.wireturn.app.ui.LargeLeadingIcon
@@ -111,6 +113,7 @@ fun WebdavConfigScreen(
     val showMenu = remember { mutableStateOf(false) }
 
     val showBackendsDialog = remember { mutableStateOf(false) }
+    val showPresetDialog = remember { mutableStateOf(false) }
     val editingBackend = remember { mutableStateOf<WebdavBackend?>(null) }
     val isAddingBackend = remember { mutableStateOf(false) }
     val isBackendsModified = isEditMode && config.backends != initialConfig.backends
@@ -466,7 +469,21 @@ fun WebdavConfigScreen(
             }
 
             SectionGroup(title = stringResource(R.string.webdav_advanced_settings)) {
-                SectionItem(position = ItemPosition.Top) {
+                // Fills in the fields below; the profile keeps only those (WebdavTuningPreset).
+                SectionItem(
+                    position = ItemPosition.Top,
+                    onClick = {
+                        HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                        showPresetDialog.value = true
+                    }
+                ) {
+                    LabelGroup(
+                        label = stringResource(R.string.webdav_preset),
+                        supportingText = config.tuningPreset()?.let { webdavPresetName(it) }
+                            ?: stringResource(R.string.webdav_preset_custom)
+                    )
+                }
+                SectionItem {
                     TextFieldRow(
                         label = stringResource(R.string.webdav_poll_min),
                         value = config.pollMin,
@@ -542,6 +559,16 @@ fun WebdavConfigScreen(
                         isModified = isEditMode && config.readMax != initialConfig.readMax
                     )
                 }
+                SectionItem {
+                    TextFieldRow(
+                        label = stringResource(R.string.webdav_user_agent),
+                        value = config.userAgent,
+                        onValueChange = { config = config.copy(userAgent = it) },
+                        placeholder = "Chrome",
+                        supportingText = stringResource(R.string.webdav_user_agent_desc),
+                        isModified = isEditMode && config.userAgent != initialConfig.userAgent
+                    )
+                }
                 SectionItem(
                     position = ItemPosition.Bottom,
                     onClick = {
@@ -562,6 +589,33 @@ fun WebdavConfigScreen(
                     )
                 }
             }
+        }
+    }
+
+    if (showPresetDialog.value) {
+        SelectionDialog(
+            title = stringResource(R.string.webdav_preset),
+            description = stringResource(R.string.webdav_preset_desc),
+            items = WebdavTuningPreset.entries,
+            isSelected = { it == config.tuningPreset() },
+            onSelect = {
+                config = config.withPreset(it)
+                showPresetDialog.value = false
+            },
+            onDismiss = { showPresetDialog.value = false }
+        ) { preset, _ ->
+            LabelGroup(
+                label = webdavPresetName(preset),
+                supportingText = stringResource(
+                    when (preset) {
+                        WebdavTuningPreset.STANDARD -> R.string.webdav_preset_standard_desc
+                        WebdavTuningPreset.SLOW_REQUESTS -> R.string.webdav_preset_slow_requests_desc
+                        WebdavTuningPreset.THROTTLED -> R.string.webdav_preset_throttled_desc
+                        WebdavTuningPreset.OWN_SERVER -> R.string.webdav_preset_own_server_desc
+                    }
+                ),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
         }
     }
 
@@ -630,6 +684,16 @@ fun WebdavConfigScreen(
         )
     }
 }
+
+@Composable
+private fun webdavPresetName(preset: WebdavTuningPreset): String = stringResource(
+    when (preset) {
+        WebdavTuningPreset.STANDARD -> R.string.webdav_preset_standard
+        WebdavTuningPreset.SLOW_REQUESTS -> R.string.webdav_preset_slow_requests
+        WebdavTuningPreset.THROTTLED -> R.string.webdav_preset_throttled
+        WebdavTuningPreset.OWN_SERVER -> R.string.webdav_preset_own_server
+    }
+)
 
 @Composable
 private fun BackendsDialog(

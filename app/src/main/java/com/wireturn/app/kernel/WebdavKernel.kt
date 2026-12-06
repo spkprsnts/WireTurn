@@ -74,6 +74,7 @@ object WebdavKernel : Kernel {
             }
             if (o.encrypt) appendLine("enc: true")
             appendLine("tls-fingerprint: \"${if (o.tlsChrome) "chrome" else "go"}\"")
+            if (o.userAgent.isNotBlank()) appendLine("user-agent: \"${esc(o.userAgent)}\"")
             appendLine("timeout: \"${esc(o.timeout)}\"")
             // Purely per-profile - unlike olcRTC's dns, this never falls back to the global
             // ConnectionSettingsScreen default (WebDAV's own binary tolerates a blank -dns fine).
@@ -97,11 +98,15 @@ object WebdavKernel : Kernel {
             appendLine("  poll-idle: \"${esc(o.pollIdle)}\"")
             appendLine("  coalesce: \"${esc(o.coalesce)}\"")
             appendLine("  chunk-size: ${o.chunkSize.toIntOrNull() ?: 131071}")
-            appendLine("  puts: ${o.puts.toIntOrNull() ?: 8}")
+            appendLine("  puts: ${o.puts.toIntOrNull() ?: WebdavConfig.DEFAULT_PUTS}")
             appendLine("  read-min: ${o.readMin.toIntOrNull() ?: 3}")
-            appendLine("  read-max: ${o.readMax.toIntOrNull() ?: 8}")
+            appendLine("  read-max: ${o.readMax.toIntOrNull() ?: WebdavConfig.DEFAULT_READ_MAX}")
         }
     }
+
+    // The backends a session can go to: the primary and the valid extra ones.
+    private fun webdavBackendCount(cfg: ClientConfig): Int =
+        1 + (cfg.kernelConfig as KernelConfig.Webdav).config.backends.count { it.isValid() }
 
     // Per-connection lifecycle (tunnel/mux.go) - UDP associations included since 0.3.0, one
     // opened/closed pair each - and the 10-second per-pipe latency report (tunnel/pipe.go). A
@@ -148,6 +153,27 @@ object WebdavKernel : Kernel {
             return true
         }
 
+        // 0.4.0+: the binary closes a session the server hasn't picked up, cools its backend down
+        // and goes on with the next - only once each backend had its turn is the server taken as
+        // down. Any session the server picks up starts the count over.
+        if (lower.contains("server has not picked up the session")) {
+            state.webdavUnpickedSessions++
+            if (state.webdavUnpickedSessions < webdavBackendCount(cfg)) return false
+        }
+
+        // A key mismatch (0.4.0+ aborts the pipe on it): -enc, or the WebDAV login and password it
+        // derives the key from, differ from the server's - no retry gets past that.
+        if (lower.contains("cannot decrypt") || lower.contains("unknown chunk header")) {
+            if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
+                val reason = ctx.getString(R.string.error_webdav_enc_mismatch)
+                CoreServiceState.setStatus(CoreStatus.Error(reason))
+                ctx.setLastFailureReason(reason)
+                ctx.updateNotification(ctx.getString(R.string.error_connecting))
+            }
+            state.startupFailed = true
+            return true
+        }
+
         if (lower.contains("server connection lost") || lower.contains("server has not picked up the session")) {
             if (ctx.getNetworkQuality() == NetworkQuality.FAST) {
                 if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
@@ -162,6 +188,7 @@ object WebdavKernel : Kernel {
         }
 
         if (lower.contains("server connected")) {
+            state.webdavUnpickedSessions = 0
             if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
                 CoreServiceState.setStatus(CoreStatus.Connected)
                 ctx.updateNotification(ctx.getString(R.string.core_active))

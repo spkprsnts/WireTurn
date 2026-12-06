@@ -228,6 +228,18 @@
     <string name="webdav_encrypt_desc">Должно быть включено и на стороне сервера</string>
     <string name="webdav_tls_chrome">Отпечаток TLS Chrome</string>
     <string name="webdav_tls_chrome_desc">Выключите, если WebDAV-сервер отклоняет подключение</string>
+    <string name="webdav_preset">Пресет</string>
+    <string name="webdav_preset_desc">На сервере нужны те же настройки</string>
+    <string name="webdav_preset_custom">Свой</string>
+    <string name="webdav_preset_standard">Стандартный</string>
+    <string name="webdav_preset_standard_desc">Для быстрого хранилища: файл 128 КБ загружается быстрее 0,5 с</string>
+    <string name="webdav_preset_slow_requests">Медленные запросы</string>
+    <string name="webdav_preset_slow_requests_desc">Любой запрос идёт секунду и дольше: чанки крупнее</string>
+    <string name="webdav_preset_throttled">Урезанная загрузка</string>
+    <string name="webdav_preset_throttled_desc">Загрузка идёт секунды и растёт с размером: чанков больше, но мельче</string>
+    <string name="webdav_preset_own_server">Свой сервер</string>
+    <string name="webdav_preset_own_server_desc">Без лимитов: опрос чаще, задержка меньше</string>
+    <string name="webdav_user_agent_desc">Для хранилищ, которые ограничивают по нему. С небраузерным, например rclone, выключите отпечаток TLS Chrome</string>
     <string name="webdav_dns_label">DNS-сервер</string>
     <string name="webdav_dns_desc">Определяет только адрес сервера WebDAV — на туннелируемый трафик не влияет. Оставьте пустым, чтобы использовать системный резолвер.</string>
     <string name="webdav_backends_title">Дополнительные бэкенды</string>
@@ -587,6 +599,7 @@
     <string name="error_kernel_or_settings">Проблема с ядром или настройками</string>
     <string name="error_webdav_backend_unreachable">Бэкенд WebDAV недоступен</string>
     <string name="error_webdav_server_unavailable">Сервер туннеля WebDAV недоступен</string>
+    <string name="error_webdav_enc_mismatch">Шифрование не совпадает с сервером</string>
     <string name="error_openflux_vyandex_wrong_doc">Документ не поддерживает Volga</string>
     <string name="error_openflux_yandex_wrong_doc">Документ работает только через Volga</string>
     <string name="error_openflux_doc_not_found">Документ не найден</string>

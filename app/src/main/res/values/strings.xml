@@ -259,6 +259,19 @@
     <string name="webdav_encrypt_desc">Must be enabled on the server side as well</string>
     <string name="webdav_tls_chrome">Chrome TLS fingerprint</string>
     <string name="webdav_tls_chrome_desc">Turn off if the WebDAV server rejects the connection</string>
+    <string name="webdav_user_agent" translatable="false">User-Agent</string>
+    <string name="webdav_preset">Preset</string>
+    <string name="webdav_preset_desc">Set the same on the server</string>
+    <string name="webdav_preset_custom">Custom</string>
+    <string name="webdav_preset_standard">Standard</string>
+    <string name="webdav_preset_standard_desc">For fast storage: a 128 KB upload takes under 0.5 s</string>
+    <string name="webdav_preset_slow_requests">Slow requests</string>
+    <string name="webdav_preset_slow_requests_desc">Any request takes a second or more: bigger chunks</string>
+    <string name="webdav_preset_throttled">Throttled uploads</string>
+    <string name="webdav_preset_throttled_desc">Uploads take seconds and grow with the size: more, smaller chunks</string>
+    <string name="webdav_preset_own_server">Own server</string>
+    <string name="webdav_preset_own_server_desc">No limits: faster polling, lower latency</string>
+    <string name="webdav_user_agent_desc">For storage that limits by it. With a non-browser one, e.g. rclone, turn off the Chrome TLS fingerprint</string>
     <string name="webdav_dns_label">DNS server</string>
     <string name="webdav_dns_desc">Resolves only the WebDAV backend\'s hostname - tunneled traffic is unaffected. Leave blank to use the OS resolver.</string>
     <string name="webdav_backends_title">Additional backends</string>
@@ -634,6 +647,7 @@
     <string name="error_kernel_or_settings">Problem with core or settings</string>
     <string name="error_webdav_backend_unreachable">WebDAV backend is unreachable</string>
     <string name="error_webdav_server_unavailable">WebDAV tunnel server is unavailable</string>
+    <string name="error_webdav_enc_mismatch">Encryption doesn\'t match the server</string>
     <string name="error_openflux_vyandex_wrong_doc">Document doesn\'t support Volga</string>
     <string name="error_openflux_yandex_wrong_doc">Document only works via Volga</string>
     <string name="error_openflux_doc_not_found">Document not found</string>

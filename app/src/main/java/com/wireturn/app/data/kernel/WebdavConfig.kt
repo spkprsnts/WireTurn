@@ -55,6 +55,37 @@ data class WebdavBackend(
     }
 }
 
+/**
+ * Ready-made tuning for a WebDAV profile - what the advanced settings' "Preset" fills in; a
+ * profile only ever keeps the values themselves, so a later change here leaves saved ones alone.
+ * external/webdav-tunnel docs/tuning.md's examples, by what limits the storage; the server wants
+ * the same settings.
+ */
+enum class WebdavTuningPreset(
+    val pollMin: String,
+    val pollMax: String,
+    val pollIdle: String,
+    val coalesce: String,
+    val chunkSize: String,
+    val puts: String,
+    val readMin: String,
+    val readMax: String
+) {
+    // Fast storage (a 128 KB upload under 0.5 s): webdav-tunnel 0.4.0's own defaults - bigger
+    // chunks or faster polling only made it slower there.
+    STANDARD("200ms", "500ms", "2s", "10ms", "131071", "16", "3", "16"),
+
+    // Slow requests (a second or more, whatever the size): more carried per request.
+    SLOW_REQUESTS("200ms", "500ms", "2s", "10ms", "524287", "16", "3", "16"),
+
+    // Throttled uploads (seconds, growing with the size): more uploads in flight, smaller chunks
+    // that each land sooner - a bigger one could outlast the timeout.
+    THROTTLED("200ms", "500ms", "2s", "10ms", "65535", "32", "3", "32"),
+
+    // A server of one's own: no rate limits to respect, so faster polling for lower latency.
+    OWN_SERVER("50ms", "100ms", "2s", "10ms", "131071", "16", "3", "16")
+}
+
 data class WebdavConfig(
     @SerializedName("webdav") val webdav: String = "",
     @SerializedName("login") val login: String = "",
@@ -69,6 +100,7 @@ data class WebdavConfig(
     // external/webdav-tunnel docs/config.md#multi-backend-rotation.
     @SerializedName("backends") val backends: List<WebdavBackend> = emptyList(),
     @SerializedName("timeout") val timeout: String = "60s",
+    // New profiles start on WebdavTuningPreset.STANDARD.
     @SerializedName("poll_max") val pollMax: String = "500ms",
     @SerializedName("poll_min") val pollMin: String = "200ms",
     // Polling ceiling after 10s without traffic (webdav-tunnel 0.3.0+ -poll-idle) - saves requests
@@ -77,13 +109,26 @@ data class WebdavConfig(
     @SerializedName("poll_idle") val pollIdle: String = "2s",
     @SerializedName("coalesce") val coalesce: String = "10ms",
     @SerializedName("chunk_size") val chunkSize: String = "131071",
-    @SerializedName("puts") val puts: String = "8",
+    // webdav-tunnel 0.4.0's defaults: 16 parallel PUTs and prefetch GETs (8 before).
+    @SerializedName("puts") val puts: String = DEFAULT_PUTS,
     @SerializedName("read_min") val readMin: String = "3",
-    @SerializedName("read_max") val readMax: String = "8",
+    @SerializedName("read_max") val readMax: String = DEFAULT_READ_MAX,
     @SerializedName("encrypt") val encrypt: Boolean = false,
-    @SerializedName("tls_chrome") val tlsChrome: Boolean = true
+    @SerializedName("tls_chrome") val tlsChrome: Boolean = true,
+    // -user-agent (0.4.0+): for storage that throttles or blocks clients by it. Blank = Chrome's,
+    // with its browser headers; a custom one drops those - a non-browser one wants tlsChrome off.
+    @SerializedName("user_agent") val userAgent: String = ""
 ) {
     fun isValid(): Boolean = webdav.isNotBlank()
+
+    fun withPreset(p: WebdavTuningPreset): WebdavConfig = copy(
+        pollMin = p.pollMin, pollMax = p.pollMax, pollIdle = p.pollIdle, coalesce = p.coalesce,
+        chunkSize = p.chunkSize, puts = p.puts, readMin = p.readMin, readMax = p.readMax
+    )
+
+    /** The preset these values are, or null: set by hand. */
+    fun tuningPreset(): WebdavTuningPreset? =
+        WebdavTuningPreset.entries.firstOrNull { withPreset(it) == this }
     fun fillDefaults(): WebdavConfig = copy(
         timeout = timeout.ifBlank { "60s" },
         pollMax = pollMax.ifBlank { "500ms" },
@@ -91,10 +136,12 @@ data class WebdavConfig(
         pollIdle = pollIdle.ifBlank { "2s" },
         coalesce = coalesce.ifBlank { "10ms" },
         chunkSize = chunkSize.ifBlank { "131071" },
-        puts = puts.ifBlank { "8" },
+        puts = puts.ifBlank { DEFAULT_PUTS },
         readMin = readMin.ifBlank { "3" },
-        readMax = readMax.ifBlank { "8" },
-        backends = backends.filter { it.isValid() }
+        readMax = readMax.ifBlank { DEFAULT_READ_MAX },
+        backends = backends.filter { it.isValid() },
+        // The binary refuses one with control characters at startup.
+        userAgent = ((userAgent as String?) ?: "").filterNot(Char::isISOControl).trim().take(300)
     )
 
     fun toUri(profileName: String? = null): String {
@@ -135,6 +182,7 @@ data class WebdavConfig(
         builder.appendQueryParameter("read-max", readMax)
         if (encrypt) builder.appendQueryParameter("enc", "1")
         if (!tlsChrome) builder.appendQueryParameter("tls-fingerprint", "go")
+        if (userAgent.isNotBlank()) builder.appendQueryParameter("user-agent", userAgent)
         if (dns.isNotBlank()) builder.appendQueryParameter("dns", dns)
         for (backend in backends) {
             if (backend.isValid()) builder.appendQueryParameter("backend", backend.toNestedUri())
@@ -148,6 +196,9 @@ data class WebdavConfig(
     }
 
     companion object {
+        const val DEFAULT_PUTS = "16"
+        const val DEFAULT_READ_MAX = "16"
+
         fun parse(uriStr: String, current: WebdavConfig = WebdavConfig()): WebdavConfig? {
             val isWebdavs = uriStr.startsWith("webdavs://", ignoreCase = true)
             val isWebdav = uriStr.startsWith("webdav://", ignoreCase = true)
@@ -186,7 +237,8 @@ data class WebdavConfig(
                     readMax = uri.getQueryParameter("read-max") ?: current.readMax,
                     encrypt = uri.getQueryParameter("enc") == "1",
                     tlsChrome = uri.getQueryParameter("tls-fingerprint")?.let { it != "go" }
-                        ?: current.tlsChrome
+                        ?: current.tlsChrome,
+                    userAgent = uri.getQueryParameter("user-agent") ?: current.userAgent
                 )
             } catch (_: Exception) {
                 return null

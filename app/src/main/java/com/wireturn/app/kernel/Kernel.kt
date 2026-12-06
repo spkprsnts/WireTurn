@@ -158,6 +158,9 @@ class BinaryOutputState {
     @Volatile
     var vkSignInNeeded = false
 
+    // WebDAV: sessions the server didn't pick up since one it did - see WebdavKernel.
+    var webdavUnpickedSessions = 0
+
     // qWDTT "by token": VK refused the token on a call join - as vkSignInNeeded.
     @Volatile
     var vkTokenRejected = false
