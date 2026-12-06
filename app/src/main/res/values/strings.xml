@@ -221,6 +221,12 @@
     <string name="openflux_telemost_settings_title">Yandex Telemost</string>
     <string name="openflux_telemost_url_label">Conference link</string>
     <string name="openflux_telemost_url_desc">Telemost conference link shared with the exit node. Several, comma-separated, add up into one channel - the node needs the same ones</string>
+    <string name="openflux_mtslink_settings_title">MTS Link</string>
+    <string name="openflux_bitrix_settings_title">Bitrix24</string>
+    <string name="openflux_board_url_label">Board link</string>
+    <string name="openflux_mtslink_url_desc">MTS Link whiteboard shared with the exit node. Open it to anyone with the link</string>
+    <string name="openflux_bitrix_url_desc">Bitrix24 flipchart shared with the exit node. Open it to anyone with the link</string>
+    <string name="openflux_script_key_required">Required for this platform</string>
     <string name="openflux_cups_url_label">Room list</string>
     <string name="openflux_cups_url_desc" tools:ignore="TypographyDashes">Base64 room list printed by the exit node on startup (--transport cupsonline)</string>
     <string name="openflux_avito_url_desc" tools:ignore="TypographyDashes">Base64 room list printed by the exit node on startup (--transport avito)</string>
@@ -654,6 +660,9 @@
     <string name="error_openflux_yandex_wrong_doc">Document only works via Volga</string>
     <string name="error_openflux_doc_not_found">Document not found</string>
     <string name="error_openflux_telemost_not_found">Telemost conference not found</string>
+    <string name="error_openflux_board_unavailable">Board unavailable</string>
+    <string name="error_openflux_script_missing">Transport package missing</string>
+    <string name="error_openflux_script_key">Encryption key required</string>
     <string name="error_openflux_yandex_captcha">Yandex requires a captcha</string>
     <string name="error_openflux_yandex_login">Document requires a Yandex login</string>
     <string name="error_openflux_mailru_login">Document requires a Mail.ru login</string>

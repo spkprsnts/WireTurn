@@ -1,0 +1,31 @@
+<!--
+  ~ Monochrome mark for the MTS Link OpenFlux transport. MTS Link's logo is a rounded square with
+  ~ two white shapes on it (a corner and an arrow), followed by a wordmark; this keeps only the
+  ~ two shapes (its source's second and third paths) and drops the square and the wordmark, the
+  ~ same reduction ic_avito does. Path data is the source's, except that the shapes' leading
+  ~ moveto is absolute, as it was at the start of their own paths.
+  ~
+  ~ Fit into Material's 24x24 box with 2 units of padding: the group's scale/translate map the
+  ~ paths' bounds (min/max over anchors and control points, like ic_avito) onto the central
+  ~ 20x20, centered, like every other platform mark, so they all render the same size.
+  -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <group
+        android:scaleX="0.89571"
+        android:scaleY="0.89571"
+        android:translateX="-5.81034"
+        android:translateY="-5.52520">
+        <path
+            android:fillColor="@android:color/white"
+            android:fillType="evenOdd"
+            android:pathData="M8.71973 23.1942v-7.5262h5.79597v7.5262c0 .9597.7749 1.7369 1.7318 1.7369h7.5248v5.7895h-7.5465c-4.1448 0-7.50462-3.3695-7.50462-7.5264z" />
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M19.8079 9.62392l-2.9451 11.48528c-.2383.9042.5669 1.705 1.4726 1.4725l11.4855-2.9449c1.2275-.315 1.2273-2.0411-.0001-2.356l-5.8898-1.4725-1.6198-6.18438c-.3274-1.21112-2.1834-1.21308-2.5033 0z" />
+    </group>
+</vector>

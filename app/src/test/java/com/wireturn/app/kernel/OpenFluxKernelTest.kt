@@ -4,11 +4,13 @@ import com.google.gson.JsonParser
 import com.wireturn.app.CaptchaSession
 import com.wireturn.app.CoreServiceState
 import com.wireturn.app.CoreStatus
+import com.wireturn.app.LogLevel
 import com.wireturn.app.R
 import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.kernel.OpenFluxConfig
 import com.wireturn.app.data.kernel.OpenFluxCookieStore
+import com.wireturn.app.data.kernel.OpenFluxScripts
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -276,5 +278,123 @@ class OpenFluxKernelTest {
         assertEquals(CoreStatus.Connecting, CoreServiceState.status.value)
         feed("telemost", "[Telemost] lane 0 -> watching \"peer\"")
         assertEquals(CoreStatus.Connected, CoreServiceState.status.value)
+    }
+
+    private val board = "https://my.mts-link.ru/j/123/456/board"
+
+    private fun scriptCtx(assets: Map<String, ByteArray>) = object : KernelCommandContext {
+        override val filesDir = dir
+        override val nativeLibraryDir = "/lib"
+        override fun openAsset(path: String) = assets[path]?.inputStream()
+    }
+
+    // The core has these only as signed JS packages: --transport script, the package the app put
+    // in place, the key it's signed with, and the board as --url.
+    @Test
+    fun scriptTransport_runsItsPackage_withTheBoardAndKey() {
+        val o = OpenFluxConfig(transport = "mtslink", url = board, encryptionKey = "k".repeat(16))
+        val args = OpenFluxKernel.buildCommand(scriptCtx(emptyMap()), ClientConfig(kernelConfig = KernelConfig.OpenFlux(o)))
+        fun arg(flag: String) = args[args.indexOf(flag) + 1]
+        assertEquals("script", arg("--transport"))
+        assertEquals(OpenFluxScripts.file(dir, "mtslink").absolutePath, arg("--script-path"))
+        assertEquals(OpenFluxScripts.SIGNING_KEY, arg("--script-pubkey"))
+        assertEquals("mtslink", arg("--script-name"))
+        assertEquals(board, arg("--url"))
+        assertTrue("--encryption-key-file" in args)
+    }
+
+    @Test
+    fun scriptPackage_isPutInPlaceOnce_andAMissingOneFailsTheRun() {
+        val bytes = byteArrayOf(1, 2, 3)
+        val ctx = scriptCtx(mapOf("openflux/scripts/bitrix.flux" to bytes))
+        val file = OpenFluxScripts.install(ctx, "bitrix")!!
+        assertTrue(file.readBytes().contentEquals(bytes))
+        val written = file.lastModified()
+        file.setLastModified(written - 10_000)
+        OpenFluxScripts.install(ctx, "bitrix")
+        assertEquals(written - 10_000, file.lastModified())
+
+        val cfg = ClientConfig(kernelConfig = KernelConfig.OpenFlux(OpenFluxConfig(transport = "mtslink", url = board)))
+        val failure = runCatching { runBlocking { OpenFluxKernel.prepare(ctx, cfg) } }.exceptionOrNull()
+        assertEquals(R.string.error_openflux_script_missing, (failure as KernelPrepareException).messageRes)
+    }
+
+    // The script's own setState is the only word on its link.
+    @Test
+    fun scriptState_drivesTheStatus() {
+        CoreServiceState.setStatus(CoreStatus.Connecting)
+        feed("mtslink", "main.go:1476: Running as CLIENT (SOCKS5 on 127.0.0.1:2081, legacy gVisor path)")
+        assertEquals(CoreStatus.Connecting, CoreServiceState.status.value)
+        feed("mtslink", "2026/12/06 18:00:00.000000 [SCRIPT:mtslink] state=connected err=\"\"")
+        assertEquals(CoreStatus.Connected, CoreServiceState.status.value)
+        feed("mtslink", "2026/12/06 18:00:09.000000 [SCRIPT:mtslink] state=reconnecting err=\"ws closed\"")
+        assertEquals(CoreStatus.Connecting, CoreServiceState.status.value)
+
+        val cfg = ClientConfig(kernelConfig = KernelConfig.OpenFlux(OpenFluxConfig(transport = "mtslink")))
+        val state = BinaryOutputState()
+        val line = "[SCRIPT:mtslink] state=dead err=\"no board URL provided\""
+        assertTrue(runBlocking { OpenFluxKernel.parseLogLine(line, line.lowercase(), state, ctx, cfg) })
+        assertTrue(state.startupFailed)
+    }
+
+    // MTS-Link's script dumps what it read off the board's page, tokens and all (seen live).
+    @Test
+    fun scriptConsole_secretsAreMasked_inTheLogOnly() {
+        val k = OpenFluxKernel
+        assertEquals(
+            "2026/12/06 18:25:21 [MTS] connecting to: wss://wsboard.mts-link.ru/boards/ws/1?clientUID=***&locale=en",
+            k.redactLogLine("2026/12/06 18:25:21 [MTS] connecting to: wss://wsboard.mts-link.ru/boards/ws/1?clientUID=c0ffee12&locale=en")
+        )
+        assertEquals("  \"jwt\": ***,", k.redactLogLine("  \"jwt\": \"eyJhbGciOi.x.y\","))
+        assertEquals("  \"boardAccessToken\": ***,", k.redactLogLine("  \"boardAccessToken\": \"\","))
+        assertEquals("  \"accountName\": ***,", k.redactLogLine("  \"accountName\": \"Some One\","))
+        assertEquals("  \"temporary\": true,", k.redactLogLine("  \"temporary\": true,"))
+        assertEquals("[MTS] got sessionUID: ***", k.redactLogLine("[MTS] got sessionUID: 11e8796c-d0a6"))
+        // The core's own lines keep their words.
+        listOf(
+            "2026/12/06 18:08:59.651144 [SESSION] created side=EXIT local=3c8dbf0b params.caps=0x7",
+            "2026/12/06 18:08:59.900104 [SCRIPT:bitrix] state=connecting err=\"\"",
+            "main.go:1212: Authenticated peer: IPv4 TCP; UDP=true; ICMP errors=false; maximum packet=65000",
+            "[MTS] token not found in HTML"
+        ).forEach { assertEquals(it, k.redactLogLine(it)) }
+    }
+
+    @Test
+    fun scriptConsole_andSendsAheadOfTheLink_areDebug() {
+        val k = OpenFluxKernel
+        assertEquals(LogLevel.DEBUG, k.logLevel("2026/12/06 18:25:21 [MTS] parsed binary JSON message: fast view"))
+        assertEquals(LogLevel.DEBUG, k.logLevel("  \"wsDomain\": \"wss://wsboard.mts-link.ru/boards\","))
+        assertEquals(LogLevel.DEBUG, k.logLevel("}"))
+        assertEquals(LogLevel.ERROR, k.logLevel("2026/12/06 18:25:21 [BITRIX] ping error: closed"))
+        // Not the script's: the deprecated-flag warnings before --debug, the core's banner.
+        assertNull(k.logLevel("2026/12/06 18:08:59 warning: exit on l4 (gVisor)"))
+        assertNull(k.logLevel("written by p1neappleXpress"))
+
+        assertTrue(k.isNoise("2026/12/06 18:16:03.792000 [BATCH] send error (total=47): transport not connected"))
+        assertTrue(k.isNoise("2026/12/06 18:16:03.792000 [CRYPTO] Send FAILED: transport not connected"))
+        assertFalse(k.isNoise("2026/12/06 18:16:03.792000 [BATCH] send error (total=0): write: broken pipe"))
+    }
+
+    // No place in the core's link for a script transport: it goes out in the legacy format, with
+    // the board as the context both ends derive.
+    @Test
+    fun scriptProfile_needsItsKey_andTravelsInTheLegacyLink() {
+        val keyless = OpenFluxConfig(transport = "mtslink", url = board)
+        assertFalse(keyless.isValid())
+        assertEquals(
+            R.string.error_openflux_script_key,
+            ClientConfig(kernelConfig = KernelConfig.OpenFlux(keyless)).getValidationErrorResId()
+        )
+
+        val o = keyless.copy(encryptionKey = "k".repeat(16))
+        assertTrue(o.isValid())
+        val link = o.toUri("board")
+        assertFalse(link.startsWith(OpenFluxConfig.V1_PREFIX))
+        val back = OpenFluxConfig.parse(link)!!
+        assertEquals("mtslink", back.transport)
+        assertEquals(board, back.url)
+        assertEquals(o.encryptionKey, back.encryptionKey)
+        assertEquals(board, back.sessionContext)
+        assertEquals(board, o.derivedContext)
     }
 }

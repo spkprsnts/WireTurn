@@ -395,7 +395,9 @@ data class ClientConfig(
         is KernelConfig.Webdav -> if (!k.config.isValid()) R.string.error_settings_empty else null
         is KernelConfig.FreeTurn -> if (!k.config.isValid()) R.string.error_settings_empty else null
         is KernelConfig.Qwdtt -> socksNativeValidationError(k.config.isValid())
-        is KernelConfig.OpenFlux -> socksNativeValidationError(k.config.isValid())
+        is KernelConfig.OpenFlux ->
+            if (k.config.lacksScriptKey) R.string.error_openflux_script_key
+            else socksNativeValidationError(k.config.isValid())
         is KernelConfig.Csqtt -> socksNativeValidationError(k.config.isValid())
         is KernelConfig.Xray -> if (!k.config.isValid()) R.string.error_settings_empty else null
     }

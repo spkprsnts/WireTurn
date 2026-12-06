@@ -397,6 +397,8 @@ fun OpenFluxConfigScreen(
                                 "mailru" -> R.string.openflux_mailru_settings_title
                                 "boards" -> R.string.openflux_boards_settings_title
                                 "telemost" -> R.string.openflux_telemost_settings_title
+                                "mtslink" -> R.string.openflux_mtslink_settings_title
+                                "bitrix" -> R.string.openflux_bitrix_settings_title
                                 else -> R.string.openflux_yandex_settings_title
                             }
                         )
@@ -407,6 +409,7 @@ fun OpenFluxConfigScreen(
                                 label = stringResource(
                                     when {
                                         config.transport == "telemost" -> R.string.openflux_telemost_url_label
+                                        config.isScript -> R.string.openflux_board_url_label
                                         config.transport == "avito" -> R.string.openflux_cups_url_label
                                         config.transport != "cupsonline" -> R.string.openflux_url_label
                                         config.isStream -> R.string.openflux_cups_room_label
@@ -418,7 +421,8 @@ fun OpenFluxConfigScreen(
                                     if (!isPrivacyActive) config = config.copy(url = it)
                                 },
                                 readOnly = isPrivacyActive,
-                                isError = config.transport != "oneme" && !config.isValid(),
+                                // A script profile is also invalid without its key - shown on the key's field.
+                                isError = config.transport != "oneme" && !config.isValid() && !config.lacksScriptKey,
                                 isModified = isEditMode && config.url != initialConfig.url,
                                 privacyMode = isPrivacyActive,
                                 singleLine = false,
@@ -432,6 +436,8 @@ fun OpenFluxConfigScreen(
                                         "mailru" -> if (config.isStream) R.string.openflux_mailru_stream_url_desc else R.string.openflux_mailru_url_desc
                                         "boards" -> R.string.openflux_boards_url_desc
                                         "telemost" -> R.string.openflux_telemost_url_desc
+                                        "mtslink" -> R.string.openflux_mtslink_url_desc
+                                        "bitrix" -> R.string.openflux_bitrix_url_desc
                                         else -> R.string.openflux_url_desc
                                     }
                                 )
@@ -529,10 +535,15 @@ fun OpenFluxConfigScreen(
                                     if (!isPrivacyActive) config = config.copy(encryptionKey = it)
                                 },
                                 readOnly = isPrivacyActive,
-                                isError = config.encryptionKey.isNotEmpty() && config.encryptionKey.trim().length < 16,
+                                isError = (config.encryptionKey.isNotEmpty() || config.isScript) &&
+                                        config.encryptionKey.trim().length < OpenFluxConfig.MIN_KEY_LENGTH,
                                 isModified = isEditMode && config.encryptionKey != initialConfig.encryptionKey,
                                 privacyMode = isPrivacyActive,
-                                supportingText = stringResource(R.string.openflux_encryption_key_desc),
+                                // A JS transport runs only as a Session, which takes a key.
+                                supportingText = stringResource(
+                                    if (config.isScript) R.string.openflux_script_key_required
+                                    else R.string.openflux_encryption_key_desc
+                                ),
                                 isSecret = true
                             )
                         }
@@ -603,6 +614,8 @@ private fun getOpenFluxPlatformIcon(transport: String): Int = when (transport) {
     "mailru" -> R.drawable.ic_mailru
     "boards" -> R.drawable.ic_yandex_boards
     "telemost" -> R.drawable.ic_telemost
+    "mtslink" -> R.drawable.ic_mts_link
+    in OpenFluxConfig.SCRIPT_TRANSPORTS -> R.drawable.draw_24px
     else -> R.drawable.ic_yandex_docs
 }
 

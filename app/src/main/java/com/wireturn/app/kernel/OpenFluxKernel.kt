@@ -12,6 +12,9 @@ import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.KernelVariant
 import com.wireturn.app.data.kernel.MailruSignIn
 import com.wireturn.app.data.kernel.OpenFluxConfig
+import com.wireturn.app.data.kernel.OpenFluxScripts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.wireturn.app.ui.activities.kernel.OpenFluxConfigActivity
 import java.io.File
 
@@ -49,9 +52,16 @@ object OpenFluxKernel : Kernel {
     // while utils.Debugf writes through a second logger without it ("... 15:04:05.000000 msg").
     // Upstream reports transport failures through Debugf too, so a debug-shaped line only drops to
     // DEBUG when its text doesn't read as a warning/error.
+    // A script transport's console.* (goja's own logger: whole seconds, then the script's "[TAG]")
+    // traces every message it gets - and pretty-printed objects run on over unstamped lines - so
+    // it's debug output too, unless it reads as a warning/error.
     override fun logLevel(line: String): LogLevel? {
-        val prefix = STD_LOG_PREFIX.find(line) ?: return null
-        if (prefix.groups[1] != null) return null
+        val prefix = STD_LOG_PREFIX.find(line)
+        val debugShaped = when {
+            prefix != null -> prefix.groups[1] == null
+            else -> SCRIPT_CONSOLE.containsMatchIn(line) || JSON_CONTINUATION.matches(line)
+        }
+        if (!debugShaped) return null
         return LogLevels.fromKeywords(line).takeIf { it != LogLevel.INFO } ?: LogLevel.DEBUG
     }
 
@@ -59,13 +69,29 @@ object OpenFluxKernel : Kernel {
     // don't match and fall back to LogLevels.detect.
     private val STD_LOG_PREFIX =
         Regex("""^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}\.\d+ (\S+\.go:\d+: )?""")
+    private val SCRIPT_CONSOLE = Regex("""^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2} \[""")
+    private val JSON_CONTINUATION = Regex("""\s+"[^"]*": .*|\s*[}\]],?""")
+
+    // Script transports log what they parse off a board's page whole (MTS-Link's "full baseInfo",
+    // its init message, the socket URL with the client's id) - board tokens, signatures, the
+    // owner's account. Masks the value of any such key, quoted or bare, in JSON or a query string.
+    override fun redactLogLine(line: String): String = SECRET_VALUE.replace(line, "$1***")
+
+    private val SECRET_VALUE = Regex(
+        """("?\b(?:(?i:\w*(?:token|jwt|signature|secret|password|cookie)\w*|login|email|account\w*)|\w*UID|uid)"?\s*[:=]\s*)""" +
+                """("[^"]*"|'[^']*'|[^\s"',&}\]]+)"""
+    )
 
     // Routine socket recycles: Yandex.Docs, Mail.ru and Boards servers close a healthy WebSocket
     // with 1005 every ~20-60s, and the transport is back within a second or two - its first
     // reconnect after a healthy session is always "(attempt 0)", later ones mean real failures.
     // parseLogLine still gets these; they just don't read as errors in the log.
+    // The session also sends ahead of its transport: a script one is still opening its board when
+    // the handshake starts, every link is down between reconnects - a failed send per packet,
+    // dozens in the first second. The link's own state lines are what tell its health.
     override fun isNoise(line: String): Boolean =
-        ROUTINE_RECYCLE.containsMatchIn(line) || ROUTINE_RECONNECT.containsMatchIn(line)
+        ROUTINE_RECYCLE.containsMatchIn(line) || ROUTINE_RECONNECT.containsMatchIn(line) ||
+                line.endsWith(": transport not connected")
 
     // Since 0.1.0 level 2 (--debug=2, which parseLogLine needs) also carries level 1's packet
     // lines and several per-packet traces of its own - thousands a second under load, several per
@@ -180,7 +206,8 @@ object OpenFluxKernel : Kernel {
 
     // Declared before FAST_FAIL_RULES: object properties initialize in declaration order.
     private val ALL_TRANSPORTS =
-        setOf("yandex", "vyandex", "boards", "mailru", "cupsonline", "avito", "oneme", "telemost")
+        setOf("yandex", "vyandex", "boards", "mailru", "cupsonline", "avito", "oneme", "telemost") +
+                OpenFluxConfig.SCRIPT_TRANSPORTS
 
     private val FAST_FAIL_RULES = listOf(
         // 0a. Volga auth failure (transport/yandex/vyandex.go): "action_url missing" means the
@@ -333,6 +360,8 @@ object OpenFluxKernel : Kernel {
             "mailru" -> R.drawable.ic_mailru
             "boards" -> R.drawable.ic_yandex_boards
             "telemost" -> R.drawable.ic_telemost
+            "mtslink" -> R.drawable.ic_mts_link
+            in OpenFluxConfig.SCRIPT_TRANSPORTS -> R.drawable.draw_24px
             else -> R.drawable.route_24px
         }
 
@@ -388,6 +417,15 @@ object OpenFluxKernel : Kernel {
         val _ = runCatching { file.writeText(fields.take(3).joinToString(" ") + "\n") }
     }
 
+    // A JS transport's package goes where the core reads it (OpenFluxScripts) before the start.
+    override suspend fun prepare(ctx: KernelCommandContext, cfg: ClientConfig): ClientConfig {
+        val o = (cfg.kernelConfig as? KernelConfig.OpenFlux)?.config ?: return cfg
+        if (!o.isScript) return cfg
+        withContext(Dispatchers.IO) { OpenFluxScripts.install(ctx, o.transport) }
+            ?: throw KernelPrepareException(R.string.error_openflux_script_missing, retryable = false)
+        return cfg
+    }
+
     override fun buildCommand(ctx: KernelCommandContext, cfg: ClientConfig): List<String> {
         val cmdArgs = mutableListOf<String>()
         val o = (cfg.kernelConfig as KernelConfig.OpenFlux).config
@@ -401,9 +439,20 @@ object OpenFluxKernel : Kernel {
                 // "--inbound" deliberately left unset: it defaults to socks5 on every non-macOS
                 // platform (Android included), which is what cfg.socksAddr below expects.
                 "--socks5", cfg.socksAddr.ifBlank { ClientConfig.DEFAULT_SOCKS_ADDR },
-                "--transport", o.transport
+                "--transport", if (o.isScript) "script" else o.transport
             )
         )
+        // The package prepare() put in place, checked against its signing key on load; named
+        // after the profile's transport, which is also the carrier's name a Session goes by.
+        if (o.isScript) {
+            cmdArgs.addAll(
+                listOf(
+                    "--script-path", OpenFluxScripts.file(ctx.filesDir, o.transport).absolutePath,
+                    "--script-pubkey", OpenFluxScripts.SIGNING_KEY,
+                    "--script-name", o.transport
+                )
+            )
+        }
         // The mode without a server: the stream mux to a PHP exit, still SOCKS5 without --inbound.
         // It has no codec, key or context of its own, so the classic flags below stay out.
         if (o.isStream) cmdArgs.addAll(listOf("--mode", OpenFluxConfig.MODE_STREAM))
@@ -599,7 +648,9 @@ object OpenFluxKernel : Kernel {
         // point in its startup, over the same carriers' own signals.
         if (lower.contains("running as client (socks5 on") || lower.contains("running as client (stream mux over")) {
             state.startupEmitted = true
-            if (transport == "boards" || transport == "avito" || transport == "telemost") {
+            if (transport == "boards" || transport == "avito" || transport == "telemost" ||
+                transport in OpenFluxConfig.SCRIPT_TRANSPORTS
+            ) {
                 if (CoreServiceState.status.value !is CoreStatus.Connected && canUpdateConnectingStatus()) {
                     markConnecting()
                 }
@@ -932,6 +983,33 @@ object OpenFluxKernel : Kernel {
                     if (canUpdateConnectingStatus()) markConnecting()
                 }
                 state.startupEmitted = true
+            }
+        }
+
+        // 10. JS transports (transport/script/host.go): the script's own setState is the only
+        // word on its link, logged as "[SCRIPT:<name>] state=<state> err=...". "connected" is up;
+        // "connecting"/"reconnecting" is its own retry loop at work; "dead" is a script giving up
+        // for good (the board's page has no board, no link at all) - nothing a restart changes.
+        if (transport in OpenFluxConfig.SCRIPT_TRANSPORTS && lower.contains("[script:")) {
+            when {
+                lower.contains("] state=connected") -> {
+                    if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
+                        CoreServiceState.setStatus(CoreStatus.Connected)
+                        ctx.updateNotification(ctx.getString(R.string.core_active))
+                    }
+                    state.startupEmitted = true
+                }
+
+                lower.contains("] state=reconnecting") -> {
+                    if (ctx.isNetworkMissingAndHandled()) {
+                        state.startupFailed = true
+                        return true
+                    }
+                    if (CoreServiceState.status.value is CoreStatus.Connected) markConnecting()
+                }
+
+                lower.contains("] state=dead") ->
+                    return failFast(ctx.getString(R.string.error_openflux_board_unavailable), state, ctx)
             }
         }
 

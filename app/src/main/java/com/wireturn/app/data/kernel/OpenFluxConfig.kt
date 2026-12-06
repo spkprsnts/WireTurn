@@ -31,6 +31,9 @@ data class OpenFluxConfig(
     // Telemost conference, the tunnel striped over several participants' video, `url` holds the
     // conference link; experimental, exit nodes need node-v1.3.0+) - the exact values
     // OpenFlux's own `-transport` flag accepts (the CLI arg is literally "oneme", not "max").
+    // Or one of [SCRIPT_TRANSPORTS] - "mtslink", "bitrix": whiteboards the core has
+    // only as signed JS packages (OpenFluxScripts), run as `--transport script` with `url` the
+    // board link.
     @SerializedName("transport") val transport: String = "yandex",
     // Yandex.Docs/Mail.ru document URL for yandex/vyandex/mailru; base64 room list for cupsonline/avito.
     @SerializedName("url") val url: String = "",
@@ -72,28 +75,29 @@ data class OpenFluxConfig(
             "mailru" -> "Mail.ru Docs"
             "boards" -> "Y.Boards"
             "telemost" -> "Telemost"
+            "mtslink" -> "MTS Link"
+            "bitrix" -> "Bitrix24"
             else -> "Y.Docs"
         }
+
+    /** A JS transport (see [SCRIPT_TRANSPORTS]): runs only as a Session, so only with a key. */
+    val isScript: Boolean get() = transport in SCRIPT_TRANSPORTS
+
+    /** A script transport without the key it can't run without (see [isScript]). */
+    val lacksScriptKey: Boolean get() = isScript && encryptionKey.trim().length < MIN_KEY_LENGTH
 
     fun isValid(): Boolean = when (transport) {
         "oneme" -> maxToken.isNotBlank() && maxUid.isNotBlank()
         // boards.go's Start() reads the board id from the link's own ?hash= and fails right away
         // without it ("boards: no hash in URL").
         "boards" -> url.contains("hash=")
+        // The scripts take the board page itself (each one's info().params: one "url").
+        in SCRIPT_TRANSPORTS -> url.startsWith("https://", ignoreCase = true) && !lacksScriptKey
         else -> url.isNotBlank()
     }
 
     fun sanitize(): OpenFluxConfig = copy(
-        transport = when ((transport as Any?)?.toString()) {
-            "oneme" -> "oneme"
-            "vyandex" -> "vyandex"
-            "cupsonline" -> "cupsonline"
-            "avito" -> "avito"
-            "mailru" -> "mailru"
-            "boards" -> "boards"
-            "telemost" -> "telemost"
-            else -> "yandex"
-        },
+        transport = (transport as Any?)?.toString()?.takeIf { it in PLATFORMS } ?: "yandex",
         url = (url as Any?)?.toString()?.trim()?.take(2000) ?: "",
         maxToken = (maxToken as Any?)?.toString()?.trim()?.take(4096) ?: "",
         maxUid = (maxUid as Any?)?.toString()?.trim()?.filter(Char::isDigit)?.take(32) ?: "",
@@ -115,8 +119,10 @@ data class OpenFluxConfig(
     // openflux://v1/<base64url(raw deflate(JSON))>, JSON keys in Go's field order. It has no
     // place for MAX - an exit's token belongs to its own account - so oneme still goes out in
     // the legacy format below, the only one that can carry it.
+    // The core's link has no place for a script transport either (share.go's knownTypes): the
+    // official apps don't share one at all, here it goes out in the legacy format too.
     fun toUri(profileName: String? = null): String {
-        if (transport == "oneme") return toLegacyUri(profileName)
+        if (transport == "oneme" || isScript) return toLegacyUri(profileName)
         val json = JsonObject().apply {
             if (!profileName.isNullOrBlank()) addProperty("name", profileName)
             if (isStream) {
@@ -174,6 +180,12 @@ data class OpenFluxConfig(
     companion object {
         const val V1_PREFIX = "openflux://v1/"
 
+        /** Transports the core runs only as signed JS packages, bundled here (OpenFluxScripts). */
+        val SCRIPT_TRANSPORTS = setOf("mtslink", "bitrix")
+
+        // The shortest key the core takes (utils.MinSecretChars); the key field checks the same.
+        const val MIN_KEY_LENGTH = 16
+
         // The core's --url default, and the context of a channel with nothing to name it.
         const val CONTEXT_PLACEHOLDER = "http://#"
 
@@ -230,6 +242,8 @@ data class OpenFluxConfig(
             "mailru",
             "telemost",
             "boards",
+            "mtslink",
+            "bitrix",
             "avito",
             "cupsonline",
             "oneme",
@@ -416,16 +430,7 @@ data class OpenFluxConfig(
         }
 
         private fun parseNative(uri: Uri, current: OpenFluxConfig): OpenFluxConfig? {
-            val transport = when (uri.getQueryParameter("transport")) {
-                "oneme" -> "oneme"
-                "vyandex" -> "vyandex"
-                "cupsonline" -> "cupsonline"
-                "avito" -> "avito"
-                "mailru" -> "mailru"
-                "boards" -> "boards"
-                "telemost" -> "telemost"
-                else -> "yandex"
-            }
+            val transport = uri.getQueryParameter("transport")?.takeIf { it in PLATFORMS } ?: "yandex"
             val encryptionKey = uri.getQueryParameter("enc") ?: current.encryptionKey
             val legacyCodec = when (uri.getQueryParameter("codec")) {
                 "legacy" -> true

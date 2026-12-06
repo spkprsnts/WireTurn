@@ -172,6 +172,12 @@
     <string name="openflux_telemost_settings_title">Яндекс Телемост</string>
     <string name="openflux_telemost_url_label">Ссылка на конференцию</string>
     <string name="openflux_telemost_url_desc">Ссылка на конференцию Телемоста, общая с exit-node. Можно несколько через запятую — каналы сложатся, на ноде нужны те же</string>
+    <string name="openflux_mtslink_settings_title">МТС Линк</string>
+    <string name="openflux_bitrix_settings_title">Битрикс24</string>
+    <string name="openflux_board_url_label">Ссылка на доску</string>
+    <string name="openflux_mtslink_url_desc">Доска МТС Линк, общая с exit-node. Откройте её всем, у кого есть ссылка</string>
+    <string name="openflux_bitrix_url_desc">Флипчарт Битрикс24, общий с exit-node. Откройте его всем, у кого есть ссылка</string>
+    <string name="openflux_script_key_required">Обязателен для этой платформы</string>
     <string name="openflux_cups_url_label">Список комнат</string>
     <string name="openflux_cups_url_desc" tools:ignore="TypographyDashes">Base64-список комнат, который exit-node печатает при запуске (--transport cupsonline)</string>
     <string name="openflux_avito_url_desc" tools:ignore="TypographyDashes">Base64-список комнат, который exit-node печатает при запуске (--transport avito)</string>
@@ -606,6 +612,9 @@
     <string name="error_openflux_yandex_wrong_doc">Документ работает только через Volga</string>
     <string name="error_openflux_doc_not_found">Документ не найден</string>
     <string name="error_openflux_telemost_not_found">Конференция Телемоста не найдена</string>
+    <string name="error_openflux_board_unavailable">Доска недоступна</string>
+    <string name="error_openflux_script_missing">Нет пакета транспорта</string>
+    <string name="error_openflux_script_key">Нужен ключ шифрования</string>
     <string name="error_openflux_yandex_captcha">Яндекс требует капчу</string>
     <string name="error_openflux_yandex_login">Документ требует входа в Яндекс</string>
     <string name="error_openflux_mailru_login">Документ требует входа в Mail.ru</string>

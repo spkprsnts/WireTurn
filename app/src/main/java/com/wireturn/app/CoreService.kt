@@ -196,6 +196,8 @@ class CoreService : Service() {
         override val appUserAgent: String
             get() = SubscriptionUserAgents.wireTurn(this@CoreService)
 
+        override fun openAsset(path: String) = runCatching { assets.open(path) }.getOrNull()
+
         override val webUserAgent: String
             get() = runCatching {
                 android.webkit.WebSettings.getDefaultUserAgent(this@CoreService)
@@ -1124,7 +1126,10 @@ class CoreService : Service() {
                 proc.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { rawLine ->
                         val line = AppLogsState.stripAnsi(rawLine)
-                        AppLogsState.addLog(line, kernel.logLevel(line) ?: LogLevels.detect(line))
+                        AppLogsState.addLog(
+                            kernel.redactLogLine(line),
+                            kernel.logLevel(line) ?: LogLevels.detect(line)
+                        )
                         // Go's bind error text, e.g. socks2tun's "socks5 listen: ... address already in use".
                         if (line.contains(
                                 "address already in use",

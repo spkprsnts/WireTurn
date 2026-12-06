@@ -44,6 +44,9 @@ interface KernelCommandContext {
 
     // The app's own User-Agent ("WireTurn/<version>"), for what a kernel fetches itself.
     val appUserAgent: String get() = "WireTurn"
+
+    // A file the app bundles in its assets (OpenFlux's JS transports), or null if it has none.
+    fun openAsset(path: String): java.io.InputStream? = null
 }
 
 /**
