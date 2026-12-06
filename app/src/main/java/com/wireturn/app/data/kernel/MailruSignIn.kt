@@ -33,15 +33,11 @@ object MailruSignIn {
     private const val CARRIER_USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:155.0) Gecko/20100101 Firefox/155.0"
 
-    // The core's own default for the mailru store (main.go's defaultCookieStorePath, in its working
-    // directory - filesDir), passed explicitly with --cookie-store all the same.
-    private const val STORE_FILE = "cookies-mailru.json"
-
     private val gson = Gson()
     private val jarType = object : TypeToken<Map<String, String>>() {}.type
-    private val storeType = object : TypeToken<Map<String, Map<String, String>>>() {}.type
 
-    fun storeFile(filesDir: File) = File(filesDir, STORE_FILE)
+    // The core's own default for the mailru store, passed explicitly with --cookie-store all the same.
+    fun storeFile(filesDir: File) = OpenFluxCookieStore.file(filesDir, "mailru")
 
     fun isSignedIn(filesDir: File) = File(filesDir, SIGN_IN_FILE).isFile
 
@@ -49,14 +45,8 @@ object MailruSignIn {
      * A WebView Cookie header ("a=1; b=2") as a jar, the way provision.CookieStore reads one -
      * null unless it holds a signed-in account.
      */
-    fun parseHeader(header: String?): Map<String, String>? {
-        val jar = header.orEmpty().split(';').mapNotNull { part ->
-            val name = part.substringBefore('=', "").trim()
-            val value = part.substringAfter('=', "").trim()
-            if (name.isEmpty() || '\r' in name + value || '\n' in name + value) null else name to value
-        }.toMap()
-        return jar.takeIf { !it[LOGIN_COOKIE].isNullOrEmpty() }
-    }
+    fun parseHeader(header: String?): Map<String, String>? =
+        OpenFluxCookieStore.parseHeader(header).takeIf { !it[LOGIN_COOKIE].isNullOrEmpty() }
 
     /**
      * Whether Cloud takes [jar] as a session: the CSRF token call the carrier makes before it opens
@@ -88,7 +78,7 @@ object MailruSignIn {
     }.getOrDefault(false)
 
     fun save(filesDir: File, jar: Map<String, String>) {
-        writeAtomically(File(filesDir, SIGN_IN_FILE), gson.toJson(jar))
+        OpenFluxCookieStore.writeAtomically(File(filesDir, SIGN_IN_FILE), gson.toJson(jar))
     }
 
     /** Drops the sign-in, and the core's store with it - a running core persists what it holds there. */
@@ -112,18 +102,6 @@ object MailruSignIn {
             store.delete()
             return
         }
-        val current = runCatching {
-            gson.fromJson<Map<String, Map<String, String>>>(store.readText(), storeType)
-        }.getOrNull().orEmpty()
-        writeAtomically(store, gson.toJson(current + (docUrl to current[docUrl].orEmpty() + jar)))
-    }
-
-    private fun writeAtomically(file: File, text: String) {
-        val tmp = File(file.parentFile, "${file.name}.tmp")
-        tmp.writeText(text)
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            tmp.renameTo(file)
-        }
+        OpenFluxCookieStore.merge(store, docUrl, jar)
     }
 }

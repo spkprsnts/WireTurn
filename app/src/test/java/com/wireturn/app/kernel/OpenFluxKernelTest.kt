@@ -1,13 +1,21 @@
 package com.wireturn.app.kernel
 
+import com.google.gson.JsonParser
+import com.wireturn.app.CaptchaSession
 import com.wireturn.app.CoreServiceState
 import com.wireturn.app.CoreStatus
+import com.wireturn.app.R
 import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.kernel.OpenFluxConfig
+import com.wireturn.app.data.kernel.OpenFluxCookieStore
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -15,17 +23,189 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class OpenFluxKernelTest {
 
+    private var minRestartDelay = 0L
+
     private val ctx = object : KernelLogContext {
-        override fun getString(resId: Int, vararg args: Any) = ""
+        override fun getString(resId: Int, vararg args: Any) =
+            if (resId == R.string.error_openflux_yandex_captcha) "captcha" else ""
         override fun updateNotification(text: String) {}
         override fun isNetworkAvailable() = true
         override suspend fun getNetworkQuality() = throw UnsupportedOperationException()
         override suspend fun isNetworkMissingAndHandled() = false
         override fun launchCaptchaActivityIfForeground(url: String) {}
+        override fun setMinRestartDelay(delayMs: Long) {
+            minRestartDelay = delayMs
+        }
     }
 
+    private val dir = java.io.File("build/tmp/openflux-kernel-test").apply { mkdirs() }
+
+    private val doc = "https://docs.yandex.ru/docs/view?url=ya-disk-public%3A%2F%2Fabc"
+
     @After
-    fun tearDown() = CoreServiceState.setStatus(CoreStatus.Idle)
+    fun tearDown() {
+        CoreServiceState.setCaptchaSession(null)
+        CoreServiceState.setStatus(CoreStatus.Idle)
+    }
+
+    private fun feedCfg(o: OpenFluxConfig, vararg lines: String): BinaryOutputState = runBlocking {
+        val cfg = ClientConfig(kernelConfig = KernelConfig.OpenFlux(o))
+        val state = BinaryOutputState()
+        for (line in lines) {
+            if (OpenFluxKernel.parseLogLine(line, line.lowercase(), state, ctx, cfg)) break
+        }
+        state
+    }
+
+    // yandex.go waits for the cookies, asking every 30s: one check for the user, not one a line.
+    @Test
+    fun yandexCaptcha_asksForTheCheck_andKeepsTheRun() {
+        CoreServiceState.setStatus(CoreStatus.Connecting)
+        val line = "[YDOCS] fetchDocInfo needs external help: yandex docs: captcha required"
+        val state = feedCfg(OpenFluxConfig(transport = "yandex", url = doc), line)
+        val session = CoreServiceState.captchaSession.value
+        assertNotNull(session)
+        assertEquals(doc, session!!.url)
+        assertEquals("yandex", session.yandexCheckTransport)
+        assertEquals(CoreStatus.CaptchaRequired(session), CoreServiceState.status.value)
+        assertFalse(state.startupFailed)
+
+        feedCfg(OpenFluxConfig(transport = "yandex", url = doc), line)
+        assertEquals(session.sessionId, CoreServiceState.captchaSession.value?.sessionId)
+
+        // Passed: back to Connecting, and the carrier's WebSocket coming up is the way back.
+        CoreServiceState.setCaptchaSession(null)
+        assertEquals(CoreStatus.Connecting, CoreServiceState.status.value)
+        runBlocking {
+            val l = "[YDOCS] WebSocket connected to docs.yandex.ru"
+            OpenFluxKernel.parseLogLine(l, l.lowercase(), state, ctx, ClientConfig(kernelConfig = KernelConfig.OpenFlux(OpenFluxConfig(transport = "yandex", url = doc))))
+        }
+        assertEquals(CoreStatus.Connected, CoreServiceState.status.value)
+    }
+
+    // A check asked for again just before the core took the last one's cookies: the carrier
+    // coming up ends it, or a blank dialog stays over the tunnel.
+    @Test
+    fun vyandexCarrierUp_endsACheckStillUp() {
+        CoreServiceState.setStatus(CoreStatus.Connecting)
+        val state = feedCfg(
+            OpenFluxConfig(transport = "vyandex", url = doc),
+            "[SESSION] transport \"vyandex\" start retry #2: auth: yandex docs: captcha required"
+        )
+        assertNotNull(CoreServiceState.captchaSession.value)
+        runBlocking {
+            val l = "[VOLGA] relay pool started: 2000 workers, batch=20 timeout=2ms"
+            OpenFluxKernel.parseLogLine(l, l.lowercase(), state, ctx, ClientConfig(kernelConfig = KernelConfig.OpenFlux(OpenFluxConfig(transport = "vyandex", url = doc))))
+        }
+        assertNull(CoreServiceState.captchaSession.value)
+        assertEquals(CoreStatus.Connected, CoreServiceState.status.value)
+    }
+
+    // The relay pool sends in parallel: six 429s within 0.3s ended a working run (seen live).
+    @Test
+    fun volgaBatchFailures_countOncePerBurst_andNotForTheRateLimit() {
+        CoreServiceState.setStatus(CoreStatus.Connected)
+        val o = OpenFluxConfig(transport = "vyandex", url = doc)
+        assertFalse(feedCfg(o, *Array(12) { "[VOLGA] batch send failed: status 429" }).startupFailed)
+        val failed = "[VOLGA] batch send failed: Post \"https://docs.yandex.ru/x\": EOF"
+        assertFalse(feedCfg(o, *Array(12) { failed }).startupFailed)
+
+        // Batches failing on and on still end it, a burst every few seconds.
+        val cfg = ClientConfig(kernelConfig = KernelConfig.OpenFlux(o))
+        val state = BinaryOutputState()
+        runBlocking {
+            repeat(6) {
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(6))
+                OpenFluxKernel.parseLogLine(failed, failed.lowercase(), state, ctx, cfg)
+            }
+        }
+        assertTrue(state.startupFailed)
+    }
+
+    // vyandex without a key fails Start() with it: the check stays for the next start.
+    @Test
+    fun vyandexCaptcha_onAStartThatFailed_endsTheRun_butKeepsTheCheck() {
+        CoreServiceState.setStatus(CoreStatus.Connecting)
+        val state = feedCfg(
+            OpenFluxConfig(transport = "vyandex", url = doc),
+            "main.go:1192: Failed to start transport: auth: yandex docs: captcha required"
+        )
+        assertTrue(state.startupFailed)
+        assertEquals(CoreStatus.Error("captcha"), CoreServiceState.status.value)
+        assertEquals("vyandex", CoreServiceState.captchaSession.value?.yandexCheckTransport)
+        assertTrue(minRestartDelay >= 60_000L)
+    }
+
+    @Test
+    fun ipcSocket_onlyForTheCarriersWithACheck() {
+        val cmdCtx = object : KernelCommandContext {
+            override val filesDir = dir
+            override val nativeLibraryDir = "/lib"
+            override val runSocket = "wireturn_run_1"
+        }
+        fun args(o: OpenFluxConfig) =
+            OpenFluxKernel.buildCommand(cmdCtx, ClientConfig(kernelConfig = KernelConfig.OpenFlux(o)))
+
+        val yandex = args(OpenFluxConfig(transport = "yandex", url = doc))
+        assertEquals("@wireturn_run_1", yandex[yandex.indexOf("--ipc-socket") + 1])
+        assertFalse("--ipc-socket" in args(OpenFluxConfig(transport = "cupsonline", url = doc)))
+    }
+
+    // No core to take them: they wait in its store, under the --url as given.
+    @Test
+    fun passedCheck_withNoCoreUp_goesIntoTheStore() {
+        val store = OpenFluxCookieStore.file(dir, "vyandex")
+        store.writeText("""{"$doc":{"yandexuid":"1","old":"x"},"other":{"a":"b"}}""")
+        val session = CaptchaSession(doc, 42L, yandexCheckTransport = "vyandex")
+        CoreServiceState.setCaptchaSession(session)
+
+        OpenFluxChecks.submit(dir, session, mapOf("spravka" to "s", "yandexuid" to "2"))
+
+        assertNull(CoreServiceState.captchaSession.value)
+        val saved = JsonParser.parseString(store.readText()).asJsonObject
+        val jar = saved.getAsJsonObject(doc)
+        assertEquals("s", jar.get("spravka").asString)
+        assertEquals("2", jar.get("yandexuid").asString)
+        assertEquals("x", jar.get("old").asString)
+        assertEquals("b", saved.getAsJsonObject("other").get("a").asString)
+    }
+
+    private fun importLink(json: String) = "openflux://import?data=" +
+        android.util.Base64.encodeToString(
+            json.toByteArray(), android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP
+        )
+
+    // wlruscfd/openflux-server's panel links: the document is in the link, the key token stays out.
+    @Test
+    fun importLink_isThePlainCarrierOnItsDocument() {
+        val board = "https://boards.yandex.ru/whiteboard?hash=abc"
+        val link = importLink(
+            """{"control_url":"https://203.0.113.1:8443","doc_url":"$board","key_token":"key_x","mode":"key","name":"tg-1-boards","transport":"boards"}"""
+        )
+        val cfg = OpenFluxConfig.parse(link)!!
+        assertEquals("boards", cfg.transport)
+        assertEquals(board, cfg.url)
+        assertEquals("", cfg.encryptionKey)
+        assertEquals("tg-1-boards", OpenFluxKernel.displayNameFromUri(link))
+
+        assertEquals("vyandex", OpenFluxConfig.parse(importLink("""{"doc_url":"$doc","transport":"volga"}"""))!!.transport)
+        // That fork's app ignores the flag on boards, as here.
+        assertNotNull(OpenFluxConfig.parse(importLink("""{"doc_url":"$board","transport":"boards","e2e_encryption":true}""")))
+    }
+
+    @Test
+    fun importLink_withItsOwnEncryption_orNoDocument_isTurnedAway() {
+        assertNull(OpenFluxConfig.parse(importLink("""{"doc_url":"$doc","transport":"yandex","e2e_encryption":true}""")))
+        assertNull(OpenFluxConfig.parse(importLink("""{"doc_url":"","mode":"key","key_token":"key_x"}""")))
+        assertNull(OpenFluxConfig.parse(importLink("""{"doc_url":"$doc","transport":"mts"}""")))
+        assertNull(OpenFluxConfig.parse(importLink("""{"transport":"max","max_token":"t"}""")))
+    }
+
+    @Test
+    fun ipcFrame_isTheCoresFraming() {
+        val frame = OpenFluxIpc.frame(OpenFluxIpc.COOKIES_OFFER, "{}")
+        assertEquals(listOf<Byte>(0, 0, 0, 3, 2, '{'.code.toByte(), '}'.code.toByte()), frame.toList())
+    }
 
     // OpenFluxTeam 0.18's KDFContexts: the document URL, or the placeholder where it can't name
     // the channel - and a blank field shares what the core derives, as its own share.Make does.

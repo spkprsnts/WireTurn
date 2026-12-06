@@ -129,6 +129,12 @@ class BinaryOutputState {
     // When Yandex.Docs' WebSocket last came up - see OpenFluxKernel point 4.
     var yandexConnectedAt = 0L
 
+    // This run's OpenFlux core asked for a Yandex check - see OpenFluxKernel point 0f.
+    var yandexCheckRequested = false
+
+    // When the burst of failed Volga batch sends counted last began - see OpenFluxKernel point 4b.
+    var volgaBatchBurstAt: Long? = null
+
     // When the Yandex Boards WebSocket handshake last completed - see OpenFluxKernel point 7.
     var boardsConnectedAt = 0L
 
@@ -334,6 +340,12 @@ interface Kernel {
      * secrets it reads from stdin to keep them off the command line (CSQTT's VK token).
      */
     fun initialStdin(ctx: KernelCommandContext, cfg: ClientConfig): List<String> = emptyList()
+
+    /**
+     * Once the binary is up, before its output is read: what the run serves it besides stdin -
+     * OpenFlux's IPC socket. Work started with [log]'s launch ends with the run.
+     */
+    fun onStarted(cmd: KernelCommandContext, log: KernelLogContext, cfg: ClientConfig) {}
 
     /**
      * Full argv of a second binary to run next to this kernel's own for this run, or null for

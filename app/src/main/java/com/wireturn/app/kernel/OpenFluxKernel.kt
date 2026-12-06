@@ -15,8 +15,8 @@ import com.wireturn.app.data.kernel.OpenFluxConfig
 import com.wireturn.app.ui.activities.kernel.OpenFluxConfigActivity
 import java.io.File
 
-// OpenFlux (external/openflux, upstream p1neappleXpress/OpenFlux). No captcha flow, but no single
-// clean "connected" line either - the transports it wraps (Yandex.Docs, vyandex/"Volga", Yandex
+// OpenFlux (external/openflux, upstream OpenFluxTeam/OpenFlux). Its one captcha flow is Yandex's
+// (OpenFluxChecks), and there's no single clean "connected" line either - the transports it wraps (Yandex.Docs, vyandex/"Volga", Yandex
 // Boards, Telemost, MAX/oneme, cups.online, Avito, Mail.ru Docs) differ a lot in how much they log,
 // so parseLogLine's connected/error detection is split by transport below. log.Fatalf hard failures in main.go also
 // exit the process, so the generic "no output before exit" fallback in CoreService.runBinary
@@ -151,6 +151,22 @@ object OpenFluxKernel : Kernel {
     // Same "healthy session" cutoff yandex.go uses before resetting its own reconnect backoff.
     private const val YANDEX_HEALTHY_SESSION_MS = 15_000L
 
+    // How long the watchdog leaves a Yandex check that ended its run (point 0f) before it starts
+    // the next one - which asks again, replacing the check, if it's still not passed.
+    private const val YANDEX_CHECK_RESTART_DELAY_MS = 60_000L
+
+    // Failed Volga batch sends this close to the burst's first are the same burst (point 4b). Not
+    // from the last one: batches failing on and on still count once every this long.
+    private const val VOLGA_BATCH_BURST_MS = 5_000L
+
+    private fun newVolgaBatchBurst(state: BinaryOutputState): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val since = state.volgaBatchBurstAt
+        if (since != null && now - since < VOLGA_BATCH_BURST_MS) return false
+        state.volgaBatchBurstAt = now
+        return true
+    }
+
     // One entry per deterministic "this exact link/config can never work" signal - matched against
     // an already-lowercased log line, scoped to the transport(s) whose own Go source actually
     // produces that wording, so a new transport just adds a row here instead of a new if-block.
@@ -214,15 +230,10 @@ object OpenFluxKernel : Kernel {
         FastFailRule(setOf("mailru"), R.string.error_openflux_mailru_forbidden) {
             "api returned status 403" in it
         },
-        // 0f. Yandex answered with a SmartCaptcha (unlike the PoW showcaptchafast one, which the
-        // transport solves itself) or a passport.yandex login redirect (document not open to
-        // anonymous access). Since 0.0.5 only a negotiated session can hand these to the app over
-        // --ipc-socket; in plain single-transport mode yandex.go just re-fetches every 30s
-        // forever ("fetchDocInfo needs external help: ...") and vyandex.go fails Start()
-        // ("Failed to start transport: auth: ..."). Both carry the sentinel error's own text.
-        FastFailRule(setOf("yandex", "vyandex"), R.string.error_openflux_yandex_captcha) {
-            "yandex docs: captcha required" in it
-        },
+        // 0f'. A passport.yandex login redirect: the document isn't open to anonymous access.
+        // yandex.go re-fetches every 30s forever ("fetchDocInfo needs external help: ...") and
+        // vyandex.go fails Start() ("Failed to start transport: auth: ..."), both with the sentinel
+        // error's own text. Its SmartCaptcha sibling is point 0f in parseLogLine.
         FastFailRule(setOf("yandex", "vyandex"), R.string.error_openflux_yandex_login) {
             "yandex docs: login required" in it
         },
@@ -255,6 +266,31 @@ object OpenFluxKernel : Kernel {
             "the encryption key differs from the peer's" in it
         }
     )
+
+    // A passed Yandex check (point 0f) put the status back to Connecting (setCaptchaSession), with
+    // "Running as CLIENT" (point 3) possibly long past: the carrier coming up is the way back.
+    // And the end of a check still up: the core can ask again before it has taken the cookies of
+    // the one just passed, and Yandex then lets the page through with no check to pass - left
+    // there, a blank dialog over a running tunnel (seen live).
+    private fun connectedAfterCheck(state: BinaryOutputState, ctx: KernelLogContext) {
+        if (CoreServiceState.captchaSession.value?.yandexCheckTransport != null) {
+            CoreServiceState.setCaptchaSession(null)
+        }
+        if (!state.yandexCheckRequested || CoreServiceState.status.value !is CoreStatus.Connecting) return
+        CoreServiceState.setStatus(CoreStatus.Connected)
+        ctx.updateNotification(ctx.getString(R.string.core_active))
+    }
+
+    // The core's --ipc-socket, for a Yandex check's cookies (OpenFluxChecks): on this run's
+    // abstract socket name.
+    private fun ipcSocket(ctx: KernelCommandContext, o: OpenFluxConfig): String? =
+        ctx.runSocket.takeIf { o.transport in OpenFluxChecks.TRANSPORTS && it.isNotEmpty() }
+
+    override fun onStarted(cmd: KernelCommandContext, log: KernelLogContext, cfg: ClientConfig) {
+        val o = (cfg.kernelConfig as? KernelConfig.OpenFlux)?.config ?: return
+        val socket = ipcSocket(cmd, o) ?: return
+        log.launch { OpenFluxChecks.serve(socket) }
+    }
 
     // Common tail for every deterministic, non-retriable failure below: sets CoreStatus.Error (skip
     // if a higher-priority Suppressed state is already active), marks the run failed so
@@ -306,8 +342,8 @@ object OpenFluxKernel : Kernel {
         OpenFluxConfig.parse(uri)?.let { KernelConfig.OpenFlux(it) }
 
     override fun displayNameFromUri(uri: String): String? = try {
-        OpenFluxConfig.decodeV1(uri)
-            ?.let { return it.get("name")?.asString?.takeIf(String::isNotBlank) }
+        (OpenFluxConfig.decodeV1(uri) ?: OpenFluxConfig.decodeImport(uri))
+            ?.let { return it.get("name")?.takeIf { n -> n.isJsonPrimitive }?.asString?.takeIf(String::isNotBlank) }
         val u = uri.toUri()
         // The legacy scheme carries the name in a "name" query param; OlConnect's dialect (see
         // OpenFluxConfig.parseOlConnectDialect) puts it in the URL-encoded fragment instead
@@ -390,6 +426,8 @@ object OpenFluxKernel : Kernel {
                 )
             )
         }
+        // Go's net takes a leading "@" for the abstract namespace.
+        ipcSocket(ctx, o)?.let { cmdArgs.addAll(listOf("--ipc-socket", "@$it")) }
         // The binary's own default codec is "batched" (zstd + coalescing) - both ends of the
         // tunnel must use the same one, it isn't negotiated, so this only gets passed to fall
         // back to the old per-packet-LZ4 behavior for an exit-node that hasn't been updated past
@@ -431,9 +469,28 @@ object OpenFluxKernel : Kernel {
         ctx: KernelLogContext,
         cfg: ClientConfig
     ): Boolean {
-        val transport = (cfg.kernelConfig as? KernelConfig.OpenFlux)?.config?.transport ?: "yandex"
+        val o = (cfg.kernelConfig as? KernelConfig.OpenFlux)?.config
+        val transport = o?.transport ?: "yandex"
 
-        // 0a/0b/0c/0e/0f (see FAST_FAIL_RULES above for what each one matches and why). Checked before
+        // 0f. Yandex answered a document carrier with a SmartCaptcha (unlike the PoW
+        // showcaptchafast one, which the core gets through itself): the user passes it in the app
+        // (OpenFluxChecks). yandex.go waits for the cookies, asking again every 30s ("[YDOCS]
+        // fetchDocInfo needs external help: ..."), and a Session retries vyandex's start ("[SESSION]
+        // carrier ... failed to start: auth: ...") - both go on once they come over --ipc-socket.
+        // vyandex without a key fails Start() outright ("Failed to start transport: auth: ..."):
+        // the check then seeds the next start, given time before the watchdog's.
+        if (o != null && transport in OpenFluxChecks.TRANSPORTS && OpenFluxChecks.CAPTCHA_REQUIRED in lower) {
+            state.yandexCheckRequested = true
+            OpenFluxChecks.request(ctx, transport, o.url)
+            if ("failed to start transport" in lower) {
+                ctx.setMinRestartDelay(YANDEX_CHECK_RESTART_DELAY_MS)
+                return failFast(ctx.getString(R.string.error_openflux_yandex_captcha), state, ctx)
+            }
+            state.startupEmitted = true
+            return false
+        }
+
+        // 0a/0b/0c/0e/0f' (see FAST_FAIL_RULES above for what each one matches and why). Checked before
         // the generic "failed to start transport" catch-all further below, which would otherwise
         // show the raw log line (doc's office-metadata key dump, HTTP status, ...) as the error.
         for (rule in FAST_FAIL_RULES) {
@@ -581,6 +638,15 @@ object OpenFluxKernel : Kernel {
         // backoff, fresh attempt=0 on relaunch).
         if (transport != "oneme" && lower.contains("[ydocs] websocket connected")) {
             state.yandexConnectedAt = android.os.SystemClock.elapsedRealtime()
+            connectedAfterCheck(state, ctx)
+        }
+        // Start()'s own line is gone in Session mode; the relay pool starts after the auth in both.
+        if (transport == "vyandex" && (
+                    lower.contains("[volga] transport started") ||
+                            lower.contains("[volga] relay pool started")
+                    )
+        ) {
+            connectedAfterCheck(state, ctx)
         }
 
         if (transport != "oneme" && (
@@ -629,11 +695,17 @@ object OpenFluxKernel : Kernel {
         // "WS error: <error>"), including its own session rotation every 30 min and the forced
         // reconnect after a minute of unanswered traffic - one line each, far below the
         // counter's threshold, so only a real reconnect loop trips it.
-        if (transport == "vyandex" && (
-                    lower.contains("[volga] ws disconnected") ||
-                            lower.contains("[volga] batch send failed")
-                    )
-        ) {
+        // A failed batch send is one too, but a burst of them counts once: the relay pool sends
+        // in parallel, so one hiccup fails several batches at the same moment - six 429s within
+        // 0.3s ended a working run (seen live). And not 429 at all: that's Yandex's rate limit,
+        // the core sends on and the tunnel with it, a session that's alive.
+        val volgaFailure = transport == "vyandex" && when {
+            lower.contains("[volga] ws disconnected") -> true
+            lower.contains("[volga] batch send failed") ->
+                !lower.contains("status 429") && newVolgaBatchBurst(state)
+            else -> false
+        }
+        if (volgaFailure) {
             if (ctx.isNetworkMissingAndHandled()) {
                 state.startupFailed = true
                 return true

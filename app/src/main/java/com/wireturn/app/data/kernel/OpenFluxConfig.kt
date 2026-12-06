@@ -207,6 +207,17 @@ data class OpenFluxConfig(
         // share.go's maxPayload: bounds the inflated JSON against a crafted link.
         private const val V1_MAX_PAYLOAD = 16 shl 10
 
+        private const val IMPORT_AUTHORITY = "import"
+        private const val IMPORT_MAX_DATA = 32 shl 10
+
+        // wlruscfd/openflux-app's transport names (its Profile.kt transportName) for the carriers
+        // this core has on one document; a blank one is its Yandex.Docs default. MAX needs its
+        // token, "yandex_multistream" several documents, and the rest aren't in this core.
+        private val IMPORT_TRANSPORTS = mapOf(
+            "" to "yandex", "yandex" to "yandex", "volga" to "vyandex",
+            "boards" to "boards", "mailru" to "mailru", "telemost" to "telemost"
+        )
+
         private val V1_TRANSPORTS =
             setOf("yandex", "vyandex", "boards", "mailru", "cupsonline", "avito", "telemost")
 
@@ -242,6 +253,7 @@ data class OpenFluxConfig(
                     current
                 )
                 val uri = Uri.parse(trimmed)
+                if (uri.authority == IMPORT_AUTHORITY) return parseImport(trimmed, current)
                 // The legacy toUri() always hardcodes the host to "config" (see above); OlConnect's
                 // dialect below uses "yandex"/"mailru" or leaves it blank, so that's a safe way to tell them
                 // apart without a dedicated marker param.
@@ -278,6 +290,56 @@ data class OpenFluxConfig(
             } catch (_: Exception) {
                 null
             }
+        }
+
+        /**
+         * The JSON inside a wlruscfd/openflux-app profile link (openflux://import?data=<base64url
+         * JSON>, its ProfileDeepLink.kt - what wlruscfd/openflux-server's panel hands out for a
+         * key), or null if [url] isn't one.
+         */
+        fun decodeImport(url: String): JsonObject? = try {
+            val uri = Uri.parse(url.trim())
+            if (!uri.scheme.equals("openflux", ignoreCase = true) || uri.authority != IMPORT_AUTHORITY) {
+                null
+            } else {
+                val data = uri.getQueryParameter("data").orEmpty()
+                    .filterNot(Char::isWhitespace)
+                    .replace('+', '-').replace('/', '_')
+                    .trimEnd('=')
+                if (data.isEmpty() || data.length > IMPORT_MAX_DATA) null
+                else JsonParser.parseString(
+                    String(Base64.decode(data, Base64.URL_SAFE or Base64.NO_PADDING), Charsets.UTF_8)
+                ).asJsonObject
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+        /**
+         * A wlruscfd/openflux-app link (see [decodeImport]) as a plain carrier on its document: a
+         * key's panel puts the document in the link, so the app needn't ask it (/v1/resolve, on a
+         * bare IP) and neither does this one - the key token isn't kept. Only carriers that run on
+         * one document link here go; "e2e_encryption" is that fork's own encryption with the token
+         * (its transport/tokenkey.go), which this core doesn't have - its app applies it to the
+         * Yandex carriers alone, so only there does it turn a link away.
+         */
+        private fun parseImport(url: String, current: OpenFluxConfig): OpenFluxConfig? {
+            val json = decodeImport(url) ?: return null
+            fun string(key: String) =
+                json.get(key)?.takeIf { it.isJsonPrimitive }?.asString.orEmpty().trim()
+            val transport = IMPORT_TRANSPORTS[string("transport")] ?: return null
+            val e2e = json.get("e2e_encryption")?.takeIf { it.isJsonPrimitive }?.asBoolean == true
+            if (e2e && (transport == "yandex" || transport == "vyandex")) return null
+            val docUrl = string("doc_url")
+            if (!docUrl.startsWith("https://", ignoreCase = true)) return null
+            return current.copy(
+                transport = transport,
+                url = docUrl,
+                streamMode = false,
+                encryptionKey = "",
+                legacyCodec = false,
+                sessionContext = ""
+            )
         }
 
         // A link's highest-priority carrier this client runs - see parseV1All.

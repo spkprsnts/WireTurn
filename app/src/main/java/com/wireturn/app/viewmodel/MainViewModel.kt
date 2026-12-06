@@ -739,6 +739,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         CoreServiceState.submitCaptchaResult(sessionId, token)
     }
 
+    // Past this screen's own scope: CaptchaActivity closes right after.
+    fun submitYandexCheck(session: com.wireturn.app.CaptchaSession, jar: Map<String, String>) {
+        val filesDir = getApplication<Application>().filesDir
+        ProcessLifecycleOwner.get().lifecycleScope.launch(Dispatchers.IO) {
+            com.wireturn.app.kernel.OpenFluxChecks.submit(filesDir, session, jar)
+        }
+    }
+
     fun clearLogs() {
         AppLogsState.clearLogs()
     }

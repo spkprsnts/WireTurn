@@ -796,6 +796,8 @@ class CoreService : Service() {
 
     private suspend fun runBinary(profileCfg: ClientConfig): Boolean = coroutineScope {
         val kernel = KernelRegistry.get(profileCfg.kernelVariant)
+        // An earlier run's Yandex check (see the finally below) - this run asks again if it needs one.
+        if (CoreServiceState.captchaSession.value != null) CoreServiceState.setCaptchaSession(null)
         val cfg = try {
             kernel.prepare(commandContext, profileCfg)
         } catch (e: KernelPrepareException) {
@@ -870,13 +872,14 @@ class CoreService : Service() {
 
                 // Same non-suspending stretch as start() - a suspension point in between risks
                 // cancellation orphaning the freshly-spawned process with no reference to clean it up.
-                builder.start().also {
+                ProcessSignals.register(builder.start(), cmdArgs.first()).also {
                     startedProc = it
                     process.set(it)
                 }
             }
             // First on its stdin, ahead of the screen state below.
             kernel.initialStdin(commandContext, cfg).forEach(::writeKernelStdin)
+            kernel.onStarted(commandContext, logContext, cfg)
 
             // The receiver only reports changes - a run started (or restarted) with the screen
             // already off is told so here.
@@ -897,7 +900,7 @@ class CoreService : Service() {
                 }
                 CoreServiceState.setStatus(CoreStatus.Error(reason))
                 state.startupFailed = true
-                sendSigTerm(proc)
+                ProcessSignals.terminate(proc)
             }
 
             if (kernel.connectingOnStart) {
@@ -956,7 +959,7 @@ class CoreService : Service() {
                                 // next start hit "Allocation Quota Reached". Ask it to stop with
                                 // SIGTERM and keep draining its output until it actually exits.
                                 stopping = true
-                                sendSigTerm(proc)
+                                ProcessSignals.terminate(proc)
                                 forceKillJob = this@coroutineScope.launch {
                                     delay(5_000.milliseconds)
                                     proc.destroyForcibly()
@@ -996,7 +999,11 @@ class CoreService : Service() {
             handleProcessException(e)
             false
         } finally {
-            CoreServiceState.setCaptchaSession(null)
+            // An OpenFlux Yandex check can still be passed once its core is gone: what it leaves
+            // goes to the next start (OpenFluxChecks) - until then it stays up, as does its card.
+            if (CoreServiceState.captchaSession.value?.yandexCheckTransport == null) {
+                CoreServiceState.setCaptchaSession(null)
+            }
             // A run that ended mid-join (or mid-fetch) leaves nothing for its answer to go to.
             if (runScope === kernelTasks) runScope = null
             kernelTasks.cancel()
@@ -1075,7 +1082,7 @@ class CoreService : Service() {
     private suspend fun stopBinaryProcessGracefully() = stopMutex.withLock {
         process.getAndSet(null)?.let { proc ->
             withContext(Dispatchers.IO) {
-                sendSigTerm(proc)
+                ProcessSignals.terminate(proc)
                 try {
                     if (!proc.waitFor(5, TimeUnit.SECONDS)) {
                         proc.destroyForcibly()
@@ -1109,6 +1116,7 @@ class CoreService : Service() {
                 .redirectErrorStream(true)
                 .apply { environment()["LD_LIBRARY_PATH"] = applicationInfo.nativeLibraryDir }
                 .start()
+                .let { ProcessSignals.register(it, args.first()) }
                 .also { sidecar.set(it) }
         }
         serviceScope.launch(Dispatchers.IO) {
@@ -1136,7 +1144,7 @@ class CoreService : Service() {
                     -1
                 }
                 AppLogsState.addLog(getString(R.string.log_core_sidecar_exited, exitCode))
-                process.get()?.let { sendSigTerm(it) }
+                process.get()?.let { ProcessSignals.terminate(it) }
             }
         }
     }
@@ -1144,23 +1152,12 @@ class CoreService : Service() {
     private suspend fun stopSidecar() {
         val proc = sidecar.getAndSet(null) ?: return
         withContext(Dispatchers.IO) {
-            sendSigTerm(proc)
+            ProcessSignals.terminate(proc)
             try {
                 if (!proc.waitFor(2, TimeUnit.SECONDS)) proc.destroyForcibly()
             } catch (_: Exception) {
                 proc.destroyForcibly()
             }
-        }
-    }
-
-    private fun sendSigTerm(proc: Process) {
-        try {
-            val field = proc.javaClass.getDeclaredField("pid")
-            field.isAccessible = true
-            val pid = field.getInt(proc)
-            android.os.Process.sendSignal(pid, 15) // SIGTERM
-        } catch (_: Exception) {
-            proc.destroy()
         }
     }
 
