@@ -231,6 +231,9 @@ internal fun ColumnScope.PermissionsBanner(
     }
 }
 
+// Between the home screen's cards below the start button.
+internal val HomeGroupGap = 16.dp
+
 /**
  * Traffic and ping while the tunnel is up. Works off Xray when it's running, or off VPN mode's own
  * hev-socks5-tunnel counters when VPN is up without Xray (e.g. straight OLCRTC/WEBDAV) - see
@@ -252,8 +255,11 @@ internal fun ColumnScope.TunnelStats(
         enter = fadeIn() + expandVertically(),
         exit = fadeOut() + shrinkVertically()
     ) {
+        // The gap to the profile below goes with the stats, so it's gone while they're hidden.
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = HomeGroupGap),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(
@@ -445,7 +451,6 @@ internal fun ColumnScope.TunnelStats(
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }

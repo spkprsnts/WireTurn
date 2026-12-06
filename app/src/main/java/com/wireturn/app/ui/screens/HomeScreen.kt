@@ -603,7 +603,9 @@ fun HomeScreen(
                 }
             )
 
-            Spacer(Modifier.height(22.dp))
+            // The button and its label stand apart from the cards below; the cards keep one gap
+            // between them (HomeGroupGap), the stats' own included.
+            Spacer(Modifier.height(24.dp))
 
             // --- Ping & Transfer Stats ---
             TunnelStats(
@@ -620,8 +622,6 @@ fun HomeScreen(
                 onPingClick = { viewModel.checkProxyPing() }
             )
 
-            Spacer(Modifier.height(8.dp))
-
             // --- Profiles Section ---
             ProfilesBlock(
                 viewModel = viewModel,
@@ -631,7 +631,7 @@ fun HomeScreen(
                 }
             )
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(HomeGroupGap))
 
             if (showProfilesDialog.value) {
                 ProfilesDialog(
@@ -781,7 +781,7 @@ fun HomeScreen(
                 onAppsExclusionsClick = onNavigateToExclusions
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(HomeGroupGap))
 
             ProxyAddressesSection(
                 addresses = proxyAddresses(
