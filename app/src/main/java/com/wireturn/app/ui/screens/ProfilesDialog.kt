@@ -147,6 +147,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /** How many profiles to keep visible above the selected one when the sheet first opens. */
 private const val PROFILES_ABOVE_SELECTED_ON_OPEN = 2
+private val ProfilesListTopPadding = 8.dp
 
 /**
  * [list] by its last ping: the ones that answered, fastest first, then the never-measured ones,
@@ -183,6 +184,10 @@ fun ProfilesDialog(
     // scrubbed directly by scroll position rather than snapping once fully pinned. Kept fairly
     // long so the fold reads as gradual rather than a quick snap over a couple of scroll ticks.
     val headerStuckTransitionPx = with(density) { 96.dp.toPx() }
+    // Scrolled to an item, the list lines its top up with the content padding - the item above
+    // would show its last few pixels in that padding, a strip under the title. This much more
+    // puts the item at the very top instead.
+    val listTopPaddingPx = with(density) { ProfilesListTopPadding.roundToPx() }
 
     var draggedItemId by remember { mutableStateOf<String?>(null) }
 
@@ -343,6 +348,11 @@ fun ProfilesDialog(
 
     val lazyListState = rememberLazyListState()
 
+    // listTopPaddingPx only with something above to hide: the list's first item (after the
+    // standalone group's 1dp guard) keeps the padding over it, and the list stays at its top.
+    fun topOffsetFor(index: Int): Int =
+        if (index <= (if (standaloneProfiles.isNotEmpty()) 1 else 0)) 0 else listTopPaddingPx
+
     // Brings [id] to the top without the pinned subscription header covering it: the first profile
     // of an expanded subscription comes with its header above it, a later one stops below the
     // header pinned over it.
@@ -353,7 +363,7 @@ fun ProfilesDialog(
         val isFirst = group.firstOrNull()?.id == id
         val index = findLazyIndex(if (sub != null && isFirst) sub.id else id)
         if (index == -1) return
-        lazyListState.animateScrollToItem(index)
+        lazyListState.animateScrollToItem(index, topOffsetFor(index))
         if (sub == null || isFirst) return
         val items = lazyListState.layoutInfo.visibleItemsInfo
         val header = items.find { it.key == "sub_header_${sub.id}" } ?: return
@@ -499,7 +509,7 @@ fun ProfilesDialog(
                     }
                     val targetLazyIndex = findLazyIndex(anchorId)
                     if (targetLazyIndex != -1) {
-                        lazyListState.scrollToItem(targetLazyIndex)
+                        lazyListState.scrollToItem(targetLazyIndex, topOffsetFor(targetLazyIndex))
                     }
                 } else if (profilesSource.size > oldSize && oldSize > 0) {
                     val newIds = profilesSource.map { it.id }.toSet() - oldIds
@@ -865,7 +875,7 @@ fun ProfilesDialog(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 contentPadding = PaddingValues(
-                    top = 8.dp,
+                    top = ProfilesListTopPadding,
                     bottom = 8.dp + bottomPadding + 24.dp
                 )
             ) {
