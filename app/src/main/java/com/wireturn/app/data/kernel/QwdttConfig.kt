@@ -20,7 +20,7 @@ data class QwdttConfig(
     @SerializedName("workers") val workers: Int = 9,
     @SerializedName("obfs") val obfsMode: String = "audio",
     @SerializedName("turn_tcp") val turnTcp: Boolean = false,
-    @SerializedName("go_dns") val goDns: String = "yandex",
+    @SerializedName("go_dns") val goDns: String = GoDns.DEFAULT,
     // -notls: direct mode, RTP-obfs AEAD without DTLS on top of TURN. Only works if the server was
     // itself started with -listen-direct - it's a compatibility switch, not a speed/privacy knob,
     // so it must match whatever the peer server actually expects.
@@ -162,7 +162,7 @@ data class QwdttConfig(
         workers = workers.coerceIn(1, MAX_WORKERS),
         obfsMode = if (obfsMode == "video") "video" else "audio",
         goDns = ((goDns as Any?)?.toString()?.trim()
-            ?.take(100)).let { if (it.isNullOrBlank()) "yandex" else it },
+            ?.take(100)).let { if (it.isNullOrBlank()) GoDns.DEFAULT else it },
         rawPort = (rawPort as Any?)?.toString()?.filter(Char::isDigit)?.take(5) ?: "",
         diagKey = (diagKey as Any?)?.toString()?.trim()?.take(512) ?: "",
         deviceId = deviceId?.trim()?.take(128),

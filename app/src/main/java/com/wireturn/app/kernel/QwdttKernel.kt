@@ -12,6 +12,7 @@ import com.wireturn.app.VkTurnCreds
 import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.KernelVariant
+import com.wireturn.app.data.kernel.GoDns
 import com.wireturn.app.data.kernel.QwdttConfig
 import com.wireturn.app.data.kernel.VkMode
 import com.wireturn.app.ui.activities.kernel.QwdttConfigActivity
@@ -222,7 +223,7 @@ object QwdttKernel : Kernel {
         if (o.turnTcp) cmdArgs.add("-turn-tcp")
         if (o.noTls) cmdArgs.add("-notls")
         if (o.manualCaptcha) cmdArgs.addAll(listOf("-captcha-mode", "wv"))
-        if (o.goDns.isNotBlank() && o.goDns != "yandex") cmdArgs.addAll(listOf("-go-dns", o.goDns))
+        if (o.goDns.isNotBlank() && o.goDns != GoDns.DEFAULT) cmdArgs.addAll(listOf("-go-dns", o.goDns))
         if (o.diagKey.isNotBlank()) cmdArgs.addAll(listOf("-diag-key", o.diagKey))
         cmdArgs.addAll(listOf("-device-id", o.resolvedDeviceId(ctx.androidId)))
         // The current network's DNS: the fallback when -go-dns doesn't answer, and the main one

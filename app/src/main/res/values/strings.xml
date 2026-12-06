@@ -438,7 +438,12 @@
     <string name="qwdtt_manual_captcha_desc">Open the VK captcha in the browser right away, without trying to solve it automatically</string>
     <string name="qwdtt_go_dns_label">DNS resolver</string>
     <string name="qwdtt_go_dns_desc">For VK requests before the tunnel is up</string>
-    <string name="qwdtt_go_dns_help">Options: yandex, cloudflare, google, doh-yandex, doh-cloudflare, doh-google, operator (the current network\'s DNS), custom:IP or doh:URL. If it doesn\'t answer, the current network\'s DNS is tried</string>
+    <string name="qwdtt_go_dns_help">If it doesn\'t answer, the current network\'s DNS is tried. The current network\'s DNS falls back to Yandex</string>
+    <string name="qwdtt_go_dns_yandex">Yandex</string>
+    <string name="qwdtt_go_dns_operator">Current network\'s DNS</string>
+    <string name="qwdtt_go_dns_custom">Custom…</string>
+    <string name="qwdtt_go_dns_custom_title">Custom DNS resolver</string>
+    <string name="qwdtt_go_dns_custom_desc">IP addresses, or https:// links for DoH, comma-separated</string>
     <string name="qwdtt_device_id_label">Device ID</string>
     <string name="qwdtt_device_id_placeholder">This device\'s ID</string>
     <string name="qwdtt_device_id_desc">The server binds the password to device IDs. Leave empty for this device\'s ID</string>

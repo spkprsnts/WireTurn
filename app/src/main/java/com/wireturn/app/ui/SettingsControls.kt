@@ -743,39 +743,81 @@ fun TextValueItem(
             }
         }
     }
-    if (!editing) return
-    val state = rememberTextFieldState(value, initialSelection = TextRange(value.length))
+    if (editing) {
+        TextInputDialog(
+            title = label,
+            initial = value,
+            onConfirm = {
+                if (it != value) onValueChange(it)
+                editing = false
+            },
+            onDismiss = { editing = false },
+            placeholder = placeholder,
+            isValid = isValid,
+            singleLine = singleLine,
+            inputTransformation = inputTransformation,
+            keyboardOptions = keyboardOptions
+        )
+    }
+}
+
+/**
+ * One value typed in a dialog, from [initial]: OK hands [onConfirm] the trimmed text, and only
+ * while [isValid] holds. [supportingText] says what goes in, under the field.
+ */
+@Composable
+fun TextInputDialog(
+    title: String,
+    initial: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    placeholder: String = "",
+    supportingText: String? = null,
+    isValid: (String) -> Boolean = { true },
+    singleLine: Boolean = true,
+    inputTransformation: InputTransformation? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
+) {
+    val state = rememberTextFieldState(initial, initialSelection = TextRange(initial.length))
     val text = state.text.toString().trim()
     val valid = isValid(text)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val apply = {
-        if (text != value) onValueChange(text)
-        editing = false
-    }
+    val apply = { onConfirm(text) }
     AlertDialog(
-        onDismissRequest = { editing = false },
-        title = { Text(label) },
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
         text = {
-            TextField(
-                state = state,
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                placeholder = { Text(placeholder) },
-                isError = !valid,
-                inputTransformation = inputTransformation,
-                keyboardOptions = keyboardOptions.copy(imeAction = ImeAction.Done),
-                // The keyboard's Done is OK.
-                onKeyboardAction = { if (valid) apply() },
-                lineLimits = if (singleLine) TextFieldLineLimits.SingleLine
-                else TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
-                // In line with the title, as the rows' fields are with their labels.
-                contentPadding = TextFieldDefaults.contentPaddingWithoutLabel(start = 0.dp, end = 0.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    errorContainerColor = Color.Transparent
+            Column {
+                TextField(
+                    state = state,
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    placeholder = { Text(placeholder) },
+                    isError = !valid,
+                    inputTransformation = inputTransformation,
+                    keyboardOptions = keyboardOptions.copy(imeAction = ImeAction.Done),
+                    // The keyboard's Done is OK.
+                    onKeyboardAction = { if (valid) apply() },
+                    lineLimits = if (singleLine) TextFieldLineLimits.SingleLine
+                    else TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
+                    // In line with the title, as the rows' fields are with their labels.
+                    contentPadding = TextFieldDefaults.contentPaddingWithoutLabel(start = 0.dp, end = 0.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        errorContainerColor = Color.Transparent
+                    )
                 )
-            )
+                // Under the field rather than in its slot, which is indented past the text.
+                if (supportingText != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = supportingText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (valid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                    )
+                }
+            }
         },
         confirmButton = {
             TextButton(onClick = apply, enabled = valid) {
@@ -783,7 +825,7 @@ fun TextValueItem(
             }
         },
         dismissButton = {
-            TextButton(onClick = { editing = false }) {
+            TextButton(onClick = onDismiss) {
                 Text(stringResource(android.R.string.cancel))
             }
         }

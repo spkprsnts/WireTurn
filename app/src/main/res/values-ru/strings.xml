@@ -388,7 +388,12 @@
     <string name="qwdtt_manual_captcha_desc">Сразу открывать капчу ВК в браузере, без попытки решить её автоматически</string>
     <string name="qwdtt_go_dns_label">DNS-резолвер</string>
     <string name="qwdtt_go_dns_desc">Для запросов к VK до поднятия туннеля</string>
-    <string name="qwdtt_go_dns_help">Варианты: yandex, cloudflare, google, doh-yandex, doh-cloudflare, doh-google, operator (DNS текущей сети), custom:IP или doh:URL. Если резолвер не отвечает, пробуется DNS текущей сети</string>
+    <string name="qwdtt_go_dns_help">Если выбранный не отвечает, пробуется DNS текущей сети. У DNS текущей сети запасной — Яндекс</string>
+    <string name="qwdtt_go_dns_yandex">Яндекс</string>
+    <string name="qwdtt_go_dns_operator">DNS текущей сети</string>
+    <string name="qwdtt_go_dns_custom">Своё…</string>
+    <string name="qwdtt_go_dns_custom_title">Свой DNS-резолвер</string>
+    <string name="qwdtt_go_dns_custom_desc">IP-адреса или ссылки https:// для DoH, через запятую</string>
     <string name="qwdtt_device_id_label">ID устройства</string>
     <string name="qwdtt_device_id_placeholder">ID этого устройства</string>
     <string name="qwdtt_device_id_desc">Сервер привязывает пароль к ID устройств. Пусто — ID этого устройства</string>
