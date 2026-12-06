@@ -20,12 +20,12 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -120,6 +121,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
@@ -340,6 +342,25 @@ fun ProfilesDialog(
     }
 
     val lazyListState = rememberLazyListState()
+
+    // Brings [id] to the top without the pinned subscription header covering it: the first profile
+    // of an expanded subscription comes with its header above it, a later one stops below the
+    // header pinned over it.
+    suspend fun scrollToShow(id: String) {
+        val (sub, group) = visualGroups.firstOrNull { (s, g) ->
+            s != null && !s.collapsed && g.any { it.id == id }
+        } ?: (null to emptyList())
+        val isFirst = group.firstOrNull()?.id == id
+        val index = findLazyIndex(if (sub != null && isFirst) sub.id else id)
+        if (index == -1) return
+        lazyListState.animateScrollToItem(index)
+        if (sub == null || isFirst) return
+        val items = lazyListState.layoutInfo.visibleItemsInfo
+        val header = items.find { it.key == "sub_header_${sub.id}" } ?: return
+        val item = items.find { it.key == id } ?: return
+        val covered = header.size - item.offset
+        if (covered > 0) lazyListState.animateScrollBy(-covered.toFloat())
+    }
     // Suppresses the drag-reorder swap animation while actively scrolling, so the continuous
     // layout change from the sticky header's stuck transition (see headerStuckTransitionPx)
     // doesn't get misread as "this profile moved in the list" and chased with a lagging spring -
@@ -412,10 +433,7 @@ fun ProfilesDialog(
             }
 
             delay(100.milliseconds)
-            val targetLazyIndex = findLazyIndex(targetId)
-            if (targetLazyIndex != -1) {
-                lazyListState.animateScrollToItem(targetLazyIndex)
-            }
+            scrollToShow(targetId)
         }
     }
 
@@ -495,12 +513,9 @@ fun ProfilesDialog(
                         // or if it's a new standalone profile.
                         val isExistingSub = subId != null && oldSubIds.contains(subId)
 
-                        if (!isExistingSub) {
-                            val targetLazyIndex = findLazyIndex(firstNewId)
-                            if (targetLazyIndex != -1) {
-                                lazyListState.animateScrollToItem(targetLazyIndex)
-                            }
-                        }
+                        // A new subscription lands on its header, not on whichever of its
+                        // profiles came first in the set.
+                        if (!isExistingSub) scrollToShow(subId ?: firstNewId)
                     }
                 }
             }
@@ -952,7 +967,9 @@ fun ProfilesDialog(
                                     )
                                 },
                                 isUpdating = isUpdating,
-                                stuckProgress = stuckProgress,
+                                // Collapsed, nothing scrolls under it to pin over - it just leaves
+                                // like any item, without turning into the floating chip on the way.
+                                stuckProgress = if (sub.collapsed) 0f else stuckProgress,
                                 onUpdate = { refreshSubscription(sub) },
                                 onSettings = {
                                     HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -1599,7 +1616,15 @@ private fun SubscriptionHeaderRow(
     // smaller than the list around it - rather than wider.
     val stuckInset = lerp(0.dp, 4.dp, stuckProgress)
 
-    val quota = sub.quotaOrNull()
+    val quota = sub.quotaOrNull()?.let { q ->
+        // The panel's own text already says until when - the same date again under it says
+        // nothing new. An expired one still shows, in red.
+        val repeated = remember(sub.description, sub.announce, q.expiresAt) {
+            q.expiresAt > System.currentTimeMillis() &&
+                    mentionsDate(listOfNotNull(sub.description, sub.announce).joinToString(" "), q.expiresAt)
+        }
+        if (repeated) q.copy(expiresAt = 0) else q
+    }?.takeIf { it.hasLimit || it.used > 0 || it.expiresAt > 0 }
     val hasDescription = !sub.description.isNullOrBlank()
     val hasAnnounce = !sub.announce.isNullOrBlank()
     // Anything under the title row: it brings the spacing below the row's text.
@@ -1697,7 +1722,7 @@ private fun SubscriptionHeaderRow(
                                 fontWeight = FontWeight.Medium,
                                 color = if (isAnyChildSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
-                                modifier = Modifier.basicMarquee()
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         if (isTestingPings) {
@@ -1988,7 +2013,20 @@ private fun SubscriptionAnnounce(
     var overflows by remember(compact) { mutableStateOf(false) }
     val style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 18.sp)
 
-    Column(modifier = Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
+    Column(
+        modifier = Modifier
+            // animateContentSize clips to its bounds, and the toggle's ripple starts 8dp left of
+            // the text: the bounds start there too, the text stays where it was.
+            .layout { measurable, constraints ->
+                val bleed = 8.dp.roundToPx()
+                val placeable = measurable.measure(constraints.offset(horizontal = bleed))
+                layout((placeable.width - bleed).coerceAtLeast(0), placeable.height) {
+                    placeable.placeRelative(-bleed, 0)
+                }
+            }
+            .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
+            .padding(start = 8.dp)
+    ) {
         if (expanded) {
             SubscriptionDescriptionText(
                 text = compact,
@@ -2015,6 +2053,9 @@ private fun SubscriptionAnnounce(
                 style = MaterialTheme.typography.labelMedium,
                 color = color,
                 modifier = Modifier
+                    // The press ripple reaches 8dp past the word on both sides (the padding
+                    // below), and the word stays in line with the text above.
+                    .offset(x = (-8).dp)
                     // Folds away with the pin, like the quota line.
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
@@ -2029,7 +2070,7 @@ private fun SubscriptionAnnounce(
                     .padding(top = 2.dp)
                     .clip(MaterialTheme.shapes.small)
                     .clickable(role = Role.Button) { expanded = !expanded }
-                    .padding(vertical = 4.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
     }
