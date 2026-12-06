@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -148,7 +149,7 @@ fun AppTopAppBar(
                 ) {
                     Icon(
                         painterResource(R.drawable.arrow_back_24px),
-                        contentDescription = null
+                        contentDescription = stringResource(R.string.cd_back)
                     )
                 }
             }

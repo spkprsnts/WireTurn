@@ -1739,7 +1739,7 @@ private fun SubscriptionHeaderRow(
                             } else {
                                 Icon(
                                     painter = painterResource(R.drawable.refresh_24px),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.subscription_refresh),
                                     modifier = Modifier.size(20.dp),
                                     tint = iconTint
                                 )

@@ -327,7 +327,7 @@ fun ProfilesBlock(
                         }) {
                             Icon(
                                 painter = painterResource(R.drawable.edit_square_24px),
-                                contentDescription = null
+                                contentDescription = stringResource(R.string.profile_edit)
                             )
                         }
                     }

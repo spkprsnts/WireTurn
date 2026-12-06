@@ -268,7 +268,7 @@ fun LabeledButtonGroup(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.info_24px),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.cd_help),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(24.dp)
                         )
@@ -552,7 +552,9 @@ fun TextFieldRow(
                         painter = painterResource(
                             if (secretRevealed) R.drawable.visibility_24px else R.drawable.visibility_off_24px
                         ),
-                        contentDescription = null
+                        contentDescription = stringResource(
+                            if (secretRevealed) R.string.cd_hide_password else R.string.cd_show_password
+                        )
                     )
                 }
             }
@@ -580,7 +582,7 @@ fun TextFieldRow(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.info_24px),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.cd_help),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp)
                     )

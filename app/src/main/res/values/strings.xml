@@ -436,6 +436,10 @@
     <string name="share">Share</string>
     <string name="save">Save</string>
     <string name="clear">Clear</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_help">More info</string>
+    <string name="cd_show_password">Show password</string>
+    <string name="cd_hide_password">Hide password</string>
     <string name="more_options">More options</string>
 
     <!-- Logs Screen (Logs) -->
@@ -975,6 +979,9 @@
     <string name="profile_edit_config">Configuration</string>
     <string name="profile_rename">Rename</string>
     <string name="profile_delete">Delete</string>
+    <string name="profiles_delete_selected">Delete selected</string>
+    <string name="profiles_select_all">Select all</string>
+    <string name="profiles_deselect_all">Deselect all</string>
     <string name="profile_export">Export</string>
     <string name="profile_export_all">Export all</string>
     <string name="profile_export_save">Save to file</string>
@@ -1007,6 +1014,7 @@
     <string name="subscription_hide_unavailable">Hide unavailable</string>
     <string name="subscription_all_hidden">All profiles are unavailable and hidden</string>
     <string name="subscription_collapse">Collapse</string>
+    <string name="subscription_refresh">Update subscription</string>
     <string name="subscription_expand">Expand</string>
     <string name="subscription_pinned">Pinned</string>
     <string name="subscriptions_collapse_all">Collapse all subscriptions</string>

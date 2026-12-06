@@ -232,7 +232,7 @@ internal fun ProfilesSheetHeader(
                     }) {
                         Icon(
                             painterResource(R.drawable.delete_24px),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.profiles_delete_selected),
                             tint = MaterialTheme.colorScheme.error
                         )
                     }
@@ -245,7 +245,9 @@ internal fun ProfilesSheetHeader(
                                 if (allSelected) R.drawable.indeterminate_check_box_24px
                                 else R.drawable.check_box_24px
                             ),
-                            contentDescription = null
+                            contentDescription = stringResource(
+                                if (allSelected) R.string.profiles_deselect_all else R.string.profiles_select_all
+                            )
                         )
                     }
                 } else {

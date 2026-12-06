@@ -386,6 +386,10 @@
     <string name="share">Поделиться</string>
     <string name="save">Сохранить</string>
     <string name="clear">Очистить</string>
+    <string name="cd_back">Назад</string>
+    <string name="cd_help">Подробнее</string>
+    <string name="cd_show_password">Показать пароль</string>
+    <string name="cd_hide_password">Скрыть пароль</string>
     <string name="more_options">Ещё</string>
 
     <!-- Экран логов (Logs) -->
@@ -896,6 +900,9 @@
     <string name="profile_edit_config">Конфигурация</string>
     <string name="profile_rename">Переименовать</string>
     <string name="profile_delete">Удалить</string>
+    <string name="profiles_delete_selected">Удалить выбранные</string>
+    <string name="profiles_select_all">Выбрать все</string>
+    <string name="profiles_deselect_all">Снять выделение</string>
     <string name="profile_export">Экспортировать</string>
     <string name="profile_export_all">Экспортировать всё</string>
     <string name="profile_export_save">Сохранить в файл</string>
@@ -930,6 +937,7 @@
     <string name="subscription_hide_unavailable">Скрывать недоступные</string>
     <string name="subscription_all_hidden">Все профили недоступны и скрыты</string>
     <string name="subscription_collapse">Свернуть</string>
+    <string name="subscription_refresh">Обновить подписку</string>
     <string name="subscription_expand">Развернуть</string>
     <string name="subscription_pinned">Закреплена</string>
     <string name="subscriptions_collapse_all">Свернуть все подписки</string>
