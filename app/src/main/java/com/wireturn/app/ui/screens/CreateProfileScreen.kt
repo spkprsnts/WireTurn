@@ -95,6 +95,7 @@ fun CreateProfileScreen(
 
             SectionGroup(title = stringResource(R.string.profile_manual_setup)) {
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Top,
                     onClick = { onSelectType("Turnable", null, profileName) }
                 ) {
@@ -102,30 +103,35 @@ fun CreateProfileScreen(
                 }
 
                 SectionItem(
+                    chevron = true,
                     onClick = { onSelectType("olcRTC", null, profileName) }
                 ) {
                     RowLabel(text = stringResource(R.string.kernel_olcrtc))
                 }
 
                 SectionItem(
+                    chevron = true,
                     onClick = { onSelectType("WebDAV", null, profileName) }
                 ) {
                     RowLabel(text = stringResource(R.string.kernel_webdav))
                 }
 
                 SectionItem(
+                    chevron = true,
                     onClick = { onSelectType("FreeTurn", null, profileName) }
                 ) {
                     RowLabel(text = stringResource(R.string.kernel_freeturn))
                 }
 
                 SectionItem(
+                    chevron = true,
                     onClick = { onSelectType("qWDTT", null, profileName) }
                 ) {
                     RowLabel(text = stringResource(R.string.kernel_qwdtt))
                 }
 
                 SectionItem(
+                    chevron = true,
                     onClick = { onSelectType("OpenFlux", null, profileName) }
                 ) {
                     RowLabel(text = stringResource(R.string.kernel_openflux))
@@ -133,6 +139,7 @@ fun CreateProfileScreen(
 
                 if (csqttAvailable) {
                     SectionItem(
+                        chevron = true,
                         onClick = { onSelectType("CSQTT", null, profileName) }
                     ) {
                         RowLabel(text = stringResource(R.string.kernel_csqtt))
@@ -141,6 +148,7 @@ fun CreateProfileScreen(
 
                 // No tunnel kernel - Xray straight to the server in a vless/trojan/hysteria2 link.
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Bottom,
                     onClick = { onSelectType("Xray", null, profileName) }
                 ) {

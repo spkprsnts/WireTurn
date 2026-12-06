@@ -43,7 +43,7 @@ fun GoDnsItem(
     var choosing by rememberSaveable { mutableStateOf(false) }
     var typing by rememberSaveable { mutableStateOf(false) }
 
-    SectionItem(onClick = {
+    SectionItem(chevron = true, onClick = {
         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
         choosing = true
     }) {

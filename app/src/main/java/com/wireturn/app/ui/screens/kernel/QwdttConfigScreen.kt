@@ -524,6 +524,7 @@ fun QwdttConfigScreen(
 
             SectionGroup(title = stringResource(R.string.qwdtt_advanced_settings)) {
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Top,
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)

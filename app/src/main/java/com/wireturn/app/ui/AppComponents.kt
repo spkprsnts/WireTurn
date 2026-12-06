@@ -450,6 +450,9 @@ fun SectionItem(
     interactionSource: MutableInteractionSource? = null,
     // Shown, not editable, and why (see LocalSectionLock): disabled, the note under its row.
     lockedBy: String? = null,
+    // A › at the row's end: tapping opens something - another screen, a choice or an input -
+    // rather than doing it right away.
+    chevron: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val enabled = enabled && lockedBy == null
@@ -492,7 +495,20 @@ fun SectionItem(
                 .let { if (!enabled) it.alpha(ContentAlpha.disabled) else it },
             contentAlignment = Alignment.CenterStart
         ) {
-            content()
+            if (chevron) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { content() }
+                    Spacer(Modifier.width(12.dp))
+                    Icon(
+                        painter = painterResource(R.drawable.arrow_forward_ios_24px),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                content()
+            }
         }
     }
     val itemModifier = modifier

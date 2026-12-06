@@ -658,6 +658,7 @@ fun FreeTurnConfigScreen(
 
             SectionGroup(title = stringResource(R.string.freeturn_advanced_settings)) {
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Top,
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)

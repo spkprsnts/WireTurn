@@ -361,6 +361,7 @@ fun TurnableConfigScreen(
                 isModified = isEditMode && isRoutesModified
             ) {
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Single,
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -464,6 +465,7 @@ fun TurnableConfigScreen(
                     )
                 }
                 SectionItem(
+                    chevron = true,
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                         showPlatformDialog.value = true

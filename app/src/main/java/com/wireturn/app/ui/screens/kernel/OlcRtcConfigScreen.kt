@@ -339,6 +339,7 @@ fun OlcRtcConfigScreen(
 
             SectionGroup(title = stringResource(R.string.connection_details)) {
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Top,
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -370,6 +371,7 @@ fun OlcRtcConfigScreen(
                 }
 
                 SectionItem(
+                    chevron = true,
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                         showTransportDialog.value = true

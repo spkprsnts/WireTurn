@@ -219,6 +219,7 @@ class SubscriptionConfigActivity : ComponentActivity() {
                                 )
                             }
                             SectionItem(
+                                chevron = true,
                                 position = ItemPosition.Bottom,
                                 onClick = {
                                     HapticUtil.perform(context, HapticUtil.Pattern.CLICK)

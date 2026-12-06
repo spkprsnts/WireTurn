@@ -338,6 +338,7 @@ fun OpenFluxConfigScreen(
             // CLI flag under the hood, so the field name below stays `transport` to match.
             SectionGroup(title = stringResource(R.string.connection_details)) {
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Single,
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)

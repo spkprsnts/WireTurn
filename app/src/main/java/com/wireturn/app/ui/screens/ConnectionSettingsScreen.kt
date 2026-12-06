@@ -254,6 +254,7 @@ fun ConnectionSettingsScreen(
         ) {
             SectionGroup {
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Top,
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -273,16 +274,11 @@ fun ConnectionSettingsScreen(
                             supportingText = stringResource(R.string.xray_settings_desc),
                             modifier = Modifier.weight(1f)
                         )
-                        Icon(
-                            painter = painterResource(R.drawable.arrow_forward_ios_24px),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
 
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Bottom,
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -301,12 +297,6 @@ fun ConnectionSettingsScreen(
                             label = stringResource(R.string.vpn_settings_title),
                             supportingText = stringResource(R.string.vpn_settings_desc),
                             modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            painter = painterResource(R.drawable.arrow_forward_ios_24px),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

@@ -720,6 +720,7 @@ fun TextValueItem(
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
     SectionItem(
+        chevron = true,
         position = position,
         lockedBy = lockedBy,
         onClick = {

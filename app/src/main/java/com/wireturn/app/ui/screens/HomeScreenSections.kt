@@ -1184,6 +1184,7 @@ internal fun ProxyAddressesSection(
 internal fun ConnectionSettingsItem(onClick: () -> Unit) {
     val context = LocalContext.current
     SectionItem(
+        chevron = true,
         position = ItemPosition.Bottom,
         onClick = {
             HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -1202,12 +1203,6 @@ internal fun ConnectionSettingsItem(onClick: () -> Unit) {
                 label = stringResource(R.string.connection_settings_title),
                 supportingText = stringResource(R.string.connection_settings_desc),
                 modifier = Modifier.weight(1f)
-            )
-            Icon(
-                painter = painterResource(R.drawable.arrow_forward_ios_24px),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

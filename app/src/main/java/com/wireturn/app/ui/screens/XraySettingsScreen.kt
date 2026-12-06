@@ -517,6 +517,7 @@ fun XraySettingsScreen(
             // The geo files first: the geosite:/geoip: entries below (and the presets) need them.
             SectionGroup(title = stringResource(R.string.xray_settings_group_routing)) {
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Top,
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -605,6 +606,7 @@ fun XraySettingsScreen(
                 }
 
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Middle,
                     lockedBy = routingLock,
                     onClick = {
@@ -632,6 +634,7 @@ fun XraySettingsScreen(
                 }
 
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Middle,
                     lockedBy = routingLock,
                     onClick = {

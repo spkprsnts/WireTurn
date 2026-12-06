@@ -424,6 +424,7 @@ fun WebdavConfigScreen(
                 isModified = isBackendsModified
             ) {
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Single,
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -471,6 +472,7 @@ fun WebdavConfigScreen(
             SectionGroup(title = stringResource(R.string.webdav_advanced_settings)) {
                 // Fills in the fields below; the profile keeps only those (WebdavTuningPreset).
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Top,
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)

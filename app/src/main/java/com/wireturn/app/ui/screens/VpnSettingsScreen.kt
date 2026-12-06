@@ -273,6 +273,7 @@ fun VpnSettingsScreen(
 
             SectionGroup {
                 SectionItem(
+                    chevron = true,
                     position = ItemPosition.Single,
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -291,12 +292,6 @@ fun VpnSettingsScreen(
                             label = stringResource(R.string.vpn_apps_hint),
                             supportingText = stringResource(R.string.vpn_settings_apps_desc),
                             modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            painter = painterResource(R.drawable.arrow_forward_ios_24px),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
