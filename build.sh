@@ -45,16 +45,10 @@ if [ -z "$NDK_PATH" ] || [ ! -d "$NDK_PATH" ]; then
 fi
 echo "Using NDK: $NDK_PATH"
 
-# The local up-to-date checks below only compare source mtimes, so binaries built by another NDK
-# would stay. On a change, all of them go at once - also the other targets', whose next run then
-# finds them missing and rebuilds. CI checks submodule hashes and keys its cache by NDK instead.
+# Another NDK rebuilds every library by itself (it's part of each one's fingerprint, see
+# BUILD_INFO below) - but ndk-build would relink hev from its old objects, so those go first.
 NDK_STAMP="$JNI_LIBS_DIR/.ndk"
-if [ "$CI" != "true" ] && [ "$(cat "$NDK_STAMP" 2>/dev/null)" != "$(basename "$NDK_PATH")" ]; then
-    if compgen -G "$JNI_LIBS_DIR/*/*.so" > /dev/null; then
-        echo "NDK changed ($(cat "$NDK_STAMP" 2>/dev/null || echo unknown) -> $(basename "$NDK_PATH")): rebuilding all native binaries"
-        rm -f "$JNI_LIBS_DIR"/*/*.so
-    fi
-    # ndk-build's objects too - it would relink hev from them, not recompile.
+if [ "$(cat "$NDK_STAMP" 2>/dev/null)" != "$(basename "$NDK_PATH")" ]; then
     rm -rf "$ROOT_DIR/external/hev-socks5-tunnel/obj" "$ROOT_DIR/external/hev-socks5-tunnel/libs"
     mkdir -p "$JNI_LIBS_DIR"
     basename "$NDK_PATH" > "$NDK_STAMP"
@@ -109,6 +103,9 @@ if [ "$TARGET" = "all" ] || [ "$TARGET" = "rust" ]; then
 fi
 
 # 4. Build Logic
+# The build_* functions run in a subshell - "name() ( ... )" - as they cd into their submodule:
+# the script stays in ROOT_DIR whichever way they return (an up-to-date skip returned from inside
+# it, and the next `git submodule update external/...` then failed there).
 # Format per entry: goarch;clang target triple;GOARM (only set for armeabi-v7a, ignored otherwise)
 declare -A ARCH_MAP=(
     ["arm64-v8a"]="arm64;aarch64-linux-android;"
@@ -118,30 +115,51 @@ declare -A ARCH_MAP=(
 )
 ALL_ABIS="arm64-v8a x86_64 armeabi-v7a x86"
 
-# CI only: records which submodule commit an ABI's cached .so was built from. One file per ABI -
-# build_go_project checks all ABIs in parallel, and a single shared file let the first ABI to get
-# there write the new hash and every other ABI see "up to date", keeping its stale .so from an
-# older actions/cache entry (restored via restore-keys whenever the submodules changed).
-ci_hash_file() { echo "$1/.git_hash_$(basename "$(dirname "$2")")"; }
+# What every library in jniLibs was built from: one "<abi>/<lib> <fingerprint>" line each (see
+# source_fingerprint). A library whose line is missing or differs is rebuilt; without the file (it
+# sits in the gitignored jniLibs - a fresh checkout) every one is. Delete it to rebuild them all.
+# CI caches it along with the libraries, so an older cache entry restored by its restore-keys
+# rebuilds just what changed since.
+BUILD_INFO="$JNI_LIBS_DIR/.build-info"
 
-# $3: source language of the project ("go" by default, or "rust"), for the local mtime check.
-needs_rebuild() {
-    [ ! -f "$2" ] && return 0
+build_info_key() { echo "$(basename "$(dirname "$1")")/$(basename "$1")"; }
 
-    # В CI проверяем по хэшу коммита сабмодуля (записывается после успешной сборки)
-    if [ "$CI" = "true" ]; then
-        local current_hash=$(git -C "$1" rev-parse HEAD 2>/dev/null)
-        [ "$(cat "$(ci_hash_file "$1" "$2")" 2>/dev/null)" = "$current_hash" ] && return 1
-        return 0
-    fi
-
-    local -a sources=(-name "*.go" -o -name "go.mod" -o -name "go.sum")
-    [ "$3" = "rust" ] && sources=(-name "*.rs" -o -name "Cargo.toml" -o -name "Cargo.lock")
-    [ -n "$(find "$1" -maxdepth 5 \( "${sources[@]}" \) -newer "$2" -print -quit)" ] && return 0
-    return 1
+build_info_set() {
+    local key; key=$(build_info_key "$1")
+    mkdir -p "$JNI_LIBS_DIR"
+    {
+        if [ -f "$BUILD_INFO" ]; then awk -v k="$key" '$1 != k' "$BUILD_INFO"; fi
+        echo "$key $2"
+    } > "$BUILD_INFO.tmp"
+    mv "$BUILD_INFO.tmp" "$BUILD_INFO"
 }
 
-build_go_project() {
+# $1: a library's .so, $2: the fingerprint it would be built with now - whether to build it.
+needs_rebuild() {
+    [ ! -f "$1" ] && return 0
+    [ -f "$BUILD_INFO" ] || return 0
+    [ "$(awk -v k="$(build_info_key "$1")" '$1 == k { print $2; exit }' "$BUILD_INFO")" != "$2" ]
+}
+
+# What a library in [1] (a directory in a git checkout) is built from: the commit, the local
+# changes on top of it (the diff against it, and untracked files matching the pathspecs after
+# [2]), and [2] - the toolchain. Content only, so a checkout rewritten unchanged keeps it: git for
+# Windows (the IDE's status checks) and WSL's git record different stat data for the same files,
+# and the forced submodule updates below then rewrite whole trees - which the mtime checks this
+# replaced took for changes, rebuilding every Go binary on almost every build.
+source_fingerprint() {
+    local dir=$1 toolchain=$2; shift 2
+    local head changes
+    head=$(git -C "$dir" rev-parse HEAD 2>/dev/null || echo none)
+    changes=$( {
+        git -C "$dir" diff HEAD --binary -- . 2>/dev/null || true
+        git -C "$dir" ls-files -z --others --exclude-standard -- "$@" 2>/dev/null \
+            | (cd "$dir" && xargs -0 -r sha256sum) || true
+    } | sha256sum | cut -c1-16)
+    echo "${head:0:12}.$changes.$(printf '%s' "$toolchain" | sha256sum | cut -c1-8)"
+}
+
+build_go_project() (
     local dir=$1; local out_name=$2; local sub_pkg=$3
     echo "Checking $out_name..."
     cd "$ROOT_DIR/$dir"
@@ -158,21 +176,28 @@ build_go_project() {
     # the same time - four "go: downloading" lines per module in the log. `go list -deps` only
     # loads packages, no compiling, so any one GOARCH does; the rare module another ABI needs on
     # top still gets fetched by that build. Skipped when every ABI is already up to date.
+    # In the module's directory: its go.mod's toolchain line picks the Go that builds it.
+    local fp
+    fp=$(source_fingerprint . "$(go version) $NDK_PATH $MIN_SDK" '*.go' go.mod go.sum)
     local abi
     for abi in $ALL_ABIS; do
-        if needs_rebuild "." "$JNI_LIBS_DIR/$abi/$out_name"; then
+        if needs_rebuild "$JNI_LIBS_DIR/$abi/$out_name" "$fp"; then
             GOOS=android GOARCH=arm64 CGO_ENABLED=1 go list -deps "$sub_pkg" > /dev/null
             break
         fi
     done
 
+    # The ABIs build in parallel subshells: each one built leaves a marker here, and the build
+    # info is written once they're all done.
+    local built
+    built=$(mktemp -d)
     local pids=()
     for abi in $ALL_ABIS; do
         (
             IFS=';' read -r goarch target goarm <<< "${ARCH_MAP[$abi]}"
             OUT="$JNI_LIBS_DIR/$abi/$out_name"
 
-            if needs_rebuild "." "$OUT"; then
+            if needs_rebuild "$OUT" "$fp"; then
                 echo "  → Building $abi..."
                 mkdir -p "$(dirname "$OUT")"
                 # 4-way parallel NDK clang/go invocations occasionally hit a transient
@@ -194,8 +219,7 @@ build_go_project() {
                     echo "  ⚠ $abi build attempt $attempt failed, retrying..."
                     sleep 2
                 done
-                # A plain `[ ... ] && ...` would leave this subshell's exit status at 1 outside CI.
-                if [ "$CI" = "true" ]; then git rev-parse HEAD > "$(ci_hash_file "." "$OUT")"; fi
+                touch "$built/$abi"
             fi
         ) &
         pids+=($!)
@@ -204,7 +228,11 @@ build_go_project() {
     for pid in "${pids[@]}"; do
         wait "$pid" || exit 1
     done
-}
+    for abi in $ALL_ABIS; do
+        if [ -f "$built/$abi" ]; then build_info_set "$JNI_LIBS_DIR/$abi/$out_name" "$fp"; fi
+    done
+    rm -rf "$built"
+)
 
 # Rust binaries via cargo-ndk. No 32-bit x86 - the same three ABIs CSQTT upstream builds and ships
 # (its app's abiFilters); an i686 build was never tried. On x86 devices the app doesn't offer CSQTT for new
@@ -227,7 +255,7 @@ else
     RUST_TARGET_ROOT="$ROOT_DIR/build/rust-target"
 fi
 
-build_rust_project() {
+build_rust_project() (
     local dir=$1; local bin_name=$2; local out_name=$3
     echo "Checking $out_name..."
     cd "$ROOT_DIR/$dir"
@@ -235,10 +263,13 @@ build_rust_project() {
     # host-side build scripts/proc-macros are compiled once - which also means the ABIs build one
     # after another (cargo locks the target dir), unlike the parallel Go builds.
     local target_dir="$RUST_TARGET_ROOT/${out_name%.so}"
+    local fp
+    fp=$(source_fingerprint . "$(cargo --version) $(rustc --version) $NDK_PATH $MIN_SDK" \
+        '*.rs' '*.toml' Cargo.lock '*.c' '*.h')
 
     for abi in $RUST_ABIS; do
         local out="$JNI_LIBS_DIR/$abi/$out_name"
-        needs_rebuild "." "$out" rust || continue
+        needs_rebuild "$out" "$fp" || continue
         # CSQTT's vendored LuaJIT builds its code generator with a 32-bit host compiler for a
         # 32-bit target - without gcc-multilib that fails deep in mlua-sys's build script.
         if [ "$abi" = "armeabi-v7a" ] && ! echo 'int main(void){return 0;}' | cc -m32 -x c - -o /dev/null 2>/dev/null; then
@@ -254,36 +285,22 @@ build_rust_project() {
         RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
         cargo ndk -t "$abi" -P "$MIN_SDK" --link-builtins build --release --locked --target-dir "$target_dir"
         cp "$target_dir/${RUST_TRIPLE[$abi]}/release/$bin_name" "$out"
-        if [ "$CI" = "true" ]; then git rev-parse HEAD > "$(ci_hash_file "." "$out")"; fi
+        build_info_set "$out" "$fp"
     done
-}
+)
 
-build_hev_tunnel() {
+build_hev_tunnel() (
     local dir=$1; local out_name=$2
     echo "Checking $out_name..."
     cd "$ROOT_DIR/$dir"
 
+    local fp
+    fp=$(source_fingerprint . "$NDK_PATH $MIN_SDK" '*.c' '*.h' '*.S' '*.mk')
     local needs_build=0
     for abi in $ALL_ABIS; do
-        local out="$JNI_LIBS_DIR/$abi/$out_name"
-        if [ ! -f "$out" ]; then
+        if needs_rebuild "$JNI_LIBS_DIR/$abi/$out_name" "$fp"; then
             needs_build=1
             break
-        fi
-        if [ "$CI" = "true" ]; then
-            # actions/cache falls back to an older cache entry (restore-keys prefix
-            # match) on a key miss, which can restore a stale .so that still passes
-            # the plain existence check above. Same git-hash guard as needs_rebuild()
-            # so a submodule bump always forces a rebuild in CI regardless of cache.
-            local submodule_hash_file=".git_hash"
-            local current_hash=$(git rev-parse HEAD 2>/dev/null)
-            if [ ! -f "$submodule_hash_file" ] || [ "$(cat "$submodule_hash_file")" != "$current_hash" ]; then
-                echo "$current_hash" > "$submodule_hash_file"
-                needs_build=1
-                break
-            fi
-        else
-            [ -n "$(find src third-part -maxdepth 6 -type f -newer "$out" -print -quit 2>/dev/null)" ] && needs_build=1 && break
         fi
     done
     [ "$needs_build" = "0" ] && return 0
@@ -300,28 +317,25 @@ build_hev_tunnel() {
     for abi in $ALL_ABIS; do
         mkdir -p "$JNI_LIBS_DIR/$abi"
         cp "libs/$abi/libhev-socks5-tunnel.so" "$JNI_LIBS_DIR/$abi/$out_name"
+        build_info_set "$JNI_LIBS_DIR/$abi/$out_name" "$fp"
     done
-}
+)
 
 # ByeDPI (ciadpi): plain C, no dependencies - its Makefile only lists the sources, and running it
 # per ABI would leave .o files in the shared source tree. One NDK clang call per ABI instead,
 # built as a PIE executable named lib*.so so the package manager extracts it like the others.
-build_byedpi() {
+build_byedpi() (
     local dir=$1; local out_name=$2
     echo "Checking $out_name..."
     cd "$ROOT_DIR/$dir"
 
+    local fp
+    fp=$(source_fingerprint . "$NDK_PATH $MIN_SDK" '*.c' '*.h')
     local needs_build=0
     for abi in $ALL_ABIS; do
-        local out="$JNI_LIBS_DIR/$abi/$out_name"
-        if [ ! -f "$out" ]; then
+        if needs_rebuild "$JNI_LIBS_DIR/$abi/$out_name" "$fp"; then
             needs_build=1
             break
-        fi
-        if [ "$CI" = "true" ]; then
-            [ "$(cat "$(ci_hash_file "$ROOT_DIR/$dir" "$out")" 2>/dev/null)" != "$(git rev-parse HEAD 2>/dev/null)" ] && needs_build=1 && break
-        else
-            [ -n "$(find . -maxdepth 1 \( -name '*.c' -o -name '*.h' \) -newer "$out" -print -quit)" ] && needs_build=1 && break
         fi
     done
     [ "$needs_build" = "0" ] && return 0
@@ -336,10 +350,9 @@ build_byedpi() {
             -D_DEFAULT_SOURCE -I. -std=c99 -O2 -fPIE -pie -s \
             -Wall -Wno-unused -Wextra -Wno-unused-parameter \
             $sources -o "$out"
-        [ "$CI" = "true" ] && git rev-parse HEAD > "$(ci_hash_file "$ROOT_DIR/$dir" "$out")"
+        build_info_set "$out" "$fp"
     done
-    cd "$ROOT_DIR"
-}
+)
 
 # 5. Build the selected targets (TARGET was resolved near the top of the script)
 git submodule sync || true
@@ -347,8 +360,6 @@ git submodule sync || true
 if [ "$TARGET" = "all" ] || [ "$TARGET" = "cmake" ]; then
     [ ! -f "external/hev-socks5-tunnel/Android.mk" ] && git submodule update --init --recursive external/hev-socks5-tunnel
     build_hev_tunnel "external/hev-socks5-tunnel" "libhevsocks5.so"
-    # build_hev_tunnel ends inside its submodule's own repository.
-    cd "$ROOT_DIR"
     git submodule update --init --force external/byedpi
     build_byedpi "external/byedpi" "libbyedpi.so"
 fi

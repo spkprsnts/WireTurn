@@ -133,10 +133,7 @@ jobs:
             app/src/main/jniLibs/*/libqwdtt.so
             app/src/main/jniLibs/*/libopenflux.so
             app/src/main/jniLibs/*/libbyedpi.so
-            external/*/.git_hash_*
-            external/csqtt/rust-client/.git_hash_*
-            external/proxy-turn-vk-android/go_client/.git_hash_*
-            external/hev-socks5-tunnel/.git_hash
+            app/src/main/jniLibs/.build-info
           key: ${{ runner.os }}-native-${{ steps.vars.outputs.ndk_version }}-${{ hashFiles('build.sh', 'external/olcrtc/**', 'external/vless-client/**', 'external/turnable/**', 'external/hev-socks5-tunnel/**', 'external/webdav-tunnel/**', 'external/socks2tun/**', 'external/csqtt/rust-client/**', 'external/free-turn-proxy/**', 'external/proxy-turn-vk-android/go_client/**', 'external/openflux/**', 'external/byedpi/**') }}
           restore-keys: |
             ${{ runner.os }}-native-${{ steps.vars.outputs.ndk_version }}-
