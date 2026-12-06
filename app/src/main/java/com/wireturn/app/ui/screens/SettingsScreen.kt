@@ -45,7 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -77,15 +76,13 @@ import com.wireturn.app.ui.SectionItem
 import com.wireturn.app.ui.SelectionDialog
 import com.wireturn.app.ui.SupportingText
 import com.wireturn.app.ui.SwitchRow
-import com.wireturn.app.ui.TextFieldRow
+import com.wireturn.app.ui.TextValueItem
 import com.wireturn.app.ui.UpdateBlock
 import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.selectableButtonItem
 import com.wireturn.app.ui.subscriptionLockNote
 import com.wireturn.app.viewmodel.MainViewModel
 import com.wireturn.app.viewmodel.UpdateState
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun SettingsScreen(
@@ -340,32 +337,6 @@ fun SettingsScreen(
                 Spacer(Modifier.height(12.dp))
 
                 val watchdogSettings by viewModel.watchdogSettings.collectAsStateWithLifecycle()
-                var localWatchdogInterval by rememberSaveable {
-                    mutableStateOf(watchdogSettings.maxIntervalMinutes.toString())
-                }
-                val watchdogMinutes = localWatchdogInterval.toIntOrNull()?.takeIf {
-                    it in WatchdogSettings.MIN_MAX_INTERVAL_MINUTES..WatchdogSettings.MAX_MAX_INTERVAL_MINUTES
-                }
-                val isWatchdogIntervalValid = watchdogMinutes != null
-
-                // The saved value changing under the field (a reset, the first load) - not while
-                // it's being typed: that only ever saves what the field already shows.
-                LaunchedEffect(watchdogSettings.maxIntervalMinutes) {
-                    if (localWatchdogInterval.toIntOrNull() != watchdogSettings.maxIntervalMinutes) {
-                        localWatchdogInterval = watchdogSettings.maxIntervalMinutes.toString()
-                    }
-                }
-
-                LaunchedEffect(watchdogMinutes) {
-                    val minutes = watchdogMinutes ?: return@LaunchedEffect
-                    if (minutes != viewModel.watchdogSettings.value.maxIntervalMinutes) {
-                        delay(600.milliseconds)
-                        viewModel.updateWatchdogSettings(
-                            viewModel.watchdogSettings.value.copy(maxIntervalMinutes = minutes)
-                        )
-                    }
-                }
-
                 val eternalShown = subSettings?.watchdogEternal ?: watchdogSettings.eternal
                 SectionItem(
                     position = if (eternalShown) ItemPosition.Top else ItemPosition.Single,
@@ -399,75 +370,32 @@ fun SettingsScreen(
 
                 ExpandableSection(visible = eternalShown) {
                     SectionGroup {
-                        SectionItem(
+                        TextValueItem(
+                            label = stringResource(R.string.settings_eternal_watchdog_interval),
+                            value = (subSettings?.watchdogMaxInterval
+                                ?: watchdogSettings.maxIntervalMinutes).toString(),
+                            onValueChange = { text ->
+                                viewModel.updateWatchdogSettings(
+                                    viewModel.watchdogSettings.value.copy(maxIntervalMinutes = text.toInt())
+                                )
+                            },
                             position = ItemPosition.Bottom,
-                            lockedBy = watchdogIntervalLock
-                        ) {
-                            TextFieldRow(
-                                label = stringResource(R.string.settings_eternal_watchdog_interval),
-                                value = subSettings?.watchdogMaxInterval?.toString()
-                                    ?: localWatchdogInterval,
-                                inputTransformation = DigitsInput,
-                                onValueChange = {
-                                    localWatchdogInterval = it.filter(Char::isDigit)
-                                },
-                                supportingText = stringResource(R.string.settings_eternal_watchdog_interval_desc),
-                                isError = !isWatchdogIntervalValid &&
-                                        localWatchdogInterval.isNotBlank(),
-                                placeholder = WatchdogSettings.DEFAULT_MAX_INTERVAL_MINUTES.toString(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                            )
-                        }
+                            lockedBy = watchdogIntervalLock,
+                            supportingText = stringResource(R.string.settings_eternal_watchdog_interval_desc),
+                            isValid = {
+                                it.toIntOrNull() in
+                                    WatchdogSettings.MIN_MAX_INTERVAL_MINUTES..WatchdogSettings.MAX_MAX_INTERVAL_MINUTES
+                            },
+                            inputTransformation = DigitsInput,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                        )
                     }
                 }
 
                 Spacer(Modifier.height(12.dp))
 
-                var localUrl by rememberSaveable { mutableStateOf(autoLaunchSettings.checkUrl) }
-                var localInterval by rememberSaveable { mutableStateOf(autoLaunchSettings.intervalMinutes.toString()) }
-
-                val defaultUrl = "https://www.google.com"
-                val defaultInterval = 15
-
-                val isUrlValid = remember(localUrl) {
-                    localUrl.isNotBlank() && (localUrl.startsWith("http://") || localUrl.startsWith(
-                        "https://"
-                    ))
-                }
-                val minutesInt = localInterval.toIntOrNull()
-                val isIntervalValid = minutesInt != null && minutesInt >= 1
-                val canEnable = isUrlValid && isIntervalValid
-
-                // Sync with VM only if local is empty or matching default (initial load case)
-                LaunchedEffect(autoLaunchSettings) {
-                    if (localUrl == defaultUrl && autoLaunchSettings.checkUrl != defaultUrl) {
-                        localUrl = autoLaunchSettings.checkUrl
-                    }
-                    if (localInterval == defaultInterval.toString() && autoLaunchSettings.intervalMinutes != defaultInterval) {
-                        localInterval = autoLaunchSettings.intervalMinutes.toString()
-                    }
-                }
-
-                LaunchedEffect(localUrl, isUrlValid) {
-                    if (isUrlValid && localUrl != autoLaunchSettings.checkUrl) {
-                        delay(200.milliseconds)
-                        if (localUrl != autoLaunchSettings.checkUrl) {
-                            viewModel.updateAutoLaunchSettings(
-                                autoLaunchSettings.copy(
-                                    checkUrl = localUrl,
-                                    enabled = false
-                                )
-                            )
-                        }
-                    }
-                }
-
-                LaunchedEffect(localInterval, isIntervalValid) {
-                    if (isIntervalValid && minutesInt != autoLaunchSettings.intervalMinutes) {
-                        delay(600.milliseconds)
-                        viewModel.updateAutoLaunchSettings(autoLaunchSettings.copy(intervalMinutes = minutesInt))
-                    }
-                }
+                val isHttpUrl = { url: String -> url.startsWith("http://") || url.startsWith("https://") }
+                val canEnable = isHttpUrl(autoLaunchSettings.checkUrl) && autoLaunchSettings.intervalMinutes >= 1
 
                 LaunchedEffect(canEnable) {
                     if (!canEnable && autoLaunchSettings.enabled) {
@@ -499,31 +427,30 @@ fun SettingsScreen(
                     )
                 }
 
-                SectionItem {
-                    TextFieldRow(
-                        label = stringResource(R.string.settings_auto_launch_url),
-                        value = localUrl,
-                        onValueChange = { localUrl = it },
-                        isError = !isUrlValid && localUrl.isNotBlank(),
-                        placeholder = defaultUrl,
-                        singleLine = false,
-                        minLines = 1,
-                        maxLines = 5
-                    )
-                }
+                // A new check URL turns auto-launch off, as before: it's to be switched on again
+                // knowing what it now checks.
+                TextValueItem(
+                    label = stringResource(R.string.settings_auto_launch_url),
+                    value = autoLaunchSettings.checkUrl,
+                    onValueChange = {
+                        viewModel.updateAutoLaunchSettings(autoLaunchSettings.copy(checkUrl = it, enabled = false))
+                    },
+                    isValid = isHttpUrl,
+                    singleLine = false,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                )
 
-                SectionItem(
-                    position = ItemPosition.Bottom
-                ) {
-                    TextFieldRow(
-                        label = stringResource(R.string.settings_auto_launch_interval),
-                        value = localInterval,
-                        onValueChange = { localInterval = it },
-                        isError = !isIntervalValid && localInterval.isNotBlank(),
-                        placeholder = defaultInterval.toString(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
-                }
+                TextValueItem(
+                    label = stringResource(R.string.settings_auto_launch_interval),
+                    value = autoLaunchSettings.intervalMinutes.toString(),
+                    onValueChange = {
+                        viewModel.updateAutoLaunchSettings(autoLaunchSettings.copy(intervalMinutes = it.toInt()))
+                    },
+                    position = ItemPosition.Bottom,
+                    isValid = { (it.toIntOrNull() ?: 0) >= 1 },
+                    inputTransformation = DigitsInput,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
 
                 Spacer(Modifier.height(12.dp))
 
@@ -550,25 +477,6 @@ fun SettingsScreen(
             }
 
             // 2.2 Диагностика (пинг и определение страны выхода)
-            var localPingUrl by rememberSaveable { mutableStateOf(pingUrl) }
-            val isPingUrlValid =
-                localPingUrl.isBlank() || localPingUrl.startsWith("http://") || localPingUrl.startsWith(
-                    "https://"
-                )
-
-            LaunchedEffect(pingUrl) {
-                if (localPingUrl.isEmpty()) localPingUrl = pingUrl
-            }
-
-            LaunchedEffect(localPingUrl, isPingUrlValid) {
-                if (isPingUrlValid && localPingUrl != pingUrl) {
-                    delay(400.milliseconds)
-                    if (localPingUrl != pingUrl) {
-                        viewModel.setPingUrl(localPingUrl)
-                    }
-                }
-            }
-
             val countryMethods =
                 listOf("auto", "ipwhois", "ipsb", "ipapico", "ipinfo", "cloudflare")
             val countryMethodLabels = mapOf(
@@ -582,18 +490,17 @@ fun SettingsScreen(
             val showCountryMethodDialog = remember { mutableStateOf(false) }
 
             SectionGroup(title = stringResource(R.string.diagnostics_settings_title)) {
-                SectionItem(position = ItemPosition.Top) {
-                    TextFieldRow(
-                        label = stringResource(R.string.settings_ping_url),
-                        value = localPingUrl,
-                        onValueChange = { localPingUrl = it },
-                        isError = !isPingUrlValid,
-                        placeholder = MainViewModel.DEFAULT_PING_URL,
-                        singleLine = false,
-                        minLines = 1,
-                        maxLines = 5
-                    )
-                }
+                // Blank: the default one.
+                TextValueItem(
+                    label = stringResource(R.string.settings_ping_url),
+                    value = pingUrl,
+                    onValueChange = { viewModel.setPingUrl(it) },
+                    position = ItemPosition.Top,
+                    placeholder = MainViewModel.DEFAULT_PING_URL,
+                    isValid = { it.isBlank() || it.startsWith("http://") || it.startsWith("https://") },
+                    singleLine = false,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                )
                 SectionItem(
                     position = ItemPosition.Bottom,
                     onClick = {

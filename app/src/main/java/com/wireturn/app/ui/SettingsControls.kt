@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,6 +50,7 @@ import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,7 +59,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -65,6 +70,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -589,10 +596,17 @@ fun TextFieldRow(
                 }
             }
         }
+        // The text lines up with the label and supporting text above and below it: no side
+        // padding of its own, and a square shape so the indicator line spans the whole row. 48dp
+        // tall (12dp above and below a line) instead of the field's default 56dp - the label is
+        // the row's, not the field's.
         val fieldModifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .heightIn(min = 48.dp)
             .privacySpoiler(privacyMode)
+        val fieldPadding = TextFieldDefaults.contentPaddingWithoutLabel(
+            start = 0.dp, top = 12.dp, end = 0.dp, bottom = 12.dp
+        )
         val fieldPlaceholder: @Composable () -> Unit = { Text(placeholder) }
         val fieldLeadingIcon: (@Composable () -> Unit)? = leadingIcon?.let {
             {
@@ -641,7 +655,8 @@ fun TextFieldRow(
                         autoCorrectEnabled = false
                     )
                 } else keyboardOptions,
-                shape = MaterialTheme.shapes.small,
+                shape = RectangleShape,
+                contentPadding = fieldPadding,
                 colors = fieldColors
             )
         } else {
@@ -668,7 +683,8 @@ fun TextFieldRow(
                         maxHeightInLines = maxOf(minLines, maxLines)
                     )
                 },
-                shape = MaterialTheme.shapes.small,
+                shape = RectangleShape,
+                contentPadding = fieldPadding,
                 colors = fieldColors
             )
         }
@@ -677,4 +693,93 @@ fun TextFieldRow(
             SupportingText(text = supportingText)
         }
     }
+}
+
+/**
+ * A text setting shown as its value and edited in a dialog: tap the row, type, OK - the way
+ * Android's own settings do it. For settings saved as they change and changed now and then
+ * (SettingsScreen): OK applies a finished value, none half-typed. In a form with a Save button
+ * the field stays in its row (TextFieldRow). Blank shows [placeholder], the default it stands
+ * for; [isValid] holds OK back.
+ */
+@Composable
+fun TextValueItem(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    position: ItemPosition = ItemPosition.Middle,
+    placeholder: String = "",
+    supportingText: String? = null,
+    isValid: (String) -> Boolean = { true },
+    singleLine: Boolean = true,
+    inputTransformation: InputTransformation? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    // Shown, not editable, and why (SectionItem's lockedBy).
+    lockedBy: String? = null
+) {
+    val context = LocalContext.current
+    var editing by rememberSaveable { mutableStateOf(false) }
+    SectionItem(
+        position = position,
+        lockedBy = lockedBy,
+        onClick = {
+            HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+            editing = true
+        }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            RowLabel(text = label)
+            Spacer(Modifier.height(2.dp))
+            SupportingText(value.ifBlank { placeholder })
+            (LocalSectionLock.current ?: supportingText)?.takeIf { it.isNotEmpty() }?.let {
+                Spacer(Modifier.height(4.dp))
+                SupportingText(it)
+            }
+        }
+    }
+    if (!editing) return
+    val state = rememberTextFieldState(value, initialSelection = TextRange(value.length))
+    val text = state.text.toString().trim()
+    val valid = isValid(text)
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val apply = {
+        if (text != value) onValueChange(text)
+        editing = false
+    }
+    AlertDialog(
+        onDismissRequest = { editing = false },
+        title = { Text(label) },
+        text = {
+            TextField(
+                state = state,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                placeholder = { Text(placeholder) },
+                isError = !valid,
+                inputTransformation = inputTransformation,
+                keyboardOptions = keyboardOptions.copy(imeAction = ImeAction.Done),
+                // The keyboard's Done is OK.
+                onKeyboardAction = { if (valid) apply() },
+                lineLimits = if (singleLine) TextFieldLineLimits.SingleLine
+                else TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
+                // In line with the title, as the rows' fields are with their labels.
+                contentPadding = TextFieldDefaults.contentPaddingWithoutLabel(start = 0.dp, end = 0.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    errorContainerColor = Color.Transparent
+                )
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = apply, enabled = valid) {
+                Text(stringResource(android.R.string.ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { editing = false }) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        }
+    )
 }
