@@ -359,6 +359,31 @@ class OpenFluxKernelTest {
         ).forEach { assertEquals(it, k.redactLogLine(it)) }
     }
 
+    // The core quotes its KDF contexts - the document/board link by default (seen live).
+    @Test
+    fun kdfContexts_areMasked_butThePlaceholderAndTransportNamesStay() {
+        val k = OpenFluxKernel
+        assertEquals(
+            "encrypted.go:335: [CRYPTO] no answer from the peer under KDF context \"***\" for 2s; trying \"http://#\"",
+            k.redactLogLine("encrypted.go:335: [CRYPTO] no answer from the peer under KDF context \"https://pruffme.com/landing/u1/tmp2\" for 2s; trying \"http://#\"")
+        )
+        assertEquals(
+            "encrypted.go:335: [CRYPTO] no answer from the peer under KDF context \"http://#\" for 2s; trying \"script\"",
+            k.redactLogLine("encrypted.go:335: [CRYPTO] no answer from the peer under KDF context \"http://#\" for 2s; trying \"script\"")
+        )
+        assertEquals(
+            "2026/12/06 18:37:41.813959 [KEY] context=\"***\" sha256=5f83eeb9 (MUST match on both peers; 2 alternates tried on mismatch)",
+            k.redactLogLine("2026/12/06 18:37:41.813959 [KEY] context=\"https://disk.yandex.ru/i/abc\" sha256=5f83eeb9 (MUST match on both peers; 2 alternates tried on mismatch)")
+        )
+        assertEquals(
+            "[KEYDUMP] digest side=EXIT context=\"***\" contextSHA256=5f83eeb9457dbadd",
+            k.redactLogLine("[KEYDUMP] digest side=EXIT context=\"my \\\"own\\\" context\" contextSHA256=5f83eeb9457dbadd")
+        )
+        // A quoted error elsewhere keeps its text, "context deadline" and all.
+        val err = "[SCRIPT:bitrix] state=reconnecting err=\"dial: context deadline exceeded\""
+        assertEquals(err, k.redactLogLine(err))
+    }
+
     @Test
     fun scriptConsole_andSendsAheadOfTheLink_areDebug() {
         val k = OpenFluxKernel

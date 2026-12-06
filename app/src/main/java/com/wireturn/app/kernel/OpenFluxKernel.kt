@@ -75,12 +75,26 @@ object OpenFluxKernel : Kernel {
     // Script transports log what they parse off a board's page whole (MTS-Link's "full baseInfo",
     // its init message, the socket URL with the client's id) - board tokens, signatures, the
     // owner's account. Masks the value of any such key, quoted or bare, in JSON or a query string.
-    override fun redactLogLine(line: String): String = SECRET_VALUE.replace(line, "$1***")
+    // And the core quotes its KDF contexts ("[KEY] context=...", "no answer from the peer under KDF
+    // context ...; trying ..."): the primary one is the document/board link or the profile's own
+    // context, the alternates other carrier URLs or a cupsonline room list - all as secret as
+    // --url. Only the placeholder and a bare transport name stay readable.
+    override fun redactLogLine(line: String): String {
+        val masked = SECRET_VALUE.replace(line, "$1***")
+        if (!CONTEXT_LINE.containsMatchIn(masked)) return masked
+        return GO_QUOTED.replace(masked) {
+            if (it.groupValues[1] in PUBLIC_CONTEXTS) it.value else "\"***\""
+        }
+    }
 
     private val SECRET_VALUE = Regex(
         """("?\b(?:(?i:\w*(?:token|jwt|signature|secret|password|cookie)\w*|login|email|account\w*)|\w*UID|uid)"?\s*[:=]\s*)""" +
                 """("[^"]*"|'[^']*'|[^\s"',&}\]]+)"""
     )
+    private val CONTEXT_LINE = Regex("""\[KEY(?:DUMP)?] |KDF context|alternate context""")
+    private val GO_QUOTED = Regex(""""((?:[^"\\]|\\.)*)"""")
+    private val PUBLIC_CONTEXTS: Set<String> =
+        OpenFluxConfig.PLATFORMS.toSet() + OpenFluxConfig.CONTEXT_PLACEHOLDER + "script" + "direct"
 
     // Routine socket recycles: Yandex.Docs, Mail.ru and Boards servers close a healthy WebSocket
     // with 1005 every ~20-60s, and the transport is back within a second or two - its first
