@@ -345,6 +345,7 @@ fun ConnectionSettingsScreen(
                     SwitchRow(
                         label = stringResource(R.string.custom_certs_title),
                         supportingText = stringResource(R.string.custom_certs_desc),
+                        helpText = stringResource(R.string.custom_certs_help),
                         checked = useCustomCerts,
                         onCheckedChange = { useCustomCerts = it },
                         isModified = useCustomCerts != initialClientConfig.useCustomCerts,
@@ -491,7 +492,8 @@ fun ConnectionSettingsScreen(
                         singleLine = false,
                         minLines = 1,
                         maxLines = 4,
-                        supportingText = stringResource(R.string.default_vk_calls_desc)
+                        supportingText = stringResource(R.string.default_vk_calls_desc),
+                        helpText = stringResource(R.string.default_vk_calls_help)
                     )
                 }
                 SectionItem(position = if (privacyMode) ItemPosition.Bottom else ItemPosition.Middle) {

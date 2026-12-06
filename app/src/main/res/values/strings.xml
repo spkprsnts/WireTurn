@@ -183,7 +183,8 @@
     <string name="encryption_label">Encryption mode</string>
     <string name="encryption_desc">Encryption scope</string>
     <string name="turnable_mask_label">Masking</string>
-    <string name="turnable_mask_desc">The outer DTLS/SRTP encryption is replaced by cheap masking - faster, since the traffic inside is already encrypted. If the server doesn\'t support it, the outer layer stays fully encrypted</string>
+    <string name="turnable_mask_desc">Cheap masking instead of the outer DTLS/SRTP encryption - faster</string>
+    <string name="turnable_mask_help">The traffic inside is already encrypted. If the server doesn\'t support masking, the outer layer stays fully encrypted</string>
     <string name="pub_key_label">Public key</string>
     <string name="pub_key_desc">Key for a secure connection with the server</string>
     <string name="peers_label">Parallel connections</string>
@@ -214,13 +215,14 @@
     <string name="openflux_mailru_settings_title">Mail.ru Docs</string>
     <string name="openflux_boards_settings_title">Yandex Boards</string>
     <string name="openflux_url_label">Document URL</string>
-    <string name="openflux_url_desc">Yandex.Docs document URL shared with the exit node. Several, comma-separated, add up into one channel - the node needs the same ones</string>
-    <string name="openflux_mailru_url_desc">Mail.ru Docs public document URL shared with the exit node. Several, comma-separated, add up into one channel - the node needs the same ones</string>
+    <string name="openflux_url_desc">Yandex.Docs document URL shared with the exit node</string>
+    <string name="openflux_url_help">Several, comma-separated, add up into one channel. The exit node needs the same ones</string>
+    <string name="openflux_mailru_url_desc">Mail.ru Docs public document URL shared with the exit node</string>
     <string name="openflux_mailru_stream_url_desc">Mail.ru Docs public document URL shared with the PHP node</string>
-    <string name="openflux_boards_url_desc">Yandex Boards board link (with ?hash=) shared with the exit node. Several, comma-separated, add up into one channel - the node needs the same ones</string>
+    <string name="openflux_boards_url_desc">Yandex Boards board link (with ?hash=) shared with the exit node</string>
     <string name="openflux_telemost_settings_title">Yandex Telemost</string>
     <string name="openflux_telemost_url_label">Conference link</string>
-    <string name="openflux_telemost_url_desc">Telemost conference link shared with the exit node. Several, comma-separated, add up into one channel - the node needs the same ones</string>
+    <string name="openflux_telemost_url_desc">Telemost conference link shared with the exit node</string>
     <string name="openflux_mtslink_settings_title">MTS Link</string>
     <string name="openflux_bitrix_settings_title">Bitrix24</string>
     <string name="openflux_board_url_label">Board link</string>
@@ -233,7 +235,8 @@
     <string name="openflux_cups_room_label">Room</string>
     <string name="openflux_cups_room_desc">cups.online room link from the PHP node\'s page (?room=)</string>
     <string name="openflux_stream_mode_label">Without a server</string>
-    <string name="openflux_stream_mode_desc">The exit is a PHP node on ordinary web hosting instead of a VDS. TCP on ports 80 and 443 only, no shared secret: only the apps\' own TLS protects the traffic, and the hosting sees where connections go</string>
+    <string name="openflux_stream_mode_desc">The exit is a PHP node on ordinary web hosting instead of a VDS</string>
+    <string name="openflux_stream_mode_help">TCP on ports 80 and 443 only, no shared secret: only the apps\' own TLS protects the traffic, and the hosting sees where connections go</string>
     <string name="openflux_max_token_label">MAX token</string>
     <string name="openflux_max_token_desc">Your own MAX account auth token</string>
     <string name="openflux_max_uid_label">MAX user ID</string>
@@ -241,11 +244,13 @@
     <string name="openflux_advanced_settings_title">Advanced</string>
     <string name="openflux_encryption_settings_title">Encryption</string>
     <string name="openflux_legacy_codec_label">Legacy codec</string>
-    <string name="openflux_legacy_codec_desc">Use the old per-packet codec instead of the default batched one - only needed if your exit-node hasn\'t been updated yet. Both ends must match.</string>
+    <string name="openflux_legacy_codec_desc">Only if your exit node hasn\'t been updated yet. Both ends must match</string>
+    <string name="openflux_legacy_codec_help">The old per-packet codec instead of the default batched one</string>
     <string name="openflux_encryption_key_label">Shared secret</string>
-    <string name="openflux_encryption_key_desc">Optional AES-256-GCM encryption on top of the transport - both ends must use the same secret (16+ characters).</string>
+    <string name="openflux_encryption_key_desc">Optional AES-256-GCM over the transport. A 16+ character secret, same as the node\'s</string>
     <string name="openflux_session_context_label">Encryption context</string>
-    <string name="openflux_session_context_desc">Blank: the document URL, or http://# for cups.online, Avito and MAX. Must match the node’s context</string>
+    <string name="openflux_session_context_desc">Must match the node’s context</string>
+    <string name="openflux_session_context_help">Blank: the document URL, or http://# for cups.online, Avito and MAX</string>
     <string name="webdav_url_label">WebDAV URL</string>
     <string name="webdav_url_desc">URL of the WebDAV storage</string>
     <string name="webdav_login_label">Login</string>
@@ -277,9 +282,10 @@
     <string name="webdav_preset_throttled_desc">Uploads take seconds and grow with the size: more, smaller chunks</string>
     <string name="webdav_preset_own_server">Own server</string>
     <string name="webdav_preset_own_server_desc">No limits: faster polling, lower latency</string>
-    <string name="webdav_user_agent_desc">For storage that limits by it. With a non-browser one, e.g. rclone, turn off the Chrome TLS fingerprint</string>
+    <string name="webdav_user_agent_desc">For storage that limits by it</string>
+    <string name="webdav_user_agent_help">With a non-browser one, e.g. rclone, turn off the Chrome TLS fingerprint</string>
     <string name="webdav_dns_label">DNS server</string>
-    <string name="webdav_dns_desc">Resolves only the WebDAV backend\'s hostname - tunneled traffic is unaffected. Leave blank to use the OS resolver.</string>
+    <string name="webdav_dns_desc">Only for the WebDAV server\'s address. Blank: the system resolver</string>
     <string name="webdav_backends_title">Additional backends</string>
     <string name="webdav_backends_desc">New sessions rotate across all backends; one being rate-limited or unreachable doesn\'t block the others</string>
     <string name="webdav_backend_add">Add backend</string>
@@ -290,7 +296,8 @@
     <string name="olcrtc_id_label">Room ID</string>
     <string name="olcrtc_key_label">Auth Key</string>
     <string name="olcrtc_dns_label">DNS Server</string>
-    <string name="olcrtc_dns_desc">Used to resolve the signaling provider before the tunnel is up - must stay reachable under allow-list-only restrictions. Leave blank to use the global DNS server (Connection Settings).</string>
+    <string name="olcrtc_dns_desc">For the signaling server before the tunnel is up. Blank: the shared DNS</string>
+    <string name="olcrtc_dns_help">Resolves the signaling provider before the tunnel is up, so it must stay reachable under allow-list-only restrictions. Blank: the global DNS server from Connection Settings</string>
     <string name="olcrtc_dns_placeholder" translatable="false">77.88.8.8:53</string>
     <string name="olcrtc_carrier_label">Carrier</string>
     <string name="turnable_carrier_label">Carrier</string>
@@ -315,8 +322,9 @@
     <string name="olcrtc_video_tile_module">Tile Module</string>
     <string name="olcrtc_video_tile_rs">Tile RS</string>
     <string name="freeturn_links_label">Call IDs</string>
-    <string name="freeturn_links_desc">VK: «https://vk.com/call/join/[ID]». VK WorkSpace: the whole «https://calls.myteam.mail.ru/join/[code]» link, no VK sign-in needed. Multiple can be separated by commas, but not mixed.</string>
-    <string name="freeturn_vk_signin_desc">FreeTurn joins calls with a VK account, shared by every profile. VK may ban the account - better use a spare one</string>
+    <string name="freeturn_links_desc">VK or VK WorkSpace call links</string>
+    <string name="freeturn_links_help">VK: «https://vk.com/call/join/[ID]». VK WorkSpace: the whole «https://calls.myteam.mail.ru/join/[code]» link, no VK sign-in needed. Several can be separated by commas, but not mixed</string>
+    <string name="freeturn_vk_signin_desc">Shared by every profile. VK may ban the account - better use a spare one</string>
     <string name="freeturn_sub_label">Subscription URL</string>
     <string name="freeturn_sub_desc">URL to fetch servers automatically</string>
     <string name="freeturn_peer_label">Server address</string>
@@ -324,21 +332,24 @@
     <string name="freeturn_n_label">Parallel connections</string>
     <string name="freeturn_n_desc">Higher value can improve speed</string>
     <string name="freeturn_spc_label">Connections per VK persona</string>
-    <string name="freeturn_spc_desc">How many parallel connections share one VK auth before a new one is requested. Fewer auths means lower captcha/ban risk, but they all go down together</string>
+    <string name="freeturn_spc_desc">How many connections share one VK auth</string>
+    <string name="freeturn_spc_help">Past that, a new auth is requested. Fewer auths mean lower captcha and ban risk, but all connections on one auth go down together</string>
     <string name="freeturn_obf_profile_label">Obf Profile</string>
     <string name="freeturn_obf_key_label">Obf Key (hex)</string>
     <string name="freeturn_obf_key_desc">32 bytes hex key (64 characters)</string>
     <string name="freeturn_dns_mode_label">DNS Mode</string>
-    <string name="freeturn_dns_mode_desc">Resolver for the client\'s own VK auth requests before the tunnel is up - not routing for your tunneled traffic. Auto tries UDP first, falls back to DoH</string>
+    <string name="freeturn_dns_mode_desc">For requests to VK before the tunnel is up</string>
+    <string name="freeturn_dns_mode_help">Resolver for the client\'s own VK auth requests before the tunnel is up - not routing for your tunneled traffic. AUTO tries UDP first, falls back to DoH</string>
     <string name="freeturn_dns_servers_label">DNS Servers</string>
-    <string name="freeturn_dns_servers_desc">Custom UDP resolvers for that bootstrap lookup, comma separated - needed if your carrier blocks third-party DNS/DoH</string>
+    <string name="freeturn_dns_servers_desc">Custom UDP resolvers, if your carrier blocks third-party DNS</string>
     <string name="freeturn_dns_servers_placeholder" translatable="false">8.8.8.8,77.88.8.8:53</string>
     <string name="freeturn_client_id_label">Client ID</string>
     <string name="freeturn_client_id_desc">Unique identifier for server allowlist</string>
     <string name="freeturn_obf_timing_label">Obf Timing</string>
     <string name="freeturn_obf_timing_desc">Packet delay for RTP mimicry (e.g. 20ms); 0=off</string>
     <string name="freeturn_platform_label">Platform</string>
-    <string name="freeturn_platform_desc">Device class the VK auth persona pretends to be (UA, TLS fingerprint, client hints). Only affects sign-in, not the tunnel itself</string>
+    <string name="freeturn_platform_desc">Which device to pose as when signing in to VK. Doesn\'t affect the tunnel</string>
+    <string name="freeturn_platform_help">Changes the User-Agent, TLS fingerprint and client hints of the auth requests</string>
     <string name="freeturn_transport_label">Transport to TURN relay</string>
     <string name="freeturn_transport_desc">TCP/TLS is more compatible; UDP can be faster but is more often blocked by DPI</string>
     <string name="freeturn_mode_label">Tunnel mode</string>
@@ -376,7 +387,9 @@
     <string name="qwdtt_account_per_hash_desc">VK gives an account up to 10 per call link; 8 leaves room for reconnects</string>
     <string name="qwdtt_vk_mode_label">Joining calls</string>
     <string name="qwdtt_vk_mode_anonymous">Anonymous</string>
-    <string name="qwdtt_vk_mode_desc">VK Teams needs neither an account nor call links. With an account the app joins calls as you. VK may ban the account - better use a spare one</string>
+    <string name="qwdtt_vk_mode_teams_desc">No account or call links needed</string>
+    <string name="qwdtt_vk_mode_anonymous_desc">By call links, no account</string>
+    <string name="qwdtt_vk_mode_account_desc">As you. VK may ban the account - better use a spare one</string>
     <string name="qwdtt_vk_mode_teams" translatable="false">VK Teams</string>
     <string name="qwdtt_teams_workers_desc">Every 9 is a VK Teams guest of its own</string>
     <string name="qwdtt_vk_signin">Sign in to VK</string>
@@ -400,7 +413,8 @@
     <string name="csqtt_vk_mode_label">VK calls</string>
     <string name="csqtt_vk_mode_hashes">Call IDs</string>
     <string name="csqtt_vk_mode_account">VK account</string>
-    <string name="csqtt_vk_mode_desc">With an account the core creates its own call and joins it as you. VK may ban the account - better use a spare one</string>
+    <string name="csqtt_vk_mode_hashes_desc">By call IDs, no account</string>
+    <string name="csqtt_vk_mode_account_desc">The core creates its own call as you. VK may ban the account - better use a spare one</string>
     <string name="csqtt_vk_token_label">VK token</string>
     <string name="csqtt_vk_token_get">Get by signing in to VK</string>
     <string name="csqtt_vk_token_get_desc">Sign in to VK and allow access - the token goes into the field</string>
@@ -408,7 +422,8 @@
     <string name="csqtt_vk_token_desc">The whole address with access_token= works too</string>
     <string name="error_vk_token_invalid">VK rejected the token - get a new one</string>
     <string name="csqtt_gooby_label">Gooby</string>
-    <string name="csqtt_gooby_desc">Experimental DPI bypass: splits the first TURN requests and the TLS ClientHello into small pieces while connecting. Try it if TCP/TLS gets blocked</string>
+    <string name="csqtt_gooby_desc">Experimental DPI bypass. Try it if TCP/TLS gets blocked</string>
+    <string name="csqtt_gooby_help">Splits the first TURN requests and the TLS ClientHello into small pieces while connecting</string>
     <string name="csqtt_gooby_strategy_label">Gooby strategy</string>
     <string name="csqtt_gooby_strategy_desc">Gentle splits less and doesn\'t lower TTL; extended splits the finest</string>
     <string name="csqtt_gooby_strategy_current">Standard</string>
@@ -418,11 +433,12 @@
     <string name="qwdtt_turn_tcp_label">Transport to TURN relay</string>
     <string name="qwdtt_turn_tcp_desc">TCP is more compatible with restrictive networks; UDP can be faster</string>
     <string name="qwdtt_notls_label">Direct mode (no DTLS)</string>
-    <string name="qwdtt_notls_desc">Only enable if the server was started with -listen-direct - otherwise the connection will fail</string>
+    <string name="qwdtt_notls_desc">Only for a server started with -listen-direct, otherwise it won\'t connect</string>
     <string name="qwdtt_manual_captcha_label">Manual Captcha</string>
-    <string name="qwdtt_manual_captcha_desc">Always solve VK captcha in app browser instead of letting the core try to solve it automatically first</string>
+    <string name="qwdtt_manual_captcha_desc">Open the VK captcha in the browser right away, without trying to solve it automatically</string>
     <string name="qwdtt_go_dns_label">DNS resolver</string>
-    <string name="qwdtt_go_dns_desc">Resolver for VK requests before the tunnel is up: yandex, cloudflare, google, doh-yandex, doh-cloudflare, doh-google, operator (the current network\'s DNS), custom:IP or doh:URL. If it doesn\'t answer, the current network\'s DNS is tried</string>
+    <string name="qwdtt_go_dns_desc">For VK requests before the tunnel is up</string>
+    <string name="qwdtt_go_dns_help">Options: yandex, cloudflare, google, doh-yandex, doh-cloudflare, doh-google, operator (the current network\'s DNS), custom:IP or doh:URL. If it doesn\'t answer, the current network\'s DNS is tried</string>
     <string name="qwdtt_device_id_label">Device ID</string>
     <string name="qwdtt_device_id_placeholder">This device\'s ID</string>
     <string name="qwdtt_device_id_desc">The server binds the password to device IDs. Leave empty for this device\'s ID</string>
@@ -505,11 +521,13 @@
     <string name="wait_for_network_title">Wait for network</string>
     <string name="wait_for_network_desc">When connection is lost, the tunnel will wait for Wi-Fi or mobile network availability</string>
     <string name="restart_on_network_change_title">Restart on network change</string>
-    <string name="restart_on_network_change_desc">Automatically restart the tunnel when the network changes: Wi-Fi ↔ mobile, another SIM, a reconnect</string>
+    <string name="restart_on_network_change_desc">Restart the tunnel when the network changes or reconnects</string>
     <string name="settings_eternal_watchdog_title">Eternal watchdog</string>
-    <string name="settings_eternal_watchdog_desc">No limit on restart attempts: the tunnel keeps trying to start until it succeeds, waiting longer between attempts up to the maximum interval. The VPN stays up in the meantime</string>
+    <string name="settings_eternal_watchdog_desc">Restart the tunnel with no limit on attempts</string>
+    <string name="settings_eternal_watchdog_help">The tunnel keeps trying to start until it succeeds, waiting longer between attempts up to the maximum interval. The VPN stays up in the meantime</string>
     <string name="settings_eternal_watchdog_interval">Maximum interval (min)</string>
-    <string name="settings_eternal_watchdog_interval_desc">The longest wait between attempts, 1 to 1440 minutes. A network change starts the next attempt right away</string>
+    <string name="settings_eternal_watchdog_interval_desc">The longest wait between attempts, 1–1440 min</string>
+    <string name="settings_eternal_watchdog_interval_help">A network change starts the next attempt right away, without waiting out the pause</string>
 
     <string name="client_dns_label">DNS server</string>
     <string name="client_dns_desc">Default for olcRTC profiles that don\'t set their own DNS server.</string>
@@ -523,14 +541,16 @@
     <string name="go_internal_dns_desc">Force Go core to use its internal resolver. Can help with IPv6 issues.</string>
 
     <string name="custom_certs_title">Built-in certificate set</string>
-    <string name="custom_certs_desc">Ensures SSL works on older devices. Disable if you want to use only certificates installed in the Android system.</string>
+    <string name="custom_certs_desc">Needed for SSL on older devices</string>
+    <string name="custom_certs_help">Built-in certificates ensure SSL works on older devices. Disable if you want to use only certificates installed in the Android system</string>
 
     <string name="network_settings_title">Network</string>
 
     <!-- Captcha Setup -->
     <string name="captcha_settings_title">Captcha</string>
     <string name="partial_captcha_alerts_title">Captcha while the tunnel works</string>
-    <string name="partial_captcha_alerts_desc">A home screen card and a notification when some connections wait for a captcha. Without them it expires on its own, and the tunnel keeps running on the rest</string>
+    <string name="partial_captcha_alerts_desc">Alert when some connections wait for a captcha</string>
+    <string name="partial_captcha_alerts_help">A home screen card and a notification. An unsolved captcha expires on its own, and the tunnel keeps running on the other connections</string>
     <string name="captcha_style_mod_title">WebView styling</string>
     <string name="captcha_style_mod_desc">Hides unnecessary VK elements and adapts the UI to the app theme</string>
     <string name="captcha_force_tint_title">Color scheme</string>
@@ -675,9 +695,10 @@
     <string name="error_openflux_mailru_forbidden">Mail.ru won\'t open the document: sign in again or allow editing by link</string>
     <string name="openflux_mailru_signin_title">Mail.ru sign-in</string>
     <string name="openflux_mailru_sign_in">Sign in to Mail.ru</string>
-    <string name="openflux_mailru_sign_in_desc">Mail.ru opens a document only for a signed-in account. Use a different account than the node\'s: on one account Mail.ru drops the connection. One sign-in serves every Mail.ru profile</string>
+    <string name="openflux_mailru_sign_in_desc">Use a different account than the node\'s. Serves every Mail.ru profile</string>
+    <string name="openflux_mailru_sign_in_help">Mail.ru opens a document only for a signed-in account. On the node\'s own account Mail.ru drops the connection. One sign-in serves every Mail.ru profile</string>
     <string name="openflux_mailru_signed_in">Signed in</string>
-    <string name="openflux_mailru_signed_in_desc">Serves every Mail.ru profile. The account must differ from the node\'s. Tap to sign out</string>
+    <string name="openflux_mailru_signed_in_desc">Serves every Mail.ru profile. Tap to sign out</string>
     <string name="openflux_mailru_signin_done">Signed in to Mail.ru</string>
     <string name="openflux_mailru_sign_out_title">Sign out of Mail.ru?</string>
     <string name="openflux_mailru_sign_out_desc">Mail.ru profiles won\'t open their documents until you sign in again. A running tunnel picks this up on its next start.</string>
@@ -763,7 +784,8 @@
     <string name="settings_auto_launch_url">Check URL</string>
     <string name="settings_auto_launch_interval">Check interval (min)</string>
     <string name="settings_intent_api_title">Control from other apps</string>
-    <string name="settings_intent_api_desc">Allow Tasker and other apps to start and stop the tunnel and turn VPN mode on and off. When on, any app on the device can do it</string>
+    <string name="settings_intent_api_desc">Start and stop the tunnel and VPN, e.g. from Tasker</string>
+    <string name="settings_intent_api_help">Apps can start and stop the tunnel and turn VPN mode on and off. Every app on the device gets this, not just Tasker</string>
     <string name="diagnostics_settings_title">Diagnostics</string>
     <string name="settings_ping_url">Ping address</string>
     <string name="settings_country_detection_title">Exit country detection</string>
@@ -784,7 +806,7 @@
     <string name="xray_uri_dual_route">Dual-route mode</string>
     <string name="xray_uri_dual_route_settings_title">Dual Route settings</string>
     <string name="xray_uri_dual_route_short">Dual-route</string>
-    <string name="xray_uri_dual_route_desc">Prefer a direct connection to the server, falling back to local tunnel if direct route is restricted</string>
+    <string name="xray_uri_dual_route_desc">Direct to the server first, through the local tunnel if that\'s restricted</string>
     <string name="xray_uri_hc_interval">Health check interval (sec)</string>
     <string name="xray_uri_hc_destination">Health check URL</string>
     <string name="xray_uri_hc_destination_desc">URL probed by the load balancer to pick the healthy route</string>
@@ -818,7 +840,7 @@
 
     <string name="xray_uri_mux">Mux concurrency</string>
     <string name="xray_from_profile">From Xray profile</string>
-    <string name="xray_uri_mux_desc">Enable Mux multiplexing. 0 disables, >0 sets concurrency. Incompatible with XTLS Vision.</string>
+    <string name="xray_uri_mux_desc">0 disables, >0 sets concurrency. Incompatible with XTLS Vision</string>
     <string name="direct_route_active">Direct route</string>
 
     <!-- Warnings -->
@@ -845,9 +867,10 @@
     <string name="qr_force_static_label">Single QR code</string>
     <string name="qr_force_static_hint">For scanning with other apps that don\'t support multi-frame codes; may not scan reliably</string>
     <string name="settings_group_kernel_params">Kernel settings</string>
-    <string name="default_vk_calls_title">VK</string>
+    <string name="default_vk_calls_title" translatable="false">VK</string>
     <string name="default_vk_calls_label">Default call IDs</string>
-    <string name="default_vk_calls_desc">For profiles that leave their call IDs blank. Several, comma-separated: FreeTurn, qWDTT and CSQTT use all of them, Turnable the first. \"https://vk.com/call/join/[ID]\" links work too</string>
+    <string name="default_vk_calls_desc">For profiles without their own call IDs</string>
+    <string name="default_vk_calls_help">Several, comma-separated: FreeTurn, qWDTT and CSQTT use all of them, Turnable the first. «https://vk.com/call/join/[ID]» links work too</string>
     <string name="default_vk_token_label">Default VK token</string>
     <string name="default_vk_token_desc">For token profiles without their own. VK may ban the account - better use a spare one</string>
     <string name="settings_group_kernel_socks5">Kernel SOCKS5 settings</string>
@@ -862,7 +885,8 @@
     <string name="xray_settings_dns_label">DNS servers</string>
     <string name="xray_settings_dns_desc">Comma-separated, used by Xray to resolve domains through the tunnel</string>
     <string name="xray_settings_fakedns_label">FakeDNS</string>
-    <string name="xray_settings_fakedns_desc">Serve synthetic IPs and recover the real domain by sniffing, for apps that resolve before connecting</string>
+    <string name="xray_settings_fakedns_desc">For apps that resolve addresses before connecting</string>
+    <string name="xray_settings_fakedns_help">Xray serves synthetic IPs and recovers the real domain by sniffing</string>
     <string name="xray_settings_group_routing">Routing</string>
     <string name="routing_presets_title">Presets</string>
     <string name="routing_presets_desc">Fills in the direct routes. Save the settings to apply</string>
@@ -899,26 +923,30 @@
     <string name="routing_preset_all_tunnel">Everything through the tunnel</string>
     <string name="routing_preset_all_tunnel_desc">No direct routes</string>
     <string name="xray_settings_route_direct_label">Bypass (direct)</string>
-    <string name="xray_settings_route_direct_desc">Comma-separated: domain:example.com, a CIDR range, or geosite:/geoip: categories (need downloaded geo resources) — routed directly, bypassing the tunnel</string>
+    <string name="xray_settings_route_direct_desc">Routed directly, bypassing the tunnel. Comma-separated</string>
+    <string name="xray_settings_route_help">Comma-separated: domain:example.com, a CIDR range, or geosite: and geoip: categories (need downloaded geo resources)</string>
     <string name="xray_settings_route_direct_placeholder" translatable="false">geosite:category-ru</string>
     <string name="xray_settings_route_block_label">Block</string>
-    <string name="xray_settings_route_block_desc">Comma-separated: domain:example.com, a CIDR range, or geosite:/geoip: categories (need downloaded geo resources) — blocked entirely</string>
+    <string name="xray_settings_route_block_desc">Blocked entirely. Comma-separated</string>
     <string name="xray_settings_route_block_placeholder" translatable="false">geosite:category-ads-all</string>
     <string name="xray_settings_group_dpi">DPI bypass</string>
     <string name="xray_settings_reload_on_network_change_label">Restart on network change</string>
-    <string name="xray_settings_reload_on_network_change_desc">Restart Xray when switching Wi-Fi ↔ mobile data, so connections to the server don\'t hang on the old network</string>
+    <string name="xray_settings_reload_on_network_change_desc">Restart Xray on Wi-Fi ↔ mobile data switches so connections don\'t hang</string>
     <string name="xray_settings_fragment_label">TLS fragmentation</string>
     <string name="xray_settings_fragment_desc">Split the TLS handshake of direct connections to the server so DPI can\'t read the domain</string>
     <string name="xray_settings_byedpi_label" translatable="false">ByeDPI</string>
-    <string name="xray_settings_byedpi_desc">Send the sites below straight out through ByeDPI instead of the tunnel. When direct internet isn\'t available (whitelists), they go through the tunnel</string>
+    <string name="xray_settings_byedpi_desc">The sites below go straight out through ByeDPI, not the tunnel</string>
+    <string name="xray_settings_byedpi_help">When direct internet isn\'t available (whitelists), they go through the tunnel</string>
     <string name="xray_settings_byedpi_route_label">Sites</string>
-    <string name="xray_settings_byedpi_route_desc">geosite:name, geoip:name, a domain or CIDR, comma-separated. Empty — YouTube and Discord domains, no geo files needed</string>
+    <string name="xray_settings_byedpi_route_desc">Comma-separated. Empty: YouTube and Discord</string>
+    <string name="xray_settings_byedpi_route_help">geosite:name, geoip:name, a domain or CIDR. Empty: YouTube and Discord domains, no geo files needed</string>
     <string name="xray_settings_byedpi_route_placeholder">YouTube, Discord</string>
     <string name="xray_settings_byedpi_args_label">Strategy</string>
-    <string name="xray_settings_byedpi_args_desc">ByeDPI options, as in ByeByeDPI\'s command-line mode. A strategy for your network can be found with the ByeByeDPI app\'s proxy test. No address or port here, the port is set below</string>
+    <string name="xray_settings_byedpi_args_desc">As in ByeByeDPI\'s command-line mode, no address or port</string>
+    <string name="xray_settings_byedpi_args_help">A strategy for your network can be found with the ByeByeDPI app\'s proxy test. The port is set below</string>
     <string name="xray_settings_byedpi_port_label">Port</string>
     <string name="xray_settings_byedpi_port_placeholder">Automatic</string>
-    <string name="xray_settings_byedpi_port_desc">Optional: a fixed port on 127.0.0.1 (1024–65535). Empty — a free one on every start</string>
+    <string name="xray_settings_byedpi_port_desc">A fixed port, 1024–65535. Empty: a free one on every start</string>
     <string name="xray_settings_group_geo">Geo resources</string>
     <string name="xray_settings_group_ping_check">Availability check</string>
     <string name="xray_settings_ping_concurrency_label">Servers checked at once</string>

@@ -70,6 +70,7 @@ import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.DigitsInput
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ItemPosition
+import com.wireturn.app.ui.LabelGroupDefaults
 import com.wireturn.app.ui.LargeLeadingIcon
 import com.wireturn.app.ui.QrCodeDialog
 import com.wireturn.app.ui.RowLabel
@@ -362,7 +363,7 @@ fun OlcRtcConfigScreen(
                                 isModified = isEditMode && config.provider != initialConfig.provider
                             )
                             val currentLabel = config.providerDisplayName
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(LabelGroupDefaults.SupportingGap))
                             SupportingText(currentLabel)
                         }
                     }
@@ -392,7 +393,7 @@ fun OlcRtcConfigScreen(
                                 isModified = isEditMode && config.transport != initialConfig.transport
                             )
                             val currentLabel = config.transportDisplayName
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(LabelGroupDefaults.SupportingGap))
                             SupportingText(currentLabel)
                         }
                         if (getCompatibility(
@@ -401,7 +402,7 @@ fun OlcRtcConfigScreen(
                             ) != Compatibility.SUPPORTED
                         ) {
                             Icon(
-                                painter = painterResource(R.drawable.info_24px),
+                                painter = painterResource(R.drawable.info_fill_24px),
                                 contentDescription = null,
                                 tint = if (getCompatibility(
                                         config.provider,
@@ -452,6 +453,7 @@ fun OlcRtcConfigScreen(
                         readOnly = isPrivacyActive,
                         isError = config.dns.isNotEmpty() && !ValidatorUtils.isValidHostPort(config.dns),
                         supportingText = stringResource(R.string.olcrtc_dns_desc),
+                        helpText = stringResource(R.string.olcrtc_dns_help),
                         isModified = isEditMode && config.dns != initialConfig.dns,
                         privacyMode = isPrivacyActive
                     )
@@ -854,7 +856,7 @@ fun OlcrtcTransportDialog(
             )
             if (getCompatibility(currentProvider, value) != Compatibility.SUPPORTED) {
                 Icon(
-                    painter = painterResource(R.drawable.info_24px),
+                    painter = painterResource(R.drawable.info_fill_24px),
                     contentDescription = null,
                     tint = if (getCompatibility(
                             currentProvider,

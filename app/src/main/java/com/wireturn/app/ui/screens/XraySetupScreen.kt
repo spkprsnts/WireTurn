@@ -80,6 +80,7 @@ import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.ExpandableSection
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ItemPosition
+import com.wireturn.app.ui.LabelGroupDefaults
 import com.wireturn.app.ui.LabeledButtonGroup
 import com.wireturn.app.ui.LargeLeadingIcon
 import com.wireturn.app.ui.QrCodeDialog
@@ -516,7 +517,7 @@ fun XraySetupScreen(
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     RowLabel(stringResource(R.string.mismatch_title))
-                                    Spacer(Modifier.height(2.dp))
+                                    Spacer(Modifier.height(LabelGroupDefaults.SupportingGap))
                                     SupportingText(
                                         stringResource(
                                             if (transportMismatchSocket == "tcp") R.string.xray_uri_mismatch_tcp
@@ -640,7 +641,7 @@ private fun WireGuardSettingsBlock(
                 ) {
                     LargeLeadingIcon {
                         Icon(
-                            painter = painterResource(R.drawable.info_24px),
+                            painter = painterResource(R.drawable.info_fill_24px),
                             contentDescription = null,
                             modifier = Modifier.size(32.dp),
                             tint = MaterialTheme.colorScheme.onSurface

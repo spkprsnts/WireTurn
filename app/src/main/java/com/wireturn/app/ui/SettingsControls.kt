@@ -139,6 +139,8 @@ fun SliderRow(
     isModified: Boolean = false,
     // Off: shown, not changed - neither the slider nor the value's edit dialog take input.
     enabled: Boolean = true,
+    // Details behind an "i" before the value, so supportingText can stay a line.
+    helpText: String? = null,
     valueDisplay: @Composable (Float) -> Unit = {
         Text(
             text = it.roundToInt().toString(),
@@ -199,6 +201,10 @@ fun SliderRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             RowLabel(text = label, isModified = isModified, modifier = Modifier.weight(1f))
+            if (helpText != null) {
+                HelpButton(title = label, text = helpText)
+                Spacer(Modifier.width(8.dp))
+            }
             Surface(
                 onClick = {
                     HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -247,11 +253,13 @@ fun LabeledButtonGroup(
     supportingText: String? = null,
     isModified: Boolean = false,
     onHelpClick: (() -> Unit)? = null,
+    // Details behind an "i" next to the label, so supportingText can stay a line or two.
+    helpText: String? = null,
     content: ButtonGroupScope.() -> Unit
 ) {
     val context = LocalContext.current
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!label.isNullOrBlank() || onHelpClick != null) {
+        if (!label.isNullOrBlank() || onHelpClick != null || helpText != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
@@ -265,21 +273,10 @@ fun LabeledButtonGroup(
                     )
                 }
 
-                if (onHelpClick != null) {
-                    IconButton(
-                        onClick = {
-                            HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                            onHelpClick()
-                        },
-                        modifier = Modifier.size(24.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.info_24px),
-                            contentDescription = stringResource(R.string.cd_help),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                if (helpText != null) {
+                    HelpButton(title = label.orEmpty(), text = helpText)
+                } else if (onHelpClick != null) {
+                    HelpIconButton(onClick = onHelpClick)
                 }
             }
         }
@@ -392,7 +389,9 @@ fun SwitchRow(
     isSplit: Boolean = false,
     labelMarquee: Boolean = false,
     labelPrefix: String? = null,
-    supportingSingleLine: Boolean = false
+    supportingSingleLine: Boolean = false,
+    // Details behind an "i" before the switch, so supportingText can stay a line or two.
+    helpText: String? = null
 ) {
     // In a locked item: no input - its LabelGroup shows why (see LocalSectionLock).
     val enabled = enabled && LocalSectionLock.current == null
@@ -470,9 +469,17 @@ fun SwitchRow(
                     isModified = isModified,
                     labelMarquee = labelMarquee,
                     labelPrefix = labelPrefix,
+                    // A long setting name wraps rather than losing its end; a scrolling one
+                    // (marquee) stays on its line.
+                    labelMaxLines = if (labelMarquee) 1 else 2,
                     supportingSingleLine = supportingSingleLine
                 )
             }
+        }
+
+        if (helpText != null) {
+            Spacer(Modifier.width(8.dp))
+            HelpButton(title = label, text = helpText)
         }
 
         if (onRowClick != null || isSplit) {
@@ -526,6 +533,8 @@ fun TextFieldRow(
     trailingIcon: @Composable (() -> Unit)? = null,
     isModified: Boolean = false,
     onHelpClick: (() -> Unit)? = null,
+    // Details behind an "i" next to the label, so supportingText can stay a line or two.
+    helpText: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     // Filters or rewrites input (digits only, max length, trim). It has to live here rather than
     // in onValueChange: the field keeps its own text, see rememberSyncedTextFieldState.
@@ -579,21 +588,10 @@ fun TextFieldRow(
                 modifier = Modifier.weight(1f, fill = false)
             )
 
-            if (onHelpClick != null) {
-                IconButton(
-                    onClick = {
-                        HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                        onHelpClick()
-                    },
-                    modifier = Modifier.size(24.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.info_24px),
-                        contentDescription = stringResource(R.string.cd_help),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+            if (helpText != null) {
+                HelpButton(title = label, text = helpText)
+            } else if (onHelpClick != null) {
+                HelpIconButton(onClick = onHelpClick)
             }
         }
         // The text lines up with the label and supporting text above and below it: no side
@@ -715,7 +713,9 @@ fun TextValueItem(
     inputTransformation: InputTransformation? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     // Shown, not editable, and why (SectionItem's lockedBy).
-    lockedBy: String? = null
+    lockedBy: String? = null,
+    // Details behind an "i" at the row's end, so supportingText can stay a line or two.
+    helpText: String? = null
 ) {
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -727,13 +727,19 @@ fun TextValueItem(
             editing = true
         }
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            RowLabel(text = label)
-            Spacer(Modifier.height(2.dp))
-            SupportingText(value.ifBlank { placeholder })
-            (LocalSectionLock.current ?: supportingText)?.takeIf { it.isNotEmpty() }?.let {
-                Spacer(Modifier.height(4.dp))
-                SupportingText(it)
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                RowLabel(text = label)
+                Spacer(Modifier.height(LabelGroupDefaults.SupportingGap))
+                SupportingText(value.ifBlank { placeholder })
+                (LocalSectionLock.current ?: supportingText)?.takeIf { it.isNotEmpty() }?.let {
+                    Spacer(Modifier.height(4.dp))
+                    SupportingText(it)
+                }
+            }
+            if (helpText != null) {
+                Spacer(Modifier.width(8.dp))
+                HelpButton(title = label, text = helpText)
             }
         }
     }
@@ -782,4 +788,44 @@ fun TextValueItem(
             }
         }
     )
+}
+
+/**
+ * The "i" next to a row's label: [text] - what the row's one- or two-line description leaves out -
+ * in a dialog titled [title]. A control of its own inside a clickable row, so tapping it
+ * doesn't toggle or open the row.
+ */
+@Composable
+fun HelpButton(title: String, text: String, modifier: Modifier = Modifier) {
+    var shown by rememberSaveable { mutableStateOf(false) }
+    HelpIconButton(onClick = { shown = true }, modifier = modifier)
+    if (shown) {
+        AlertDialog(
+            onDismissRequest = { shown = false },
+            title = { Text(title) },
+            text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                TextButton(onClick = { shown = false }) { Text(stringResource(R.string.btn_close)) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun HelpIconButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    IconButton(
+        onClick = {
+            HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+            onClick()
+        },
+        modifier = modifier.size(24.dp)
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.info_24px),
+            contentDescription = stringResource(R.string.cd_help),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp)
+        )
+    }
 }

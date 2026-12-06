@@ -64,6 +64,7 @@ import com.wireturn.app.ui.AppDropdownMenu
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ItemPosition
+import com.wireturn.app.ui.LabelGroupDefaults
 import com.wireturn.app.ui.LabeledButtonGroup
 import com.wireturn.app.ui.QrCodeDialog
 import com.wireturn.app.ui.RowLabel
@@ -405,6 +406,7 @@ fun FreeTurnConfigScreen(
                         TextFieldRow(
                             label = stringResource(R.string.freeturn_links_label),
                             supportingText = stringResource(R.string.freeturn_links_desc),
+                            helpText = stringResource(R.string.freeturn_links_help),
                             value = config.links.redact(isPrivacyActive),
                             onValueChange = {
                                 if (!isPrivacyActive) config = config.copy(links = it)
@@ -462,6 +464,7 @@ fun FreeTurnConfigScreen(
                         SliderRow(
                             label = stringResource(R.string.freeturn_spc_label),
                             supportingText = stringResource(R.string.freeturn_spc_desc),
+                            helpText = stringResource(R.string.freeturn_spc_help),
                             value = config.streamsPerCred.toFloat(),
                             onValueChange = {
                                 config = config.copy(streamsPerCred = it.roundToInt())
@@ -475,6 +478,7 @@ fun FreeTurnConfigScreen(
                         LabeledButtonGroup(
                             label = stringResource(R.string.freeturn_platform_label),
                             supportingText = stringResource(R.string.freeturn_platform_desc),
+                            helpText = stringResource(R.string.freeturn_platform_help),
                             isModified = isEditMode && config.platform != initialConfig.platform
                         ) {
                             val options = listOf("desktop", "mobile")
@@ -676,7 +680,7 @@ fun FreeTurnConfigScreen(
                                 text = stringResource(R.string.freeturn_obf_profile_label),
                                 isModified = isEditMode && config.obfProfile != initialConfig.obfProfile
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(LabelGroupDefaults.SupportingGap))
                             SupportingText(text = config.obfProfile)
                         }
                     }
@@ -711,6 +715,7 @@ fun FreeTurnConfigScreen(
                     LabeledButtonGroup(
                         label = stringResource(R.string.freeturn_dns_mode_label),
                         supportingText = stringResource(R.string.freeturn_dns_mode_desc),
+                        helpText = stringResource(R.string.freeturn_dns_mode_help),
                         isModified = isEditMode && config.dnsMode != initialConfig.dnsMode
                     ) {
                         val options = listOf("auto", "plain", "doh")

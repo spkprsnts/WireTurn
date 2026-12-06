@@ -81,6 +81,7 @@ import com.wireturn.app.ui.CompactItem
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ItemPosition
 import com.wireturn.app.ui.LabelGroup
+import com.wireturn.app.ui.LabelGroupDefaults
 import com.wireturn.app.ui.RowLabel
 import com.wireturn.app.ui.SectionGroup
 import com.wireturn.app.ui.SectionItem
@@ -135,7 +136,7 @@ internal fun ColumnScope.PermissionsBanner(
                         }
                         Column {
                             RowLabel(stringResource(R.string.permissions_title))
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(LabelGroupDefaults.SupportingGap))
                             SupportingText(
                                 stringResource(R.string.permissions_desc),
                                 color = MaterialTheme.colorScheme.onErrorContainer
@@ -165,7 +166,7 @@ internal fun ColumnScope.PermissionsBanner(
                                     modifier = Modifier.height(32.dp)
                                 ) {
                                     Icon(
-                                        painterResource(R.drawable.info_24px),
+                                        painterResource(R.drawable.info_fill_24px),
                                         null,
                                         Modifier.size(16.dp)
                                     )

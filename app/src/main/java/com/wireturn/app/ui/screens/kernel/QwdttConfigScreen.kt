@@ -373,7 +373,13 @@ fun QwdttConfigScreen(
                     )
                     LabeledButtonGroup(
                         label = stringResource(R.string.qwdtt_vk_mode_label),
-                        supportingText = stringResource(R.string.qwdtt_vk_mode_desc),
+                        supportingText = stringResource(
+                            when (config.vkMode()) {
+                                VkMode.TEAMS -> R.string.qwdtt_vk_mode_teams_desc
+                                VkMode.ANONYMOUS -> R.string.qwdtt_vk_mode_anonymous_desc
+                                VkMode.ACCOUNT -> R.string.qwdtt_vk_mode_account_desc
+                            }
+                        ),
                         isModified = isEditMode && config.vkMode() != initialConfig.vkMode()
                     ) {
                         val options = VkMode.entries
@@ -558,7 +564,8 @@ fun QwdttConfigScreen(
                         value = config.goDns,
                         onValueChange = { config = config.copy(goDns = it) },
                         isModified = isEditMode && config.goDns != initialConfig.goDns,
-                        supportingText = stringResource(R.string.qwdtt_go_dns_desc)
+                        supportingText = stringResource(R.string.qwdtt_go_dns_desc),
+                        helpText = stringResource(R.string.qwdtt_go_dns_help)
                     )
                 }
                 SectionItem(position = ItemPosition.Bottom) {

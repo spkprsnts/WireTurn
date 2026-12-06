@@ -76,6 +76,7 @@ import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.IconTextButton
 import com.wireturn.app.ui.ItemPosition
+import com.wireturn.app.ui.LabelGroupDefaults
 import com.wireturn.app.ui.LabeledButtonGroup
 import com.wireturn.app.ui.LargeLeadingIcon
 import com.wireturn.app.ui.ModifiedIndicator
@@ -486,7 +487,7 @@ fun TurnableConfigScreen(
                                 isModified = isEditMode && config.platformId != initialConfig.platformId
                             )
                             val currentLabel = config.platformDisplayName
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(LabelGroupDefaults.SupportingGap))
                             SupportingText(
                                 text = currentLabel,
                                 color = if (config.platformId.isBlank()) MaterialTheme.colorScheme.error else Color.Unspecified
@@ -517,6 +518,7 @@ fun TurnableConfigScreen(
                     SwitchRow(
                         label = stringResource(R.string.turnable_mask_label),
                         supportingText = stringResource(R.string.turnable_mask_desc),
+                        helpText = stringResource(R.string.turnable_mask_help),
                         checked = config.mask != "off",
                         // On is the binary's default - left out of the link rather than spelled out.
                         onCheckedChange = { config = config.copy(mask = if (it) null else "off") },

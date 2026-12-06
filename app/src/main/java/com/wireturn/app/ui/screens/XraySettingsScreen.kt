@@ -498,6 +498,7 @@ fun XraySettingsScreen(
                     SwitchRow(
                         label = stringResource(R.string.xray_settings_fakedns_label),
                         supportingText = stringResource(R.string.xray_settings_fakedns_desc),
+                        helpText = stringResource(R.string.xray_settings_fakedns_help),
                         checked = shown.fakeDns,
                         onCheckedChange = { fakeDns = it },
                         isModified = fakeDns != initialXraySettings.fakeDns
@@ -662,6 +663,7 @@ fun XraySettingsScreen(
                         onValueChange = { if (!privacyMode) routeDirect = it },
                         placeholder = stringResource(R.string.xray_settings_route_direct_placeholder),
                         supportingText = stringResource(R.string.xray_settings_route_direct_desc),
+                        helpText = stringResource(R.string.xray_settings_route_help),
                         readOnly = privacyMode,
                         isModified = routeDirect != initialXraySettings.routeDirect,
                         privacyMode = privacyMode,
@@ -678,6 +680,7 @@ fun XraySettingsScreen(
                         onValueChange = { if (!privacyMode) routeBlock = it },
                         placeholder = stringResource(R.string.xray_settings_route_block_placeholder),
                         supportingText = stringResource(R.string.xray_settings_route_block_desc),
+                        helpText = stringResource(R.string.xray_settings_route_help),
                         readOnly = privacyMode,
                         isModified = routeBlock != initialXraySettings.routeBlock,
                         privacyMode = privacyMode,
@@ -723,6 +726,7 @@ fun XraySettingsScreen(
                     SwitchRow(
                         label = stringResource(R.string.xray_settings_byedpi_label),
                         supportingText = stringResource(R.string.xray_settings_byedpi_desc),
+                        helpText = stringResource(R.string.xray_settings_byedpi_help),
                         checked = shown.dpiBypass,
                         onCheckedChange = { dpiBypass = it },
                         isModified = dpiBypass != initialXraySettings.dpiBypass
@@ -738,6 +742,7 @@ fun XraySettingsScreen(
                                 onValueChange = { dpiBypassRoute = it },
                                 placeholder = stringResource(R.string.xray_settings_byedpi_route_placeholder),
                                 supportingText = stringResource(R.string.xray_settings_byedpi_route_desc),
+                                helpText = stringResource(R.string.xray_settings_byedpi_route_help),
                                 isModified = dpiBypassRoute != initialXraySettings.dpiBypassRoute,
                                 singleLine = false,
                                 minLines = 1,
@@ -751,6 +756,7 @@ fun XraySettingsScreen(
                                 onValueChange = { dpiBypassArgs = it },
                                 placeholder = ByeDpi.DEFAULT_ARGS,
                                 supportingText = stringResource(R.string.xray_settings_byedpi_args_desc),
+                                helpText = stringResource(R.string.xray_settings_byedpi_args_help),
                                 isModified = dpiBypassArgs != initialXraySettings.dpiBypassArgs,
                                 singleLine = false,
                                 minLines = 1,

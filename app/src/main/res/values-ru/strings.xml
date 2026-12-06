@@ -147,7 +147,8 @@
     <string name="encryption_label">Режим шифрования</string>
     <string name="encryption_desc">Область применения шифрования</string>
     <string name="turnable_mask_label">Маскировка</string>
-    <string name="turnable_mask_desc">Внешнее шифрование DTLS/SRTP заменяется лёгкой маскировкой — так быстрее, трафик внутри и так зашифрован. Если сервер её не поддерживает, внешний слой шифруется полностью</string>
+    <string name="turnable_mask_desc">Лёгкая маскировка вместо внешнего шифрования DTLS/SRTP — быстрее</string>
+    <string name="turnable_mask_help">Трафик внутри и так зашифрован. Если сервер маскировку не поддерживает, внешний слой шифруется полностью</string>
     <string name="pub_key_label">Публичный ключ</string>
     <string name="pub_key_desc">Ключ для защищенного соединения с сервером</string>
     <string name="peers_label">Параллельные соединения</string>
@@ -165,13 +166,14 @@
     <string name="openflux_mailru_settings_title">Mail.ru Документы</string>
     <string name="openflux_boards_settings_title">Яндекс Доски</string>
     <string name="openflux_url_label">URL документа</string>
-    <string name="openflux_url_desc">URL документа Яндекс.Документов, общий с exit-node. Можно несколько через запятую — каналы сложатся, на ноде нужны те же</string>
-    <string name="openflux_mailru_url_desc">URL публичного документа Mail.ru Документов, общий с exit-node. Можно несколько через запятую — каналы сложатся, на ноде нужны те же</string>
+    <string name="openflux_url_desc">URL документа Яндекс.Документов, общий с exit-node</string>
+    <string name="openflux_url_help">Можно несколько через запятую — каналы сложатся в один. На exit-node нужны те же</string>
+    <string name="openflux_mailru_url_desc">URL публичного документа Mail.ru Документов, общий с exit-node</string>
     <string name="openflux_mailru_stream_url_desc">URL публичного документа Mail.ru Документов, общий с PHP-нодой</string>
-    <string name="openflux_boards_url_desc">Ссылка на доску Яндекс Досок (с ?hash=), общая с exit-node. Можно несколько через запятую — каналы сложатся, на ноде нужны те же</string>
+    <string name="openflux_boards_url_desc">Ссылка на доску Яндекс Досок (с ?hash=), общая с exit-node</string>
     <string name="openflux_telemost_settings_title">Яндекс Телемост</string>
     <string name="openflux_telemost_url_label">Ссылка на конференцию</string>
-    <string name="openflux_telemost_url_desc">Ссылка на конференцию Телемоста, общая с exit-node. Можно несколько через запятую — каналы сложатся, на ноде нужны те же</string>
+    <string name="openflux_telemost_url_desc">Ссылка на конференцию Телемоста, общая с exit-node</string>
     <string name="openflux_mtslink_settings_title">МТС Линк</string>
     <string name="openflux_bitrix_settings_title">Битрикс24</string>
     <string name="openflux_board_url_label">Ссылка на доску</string>
@@ -189,7 +191,8 @@
     <string name="openflux_cups_room_label">Комната</string>
     <string name="openflux_cups_room_desc">Ссылка на комнату cups.online со страницы PHP-ноды (?room=)</string>
     <string name="openflux_stream_mode_label">Без сервера</string>
-    <string name="openflux_stream_mode_desc">Выход — PHP-нода на обычном веб-хостинге вместо VDS. Только TCP на портах 80 и 443, без общего секрета: защищает лишь TLS самих приложений, хостинг видит, куда идут соединения</string>
+    <string name="openflux_stream_mode_desc">Выход — PHP-нода на обычном веб-хостинге вместо VDS</string>
+    <string name="openflux_stream_mode_help">Только TCP на портах 80 и 443, без общего секрета: трафик защищает лишь TLS самих приложений, а хостинг видит, куда идут соединения</string>
     <string name="openflux_max_token_label">MAX-токен</string>
     <string name="openflux_max_token_desc">Токен авторизации вашего аккаунта MAX</string>
     <string name="openflux_max_uid_label">MAX ID пользователя</string>
@@ -197,15 +200,18 @@
     <string name="openflux_advanced_settings_title">Дополнительно</string>
     <string name="openflux_encryption_settings_title">Шифрование</string>
     <string name="openflux_legacy_codec_label">Legacy-кодек</string>
-    <string name="openflux_legacy_codec_desc">Использовать старый покадровый кодек вместо кодека с батчингом по умолчанию — нужно только если exit-node ещё не обновлён. Обе стороны должны совпадать.</string>
+    <string name="openflux_legacy_codec_desc">Только если exit-node ещё не обновлён. Обе стороны должны совпадать</string>
+    <string name="openflux_legacy_codec_help">Старый покадровый кодек вместо кодека с батчингом, который используется по умолчанию</string>
     <string name="openflux_encryption_key_label">Общий секрет</string>
-    <string name="openflux_encryption_key_desc">Опциональное шифрование AES-256-GCM поверх транспорта - на обоих концах должен быть одинаковый секрет (от 16 символов).</string>
+    <string name="openflux_encryption_key_desc">Необязательно: AES-256-GCM поверх транспорта. Секрет от 16 символов, как на ноде</string>
     <string name="openflux_session_context_label">Контекст шифрования</string>
-    <string name="openflux_session_context_desc">Пусто — адрес документа, а для cups.online, Авито и MAX — http://#. Должен совпадать с контекстом ноды</string>
+    <string name="openflux_session_context_desc">Должен совпадать с контекстом ноды</string>
+    <string name="openflux_session_context_help">Пусто — адрес документа, а для cups.online, Авито и MAX — http://#</string>
     <string name="olcrtc_id_label">ID комнаты</string>
     <string name="olcrtc_key_label">Ключ авторизации</string>
     <string name="olcrtc_dns_label">DNS-сервер</string>
-    <string name="olcrtc_dns_desc">Используется для резолвинга сигнального провайдера до поднятия туннеля — сервер должен быть доступен при ограничениях по белым спискам. Оставьте пустым, чтобы использовать общий DNS-сервер (Параметры подключения).</string>
+    <string name="olcrtc_dns_desc">Для сигнального сервера до поднятия туннеля. Пусто — общий DNS</string>
+    <string name="olcrtc_dns_help">Находит сигнального провайдера до поднятия туннеля, поэтому сервер должен быть доступен при белых списках. Пусто — общий DNS-сервер из «Параметров подключения»</string>
     <string name="olcrtc_carrier_label">Платформа</string>
     <string name="turnable_carrier_label">Платформа</string>
     <string name="olcrtc_transport_label">Транспорт</string>
@@ -245,9 +251,10 @@
     <string name="webdav_preset_throttled_desc">Загрузка идёт секунды и растёт с размером: чанков больше, но мельче</string>
     <string name="webdav_preset_own_server">Свой сервер</string>
     <string name="webdav_preset_own_server_desc">Без лимитов: опрос чаще, задержка меньше</string>
-    <string name="webdav_user_agent_desc">Для хранилищ, которые ограничивают по нему. С небраузерным, например rclone, выключите отпечаток TLS Chrome</string>
+    <string name="webdav_user_agent_desc">Для хранилищ, которые ограничивают по нему</string>
+    <string name="webdav_user_agent_help">С небраузерным User-Agent, например rclone, выключите отпечаток TLS Chrome</string>
     <string name="webdav_dns_label">DNS-сервер</string>
-    <string name="webdav_dns_desc">Определяет только адрес сервера WebDAV — на туннелируемый трафик не влияет. Оставьте пустым, чтобы использовать системный резолвер.</string>
+    <string name="webdav_dns_desc">Только для адреса сервера WebDAV. Пусто — системный резолвер</string>
     <string name="webdav_backends_title">Дополнительные бэкенды</string>
     <string name="webdav_backends_desc">Новые сессии распределяются по всем бэкендам по очереди; недоступность одного не блокирует остальные</string>
     <string name="webdav_backend_add">Добавить бэкенд</string>
@@ -269,8 +276,9 @@
     <string name="olcrtc_video_tile_module">Tile Module</string>
     <string name="olcrtc_video_tile_rs">Tile RS</string>
     <string name="freeturn_links_label">ID звонков</string>
-    <string name="freeturn_links_desc">VK: Звонки «https://vk.com/call/join/[ID]». VK WorkSpace: ссылка «https://calls.myteam.mail.ru/join/[код]» целиком, вход в ВК не нужен. Можно указать несколько через запятую, но не вперемешку.</string>
-    <string name="freeturn_vk_signin_desc">FreeTurn входит в звонки через аккаунт ВК, общий для всех профилей. Аккаунт могут забанить — лучше взять запасной</string>
+    <string name="freeturn_links_desc">Ссылки на звонки VK или VK WorkSpace</string>
+    <string name="freeturn_links_help">VK: «https://vk.com/call/join/[ID]». VK WorkSpace: ссылка «https://calls.myteam.mail.ru/join/[код]» целиком, вход в ВК не нужен. Можно указать несколько через запятую, но не вперемешку</string>
+    <string name="freeturn_vk_signin_desc">Общий для всех профилей. Аккаунт могут забанить — лучше взять запасной</string>
     <string name="freeturn_sub_label">URL подписки</string>
     <string name="freeturn_sub_desc">Ссылка для авто-обновления серверов</string>
     <string name="freeturn_peer_label">Адрес сервера</string>
@@ -278,20 +286,23 @@
     <string name="freeturn_n_label">Параллельные соединения</string>
     <string name="freeturn_n_desc">Чем больше значение, тем выше потенциальная скорость</string>
     <string name="freeturn_spc_label">Соединений на VK-персону</string>
-    <string name="freeturn_spc_desc">Сколько параллельных соединений используют одну VK-авторизацию, прежде чем запросится новая. Меньше авторизаций — ниже риск капчи/бана, но все соединения на ней просядут разом</string>
+    <string name="freeturn_spc_desc">Сколько соединений делят одну авторизацию VK</string>
+    <string name="freeturn_spc_help">Сверх этого запрашивается новая авторизация. Меньше авторизаций — ниже риск капчи и бана, но все соединения на одной авторизации просядут разом</string>
     <string name="freeturn_obf_profile_label">Профиль обфускации</string>
     <string name="freeturn_obf_key_label">Ключ обфускации (hex)</string>
     <string name="freeturn_obf_key_desc">32 байта hex (64 символа)</string>
     <string name="freeturn_dns_mode_label">Режим DNS</string>
-    <string name="freeturn_dns_mode_desc">Резолвер для собственных запросов авторизации VK клиента до поднятия туннеля — не маршрутизация вашего трафика. Auto сначала пробует UDP, при отказе переключается на DoH</string>
+    <string name="freeturn_dns_mode_desc">Для запросов к VK до поднятия туннеля</string>
+    <string name="freeturn_dns_mode_help">Резолвер для собственных запросов авторизации VK до поднятия туннеля — на маршрутизацию вашего трафика не влияет. AUTO сначала пробует UDP, при отказе переключается на DoH</string>
     <string name="freeturn_dns_servers_label">DNS-серверы</string>
-    <string name="freeturn_dns_servers_desc">Свои UDP-резолверы для этого запроса, через запятую — нужны, если оператор блокирует сторонний DNS/DoH</string>
+    <string name="freeturn_dns_servers_desc">Свои UDP-резолверы, если оператор блокирует сторонний DNS</string>
     <string name="freeturn_client_id_label">ID клиента</string>
     <string name="freeturn_client_id_desc">Уникальный ID для allowlist сервера</string>
     <string name="freeturn_obf_timing_label">Задержка обфускации</string>
     <string name="freeturn_obf_timing_desc">Межпакетная задержка для RTP-мимикрии (напр. 20ms); 0=выкл</string>
     <string name="freeturn_platform_label">Платформа</string>
-    <string name="freeturn_platform_desc">Класс устройства, под который маскируется VK-персона при авторизации (UA, TLS-отпечаток, client hints). На сам туннель не влияет</string>
+    <string name="freeturn_platform_desc">Под какое устройство маскироваться при входе в VK. На туннель не влияет</string>
+    <string name="freeturn_platform_help">Меняет User-Agent, TLS-отпечаток и client hints запросов авторизации</string>
     <string name="freeturn_transport_label">Транспорт до TURN-relay</string>
     <string name="freeturn_transport_desc">TCP/TLS совместимее; UDP может быть быстрее, но чаще режется DPI</string>
     <string name="freeturn_mode_label">Режим туннеля</string>
@@ -327,7 +338,9 @@
     <string name="qwdtt_account_per_hash_desc">ВК даёт аккаунту до 10 на каждую ссылку; 8 оставляют запас на переподключения</string>
     <string name="qwdtt_vk_mode_label">Вход в звонки</string>
     <string name="qwdtt_vk_mode_anonymous">Анонимно</string>
-    <string name="qwdtt_vk_mode_desc">VK Teams не нужны ни аккаунт, ни ссылки на звонки. С аккаунтом приложение входит в звонки от вашего имени. Аккаунт могут забанить — лучше взять запасной</string>
+    <string name="qwdtt_vk_mode_teams_desc">Без аккаунта и ссылок на звонки</string>
+    <string name="qwdtt_vk_mode_anonymous_desc">По ссылкам на звонки, без аккаунта</string>
+    <string name="qwdtt_vk_mode_account_desc">От вашего имени. Аккаунт могут забанить — лучше запасной</string>
     <string name="qwdtt_teams_workers_desc">Каждые 9 — отдельный гость VK Teams</string>
     <string name="qwdtt_vk_signin">Войти в ВК</string>
     <string name="qwdtt_vk_signin_desc">Вход сохраняется в приложении и общий для всех профилей</string>
@@ -350,7 +363,8 @@
     <string name="csqtt_vk_mode_label">Звонки ВК</string>
     <string name="csqtt_vk_mode_hashes">ID звонков</string>
     <string name="csqtt_vk_mode_account">Аккаунт ВК</string>
-    <string name="csqtt_vk_mode_desc">С аккаунтом ядро само создаёт звонок и входит в него от вашего имени. Аккаунт могут забанить — лучше взять запасной</string>
+    <string name="csqtt_vk_mode_hashes_desc">По ID звонков, без аккаунта</string>
+    <string name="csqtt_vk_mode_account_desc">Ядро само создаёт звонок от вашего имени. Аккаунт могут забанить — лучше запасной</string>
     <string name="csqtt_vk_token_label">Токен ВК</string>
     <string name="csqtt_vk_token_get">Получить через вход в ВК</string>
     <string name="csqtt_vk_token_get_desc">Войдите в ВК и разрешите доступ — токен подставится в поле</string>
@@ -358,7 +372,8 @@
     <string name="csqtt_vk_token_desc">Можно вставить и весь адрес с access_token=</string>
     <string name="error_vk_token_invalid">ВК не принял токен — получите новый</string>
     <string name="csqtt_gooby_label">Gooby</string>
-    <string name="csqtt_gooby_desc">Экспериментальный обход DPI: при подключении дробит первые запросы TURN и TLS ClientHello на мелкие части. Попробуйте, если TCP/TLS блокируется</string>
+    <string name="csqtt_gooby_desc">Экспериментальный обход DPI. Попробуйте, если TCP/TLS блокируется</string>
+    <string name="csqtt_gooby_help">При подключении дробит первые запросы TURN и TLS ClientHello на мелкие части</string>
     <string name="csqtt_gooby_strategy_label">Стратегия Gooby</string>
     <string name="csqtt_gooby_strategy_desc">Мягкая дробит меньше и не снижает TTL; расширенная дробит сильнее всего</string>
     <string name="csqtt_gooby_strategy_current">Обычная</string>
@@ -368,11 +383,12 @@
     <string name="qwdtt_turn_tcp_label">Транспорт до TURN-relay</string>
     <string name="qwdtt_turn_tcp_desc">TCP совместимее с ограничительными сетями; UDP может быть быстрее</string>
     <string name="qwdtt_notls_label">Прямой режим (без DTLS)</string>
-    <string name="qwdtt_notls_desc">Включайте, только если сервер поднят с -listen-direct — иначе соединение не установится</string>
+    <string name="qwdtt_notls_desc">Только для сервера с -listen-direct, иначе не подключится</string>
     <string name="qwdtt_manual_captcha_label">Ручная капча</string>
-    <string name="qwdtt_manual_captcha_desc">Всегда решать капчу ВК во встроенном браузере, а не давать ядру сначала попробовать решить её самому</string>
+    <string name="qwdtt_manual_captcha_desc">Сразу открывать капчу ВК в браузере, без попытки решить её автоматически</string>
     <string name="qwdtt_go_dns_label">DNS-резолвер</string>
-    <string name="qwdtt_go_dns_desc">Резолвер для запросов к VK до поднятия туннеля: yandex, cloudflare, google, doh-yandex, doh-cloudflare, doh-google, operator (DNS текущей сети), custom:IP или doh:URL. Если он не отвечает, пробуется DNS текущей сети</string>
+    <string name="qwdtt_go_dns_desc">Для запросов к VK до поднятия туннеля</string>
+    <string name="qwdtt_go_dns_help">Варианты: yandex, cloudflare, google, doh-yandex, doh-cloudflare, doh-google, operator (DNS текущей сети), custom:IP или doh:URL. Если резолвер не отвечает, пробуется DNS текущей сети</string>
     <string name="qwdtt_device_id_label">ID устройства</string>
     <string name="qwdtt_device_id_placeholder">ID этого устройства</string>
     <string name="qwdtt_device_id_desc">Сервер привязывает пароль к ID устройств. Пусто — ID этого устройства</string>
@@ -454,11 +470,13 @@
     <string name="wait_for_network_title">Ожидание сети</string>
     <string name="wait_for_network_desc">При потере связи туннель будет ждать подключения к Wi-Fi или мобильной сети</string>
     <string name="restart_on_network_change_title">Перезапуск при смене сети</string>
-    <string name="restart_on_network_change_desc">Автоматически перезапускать туннель при смене сети: Wi-Fi ↔ мобильная, другая SIM, переподключение</string>
+    <string name="restart_on_network_change_desc">Перезапускать туннель при смене или переподключении сети</string>
     <string name="settings_eternal_watchdog_title">Вечный watchdog</string>
-    <string name="settings_eternal_watchdog_desc">Без лимита попыток перезапуска: туннель пытается запуститься, пока не получится, увеличивая паузу между попытками до максимального интервала. VPN всё это время остаётся поднятым</string>
+    <string name="settings_eternal_watchdog_desc">Перезапускать туннель без лимита попыток</string>
+    <string name="settings_eternal_watchdog_help">Туннель пытается запуститься, пока не получится, увеличивая паузу между попытками до максимального интервала. VPN всё это время остаётся поднятым</string>
     <string name="settings_eternal_watchdog_interval">Максимальный интервал (мин)</string>
-    <string name="settings_eternal_watchdog_interval_desc">Самая долгая пауза между попытками, от 1 до 1440 минут. Смена сети запускает следующую попытку сразу</string>
+    <string name="settings_eternal_watchdog_interval_desc">Самая долгая пауза между попытками, 1–1440 мин</string>
+    <string name="settings_eternal_watchdog_interval_help">Смена сети запускает следующую попытку сразу, не дожидаясь конца паузы</string>
 
     <string name="client_dns_label">DNS-сервер</string>
     <string name="client_dns_desc">Значение по умолчанию для профилей olcRTC, у которых не задан свой DNS-сервер.</string>
@@ -472,14 +490,16 @@
     <string name="go_internal_dns_desc">Принудительно использовать встроенный резолвер Go. Может помочь при проблемах с IPv6.</string>
 
     <string name="custom_certs_title">Встроенный набор сертификатов</string>
-    <string name="custom_certs_desc">Обеспечивает работу SSL на старых устройствах. Отключите, если хотите использовать сертификаты, установленные в систему Android.</string>
+    <string name="custom_certs_desc">Нужны для SSL на старых устройствах</string>
+    <string name="custom_certs_help">Встроенные сертификаты обеспечивают работу SSL на старых устройствах. Отключите, если хотите использовать только сертификаты, установленные в систему Android</string>
 
     <string name="network_settings_title">Сеть</string>
 
     <!-- Настройка Капчи -->
     <string name="captcha_settings_title">Капча</string>
     <string name="partial_captcha_alerts_title">Капча при работающем туннеле</string>
-    <string name="partial_captcha_alerts_desc">Карточка на главном экране и уведомление, когда капчу ждёт часть соединений. Без них она истечёт сама, а туннель продолжит работать на остальных</string>
+    <string name="partial_captcha_alerts_desc">Сообщать, когда капчу ждёт часть соединений</string>
+    <string name="partial_captcha_alerts_help">Карточка на главном экране и уведомление. Если капчу не решить, она истечёт сама, а туннель продолжит работать на остальных соединениях</string>
     <string name="captcha_style_mod_title">Стилизация WebView</string>
     <string name="captcha_style_mod_desc">Скрывает лишние элементы VK и адаптирует интерфейс под тему приложения</string>
     <string name="captcha_force_tint_title">Цветовая схема</string>
@@ -626,9 +646,10 @@
     <string name="error_openflux_mailru_forbidden">Mail.ru не открывает документ: войдите заново или включите редактирование по ссылке</string>
     <string name="openflux_mailru_signin_title">Вход в Mail.ru</string>
     <string name="openflux_mailru_sign_in">Войти в Mail.ru</string>
-    <string name="openflux_mailru_sign_in_desc">Mail.ru открывает документ только после входа. Войдите не тем аккаунтом, что на ноде: на одном аккаунте Mail.ru обрывает соединение. Один вход действует для всех профилей Mail.ru</string>
+    <string name="openflux_mailru_sign_in_desc">Войдите не тем аккаунтом, что на ноде. Для всех профилей Mail.ru</string>
+    <string name="openflux_mailru_sign_in_help">Mail.ru открывает документ только после входа. На одном аккаунте с нодой Mail.ru обрывает соединение. Один вход действует для всех профилей Mail.ru</string>
     <string name="openflux_mailru_signed_in">Вход выполнен</string>
-    <string name="openflux_mailru_signed_in_desc">Действует для всех профилей Mail.ru. Аккаунт должен отличаться от аккаунта ноды. Нажмите, чтобы выйти</string>
+    <string name="openflux_mailru_signed_in_desc">Для всех профилей Mail.ru. Нажмите, чтобы выйти</string>
     <string name="openflux_mailru_signin_done">Вход в Mail.ru выполнен</string>
     <string name="openflux_mailru_sign_out_title">Выйти из Mail.ru?</string>
     <string name="openflux_mailru_sign_out_desc">Профили Mail.ru перестанут открывать документ, пока вы снова не войдёте. Запущенный туннель это заметит при следующем запуске.</string>
@@ -705,7 +726,8 @@
     <string name="settings_auto_launch_url">URL для проверки</string>
     <string name="settings_auto_launch_interval">Интервал проверки (мин)</string>
     <string name="settings_intent_api_title">Управление из других приложений</string>
-    <string name="settings_intent_api_desc">Разрешить Tasker и другим приложениям запускать и останавливать туннель, включать и выключать VPN-режим. Когда включено, это может любое приложение на устройстве</string>
+    <string name="settings_intent_api_desc">Запуск и остановка туннеля и VPN, например из Tasker</string>
+    <string name="settings_intent_api_help">Приложения смогут запускать и останавливать туннель, включать и выключать VPN-режим. Разрешение получают все приложения на устройстве, а не только Tasker</string>
     <string name="diagnostics_settings_title">Диагностика</string>
     <string name="settings_ping_url">Адрес для пинга</string>
     <string name="settings_country_detection_title">Определение страны выхода</string>
@@ -722,7 +744,7 @@
     <string name="xray_uri_dual_route">Режим Dual-route</string>
     <string name="xray_uri_dual_route_settings_title">Настройки Dual Route</string>
     <string name="xray_uri_dual_route_short">Dual-route</string>
-    <string name="xray_uri_dual_route_desc">Предпочитать прямое подключение к серверу, используя локальный туннель только при ограничении прямого доступа</string>
+    <string name="xray_uri_dual_route_desc">Сначала напрямую к серверу, через локальный туннель — если прямой доступ ограничен</string>
     <string name="xray_uri_hc_interval">Интервал проверки (сек)</string>
     <string name="xray_uri_hc_destination">URL для проверки</string>
     <string name="xray_uri_hc_destination_desc">URL, который опрашивает балансировщик, чтобы выбрать рабочий маршрут</string>
@@ -730,7 +752,7 @@
     <string name="xray_uri_socks5_chain_hysteria2_unsupported">Не поддерживается для ссылок Hysteria2</string>
     <string name="xray_uri_mux">Mux concurrency</string>
     <string name="xray_from_profile">Из профиля Xray</string>
-    <string name="xray_uri_mux_desc">Включает мультиплексирование Mux. 0 — выключено, >0 — количество соединений. Несовместимо с XTLS Vision.</string>
+    <string name="xray_uri_mux_desc">0 — выключено, больше 0 — число соединений. Несовместимо с XTLS Vision</string>
     <string name="direct_route_active">Прямой маршрут</string>
 
     <!-- Предупреждения -->
@@ -759,9 +781,9 @@
     <string name="qr_force_static_label">Один QR-код</string>
     <string name="qr_force_static_hint">Для сканирования сторонними приложениями, которые не понимают многокадровый формат; может не сканироваться</string>
     <string name="settings_group_kernel_params">Параметры ядра</string>
-    <string name="default_vk_calls_title">ВК</string>
     <string name="default_vk_calls_label">ID звонков по умолчанию</string>
-    <string name="default_vk_calls_desc">Для профилей, где ID звонков не указаны. Несколько — через запятую: FreeTurn, qWDTT и CSQTT используют все, Turnable — первый. Подходят и ссылки «https://vk.com/call/join/[ID]»</string>
+    <string name="default_vk_calls_desc">Для профилей без своих ID звонков</string>
+    <string name="default_vk_calls_help">Несколько — через запятую: FreeTurn, qWDTT и CSQTT используют все, Turnable — первый. Подходят и ссылки «https://vk.com/call/join/[ID]»</string>
     <string name="default_vk_token_label">Токен ВК по умолчанию</string>
     <string name="default_vk_token_desc">Для профилей по токену без своего. Аккаунт могут забанить — лучше взять запасной</string>
     <string name="settings_group_kernel_socks5">SOCKS5-параметры ядра</string>
@@ -790,7 +812,8 @@
     <string name="xray_settings_dns_label">DNS-серверы</string>
     <string name="xray_settings_dns_desc">Через запятую, используются Xray для резолва доменов через туннель</string>
     <string name="xray_settings_fakedns_label">FakeDNS</string>
-    <string name="xray_settings_fakedns_desc">Отдавать синтетические IP и восстанавливать реальный домен снифингом — для приложений, резолвящих адрес до подключения</string>
+    <string name="xray_settings_fakedns_desc">Для приложений, которые резолвят адрес до подключения</string>
+    <string name="xray_settings_fakedns_help">Xray отдаёт синтетические IP и восстанавливает настоящий домен снифингом</string>
     <string name="xray_settings_group_routing">Маршрутизация</string>
     <string name="routing_presets_title">Пресеты</string>
     <string name="routing_presets_desc">Заполнит прямые маршруты. Чтобы применить, сохраните настройки</string>
@@ -827,23 +850,27 @@
     <string name="routing_preset_all_tunnel">Всё через туннель</string>
     <string name="routing_preset_all_tunnel_desc">Без прямых маршрутов</string>
     <string name="xray_settings_route_direct_label">В обход (напрямую)</string>
-    <string name="xray_settings_route_direct_desc">Через запятую: domain:example.com, CIDR, или категории geosite:/geoip: (нужны скачанные гео-ресурсы) — идут напрямую, минуя туннель</string>
+    <string name="xray_settings_route_direct_desc">Идут напрямую, минуя туннель. Через запятую</string>
+    <string name="xray_settings_route_help">Через запятую: domain:example.com, диапазон CIDR или категории geosite: и geoip: (нужны скачанные гео-ресурсы)</string>
     <string name="xray_settings_route_block_label">Блокировать</string>
-    <string name="xray_settings_route_block_desc">Через запятую: domain:example.com, CIDR, или категории geosite:/geoip: (нужны скачанные гео-ресурсы) — блокируются полностью</string>
+    <string name="xray_settings_route_block_desc">Блокируются полностью. Через запятую</string>
     <string name="xray_settings_group_dpi">Обход DPI</string>
     <string name="xray_settings_reload_on_network_change_label">Перезапуск при смене сети</string>
-    <string name="xray_settings_reload_on_network_change_desc">Перезапускать Xray при переключении Wi-Fi ↔ мобильная сеть, чтобы соединения с сервером не зависали на старой сети</string>
+    <string name="xray_settings_reload_on_network_change_desc">Перезапускать Xray при смене Wi-Fi и мобильной сети, чтобы соединения не зависали</string>
     <string name="xray_settings_fragment_label">Фрагментация TLS</string>
     <string name="xray_settings_fragment_desc">Дробить TLS-рукопожатие прямых подключений к серверу, чтобы DPI не видел домен</string>
-    <string name="xray_settings_byedpi_desc">Отправлять сайты ниже напрямую через ByeDPI вместо туннеля. Если прямой интернет недоступен (белые списки), они идут через туннель</string>
+    <string name="xray_settings_byedpi_desc">Сайты ниже идут напрямую через ByeDPI, а не через туннель</string>
+    <string name="xray_settings_byedpi_help">Если прямой интернет недоступен (белые списки), они идут через туннель</string>
     <string name="xray_settings_byedpi_route_label">Сайты</string>
-    <string name="xray_settings_byedpi_route_desc">geosite:имя, geoip:имя, домен или CIDR через запятую. Пусто — домены YouTube и Discord, гео-файлы не нужны</string>
+    <string name="xray_settings_byedpi_route_desc">Через запятую. Пусто — YouTube и Discord</string>
+    <string name="xray_settings_byedpi_route_help">geosite:имя, geoip:имя, домен или CIDR. Пусто — домены YouTube и Discord, гео-файлы не нужны</string>
     <string name="xray_settings_byedpi_route_placeholder">YouTube, Discord</string>
     <string name="xray_settings_byedpi_args_label">Стратегия</string>
-    <string name="xray_settings_byedpi_args_desc">Параметры ByeDPI, как в режиме командной строки ByeByeDPI. Подобрать стратегию под свою сеть можно в приложении ByeByeDPI (тест прокси). Адрес и порт здесь не указываются, порт задаётся ниже</string>
+    <string name="xray_settings_byedpi_args_desc">Как в режиме командной строки ByeByeDPI, без адреса и порта</string>
+    <string name="xray_settings_byedpi_args_help">Подобрать стратегию под свою сеть можно в приложении ByeByeDPI (тест прокси). Порт задаётся ниже</string>
     <string name="xray_settings_byedpi_port_label">Порт</string>
     <string name="xray_settings_byedpi_port_placeholder">Автоматически</string>
-    <string name="xray_settings_byedpi_port_desc">Необязательно: постоянный порт на 127.0.0.1 (1024–65535). Пусто — свободный при каждом запуске</string>
+    <string name="xray_settings_byedpi_port_desc">Постоянный порт 1024–65535. Пусто — свободный при каждом запуске</string>
     <string name="xray_settings_group_geo">Гео-ресурсы</string>
     <string name="xray_settings_group_ping_check">Проверка доступности</string>
     <string name="xray_settings_ping_concurrency_label">Серверов одновременно</string>
@@ -1000,6 +1027,6 @@
     <string name="vpn_settings_bypass_lan_label">Обход локальной сети</string>
     <string name="vpn_settings_bypass_lan_desc">Локальные адреса идут мимо VPN</string>
     <string name="vpn_settings_icmp_label">Ответы на ICMP</string>
-    <string name="vpn_settings_icmp_desc">Отвечать на ping локально, чтобы приложения, проверяющие связь через ICMP, не считали сеть недоступной</string>
+    <string name="vpn_settings_icmp_desc">Отвечать на ping локально, чтобы приложения не считали сеть недоступной</string>
     <string name="vpn_settings_apps_desc">Выбор приложений, работающих через VPN</string>
 </resources>

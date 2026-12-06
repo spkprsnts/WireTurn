@@ -566,6 +566,7 @@ fun WebdavConfigScreen(
                         onValueChange = { config = config.copy(userAgent = it) },
                         placeholder = "Chrome",
                         supportingText = stringResource(R.string.webdav_user_agent_desc),
+                        helpText = stringResource(R.string.webdav_user_agent_help),
                         isModified = isEditMode && config.userAgent != initialConfig.userAgent
                     )
                 }

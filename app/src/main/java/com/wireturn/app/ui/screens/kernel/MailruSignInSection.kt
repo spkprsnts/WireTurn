@@ -4,6 +4,8 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -20,9 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.wireturn.app.R
 import com.wireturn.app.data.kernel.MailruSignIn
 import com.wireturn.app.ui.HapticUtil
+import com.wireturn.app.ui.HelpButton
 import com.wireturn.app.ui.ItemPosition
 import com.wireturn.app.ui.LabelGroup
 import com.wireturn.app.ui.SectionGroup
@@ -68,6 +72,11 @@ fun MailruSignInSection(modifier: Modifier = Modifier) {
                     label = stringResource(if (signedIn) R.string.openflux_mailru_signed_in else R.string.openflux_mailru_sign_in),
                     supportingText = stringResource(if (signedIn) R.string.openflux_mailru_signed_in_desc else R.string.openflux_mailru_sign_in_desc),
                     modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                HelpButton(
+                    title = stringResource(R.string.openflux_mailru_signin_title),
+                    text = stringResource(R.string.openflux_mailru_sign_in_help)
                 )
             }
         }

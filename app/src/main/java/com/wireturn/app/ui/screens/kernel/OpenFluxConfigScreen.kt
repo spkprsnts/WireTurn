@@ -68,6 +68,7 @@ import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.ExpandableSection
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.ItemPosition
+import com.wireturn.app.ui.LabelGroupDefaults
 import com.wireturn.app.ui.LargeLeadingIcon
 import com.wireturn.app.ui.QrCodeDialog
 import com.wireturn.app.ui.RowLabel
@@ -360,7 +361,7 @@ fun OpenFluxConfigScreen(
                                 text = stringResource(R.string.openflux_platform_label),
                                 isModified = isEditMode && config.transport != initialConfig.transport
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(LabelGroupDefaults.SupportingGap))
                             SupportingText(config.platformDisplayName)
                         }
                     }
@@ -440,7 +441,12 @@ fun OpenFluxConfigScreen(
                                         "bitrix" -> R.string.openflux_bitrix_url_desc
                                         else -> R.string.openflux_url_desc
                                     }
-                                )
+                                ),
+                                // Several links add up into one channel - not room lists, single
+                                // boards, or the stream mode's one document.
+                                helpText = if (config.isStream || config.transport in
+                                    listOf("cupsonline", "avito", "mtslink", "bitrix")
+                                ) null else stringResource(R.string.openflux_url_help)
                             )
                         }
                         // The mode without a server - only the carriers a PHP exit has.
@@ -451,6 +457,7 @@ fun OpenFluxConfigScreen(
                                     checked = config.streamMode,
                                     onCheckedChange = { config = config.copy(streamMode = it) },
                                     supportingText = stringResource(R.string.openflux_stream_mode_desc),
+                                    helpText = stringResource(R.string.openflux_stream_mode_help),
                                     isModified = isEditMode && config.streamMode != initialConfig.streamMode
                                 )
                             }
@@ -517,6 +524,7 @@ fun OpenFluxConfigScreen(
                                 checked = config.legacyCodec,
                                 onCheckedChange = { config = config.copy(legacyCodec = it) },
                                 supportingText = stringResource(R.string.openflux_legacy_codec_desc),
+                                helpText = stringResource(R.string.openflux_legacy_codec_help),
                                 isModified = isEditMode && config.legacyCodec != initialConfig.legacyCodec
                             )
                         }
@@ -561,7 +569,8 @@ fun OpenFluxConfigScreen(
                                     isModified = isEditMode && config.sessionContext != initialConfig.sessionContext,
                                     privacyMode = isPrivacyActive,
                                     placeholder = config.derivedContext.redact(isPrivacyActive),
-                                    supportingText = stringResource(R.string.openflux_session_context_desc)
+                                    supportingText = stringResource(R.string.openflux_session_context_desc),
+                                    helpText = stringResource(R.string.openflux_session_context_help)
                                 )
                             }
                         }

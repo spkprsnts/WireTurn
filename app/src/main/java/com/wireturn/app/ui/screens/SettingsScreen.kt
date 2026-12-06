@@ -69,6 +69,7 @@ import com.wireturn.app.ui.ExpandableSection
 import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.IconTextButton
 import com.wireturn.app.ui.ItemPosition
+import com.wireturn.app.ui.LabelGroupDefaults
 import com.wireturn.app.ui.LabeledButtonGroup
 import com.wireturn.app.ui.RowLabel
 import com.wireturn.app.ui.SectionGroup
@@ -357,6 +358,7 @@ fun SettingsScreen(
                     SwitchRow(
                         label = stringResource(R.string.settings_eternal_watchdog_title),
                         supportingText = stringResource(R.string.settings_eternal_watchdog_desc),
+                        helpText = stringResource(R.string.settings_eternal_watchdog_help),
                         checked = eternalShown,
                         onCheckedChange = {
                             viewModel.updateWatchdogSettings(
@@ -382,6 +384,7 @@ fun SettingsScreen(
                             position = ItemPosition.Bottom,
                             lockedBy = watchdogIntervalLock,
                             supportingText = stringResource(R.string.settings_eternal_watchdog_interval_desc),
+                            helpText = stringResource(R.string.settings_eternal_watchdog_interval_help),
                             isValid = {
                                 it.toIntOrNull() in
                                     WatchdogSettings.MIN_MAX_INTERVAL_MINUTES..WatchdogSettings.MAX_MAX_INTERVAL_MINUTES
@@ -470,6 +473,7 @@ fun SettingsScreen(
                     SwitchRow(
                         label = stringResource(R.string.settings_intent_api_title),
                         supportingText = stringResource(R.string.settings_intent_api_desc),
+                        helpText = stringResource(R.string.settings_intent_api_help),
                         checked = intentApiEnabled,
                         onCheckedChange = { viewModel.setIntentApiEnabled(it) }
                     )
@@ -510,7 +514,7 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         RowLabel(text = stringResource(R.string.settings_country_detection_title))
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(LabelGroupDefaults.SupportingGap))
                         SupportingText(
                             countryMethodLabels[countryDetectionMethod] ?: countryDetectionMethod
                         )
@@ -556,6 +560,7 @@ fun SettingsScreen(
                     SwitchRow(
                         label = stringResource(R.string.partial_captcha_alerts_title),
                         supportingText = stringResource(R.string.partial_captcha_alerts_desc),
+                        helpText = stringResource(R.string.partial_captcha_alerts_help),
                         checked = partialCaptchaAlerts,
                         onCheckedChange = { viewModel.setPartialCaptchaAlerts(it) }
                     )

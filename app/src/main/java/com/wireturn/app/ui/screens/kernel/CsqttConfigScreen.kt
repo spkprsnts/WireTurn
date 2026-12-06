@@ -345,7 +345,10 @@ fun CsqttConfigScreen(
                     val otherModeLabel = stringResource(R.string.csqtt_vk_mode_hashes)
                     LabeledButtonGroup(
                         label = stringResource(R.string.csqtt_vk_mode_label),
-                        supportingText = stringResource(R.string.csqtt_vk_mode_desc),
+                        supportingText = stringResource(
+                            if (config.vkAccount) R.string.csqtt_vk_mode_account_desc
+                            else R.string.csqtt_vk_mode_hashes_desc
+                        ),
                         isModified = isEditMode && config.vkAccount != initialConfig.vkAccount
                     ) {
                         val options = listOf(false, true)
@@ -479,6 +482,7 @@ fun CsqttConfigScreen(
                             SwitchRow(
                                 label = stringResource(R.string.csqtt_gooby_label),
                                 supportingText = stringResource(R.string.csqtt_gooby_desc),
+                                helpText = stringResource(R.string.csqtt_gooby_help),
                                 checked = config.gooby,
                                 onCheckedChange = { config = config.copy(gooby = it) },
                                 isModified = isEditMode && config.gooby != initialConfig.gooby

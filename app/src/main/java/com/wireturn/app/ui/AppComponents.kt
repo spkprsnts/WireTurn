@@ -120,7 +120,8 @@ fun ModifiedIndicator(isModified: Boolean, modifier: Modifier = Modifier) {
 fun SectionHeader(title: String, modifier: Modifier = Modifier, isModified: Boolean = false) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.padding(bottom = 12.dp, top = 8.dp)
+        // As far from the items above and below as the system Settings' category titles.
+        modifier = modifier.padding(bottom = 11.dp, top = 8.5.dp)
     ) {
         Text(
             text = title,
@@ -143,7 +144,9 @@ fun RowLabel(
     color: Color = Color.Unspecified,
     isModified: Boolean = false,
     marquee: Boolean = false,
-    prefix: String? = null
+    prefix: String? = null,
+    // Ignored with marquee, which scrolls one line.
+    maxLines: Int = 1
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -165,15 +168,20 @@ fun RowLabel(
             }
         }
         if (text.isNotEmpty()) {
+            // A wrapped label's lines sit closer than the style's 24sp (two 16sp lines that far
+            // apart read as two items), like LabelGroup's supporting text. A single line doesn't
+            // change: the line height above the first and below the last line is trimmed.
+            val wraps = !marquee && maxLines > 1
             VerticalAnimatedText(
                 text = text,
-                style = style,
+                style = if (wraps) style.copy(lineHeight = style.fontSize * 1.25f) else style,
                 color = color.takeOrElse { MaterialTheme.colorScheme.onSurface },
-                maxLines = 1,
+                maxLines = if (marquee) 1 else maxLines,
                 overflow = TextOverflow.Ellipsis,
                 // fill = false: only clamp to the leftover space (so marquee kicks in exactly
-                // when it stops fitting there) without force-stretching short text to fill it.
-                modifier = if (marquee) Modifier.weight(1f, fill = false) else Modifier,
+                // when it stops fitting there, and wrapped text leaves room for the modified
+                // dot) without force-stretching short text to fill it.
+                modifier = if (marquee || wraps) Modifier.weight(1f, fill = false) else Modifier,
                 textModifier = if (marquee) {
                     Modifier.basicMarquee(velocity = 20.dp, initialDelayMillis = 2_500)
                 } else {
@@ -272,7 +280,9 @@ fun SupportingText(
  * so the gap between the two lines stays consistent across the app either way.
  */
 object LabelGroupDefaults {
-    val SupportingGap = 2.5.dp
+    // With the system's Google Sans line boxes (theme/SystemFont.kt) this puts the label and
+    // supporting text baselines as far apart as the system Settings do.
+    val SupportingGap = 1.dp
 }
 
 /**
@@ -290,7 +300,8 @@ fun LabelGroup(
     supportingColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     labelMarquee: Boolean = false,
     labelPrefix: String? = null,
-    supportingSingleLine: Boolean = false
+    supportingSingleLine: Boolean = false,
+    labelMaxLines: Int = 1
 ) {
     // In a locked item: why, in place of the description (see LocalSectionLock).
     val supportingText = LocalSectionLock.current ?: supportingText
@@ -301,7 +312,8 @@ fun LabelGroup(
             style = labelStyle,
             color = labelColor,
             marquee = labelMarquee,
-            prefix = labelPrefix
+            prefix = labelPrefix,
+            maxLines = labelMaxLines
         )
         if (!supportingText.isNullOrBlank()) {
             Spacer(Modifier.height(LabelGroupDefaults.SupportingGap))
@@ -521,7 +533,8 @@ fun SectionItem(
     }
 }
 
-private val SectionItemPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+// Vertical: as far from the item's edges to the text as the system Settings' rows.
+private val SectionItemPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)
 
 @Composable
 fun MainSwitchItem(

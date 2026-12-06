@@ -100,7 +100,7 @@ fun UpdateBlock(
                             painter = painterResource(
                                 when (state) {
                                     is UpdateState.Error -> R.drawable.error_24px
-                                    is UpdateState.Available, is UpdateState.ReadyToInstall -> R.drawable.info_24px
+                                    is UpdateState.Available, is UpdateState.ReadyToInstall -> R.drawable.info_fill_24px
                                     else -> R.drawable.sync_24px
                                 }
                             ),
@@ -115,7 +115,7 @@ fun UpdateBlock(
 
             Column(modifier = Modifier.weight(1f)) {
                 RowLabel(text = titleText)
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(LabelGroupDefaults.SupportingGap))
                 SupportingText(
                     text = supportingText,
                     color = if (state is UpdateState.Error) MaterialTheme.colorScheme.error
