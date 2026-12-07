@@ -4,7 +4,6 @@ import com.google.gson.JsonParser
 import com.wireturn.app.R
 import com.wireturn.app.data.AppPreferences
 import com.wireturn.app.data.DeviceHwid
-import com.wireturn.app.data.ExpiryNotice
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.Profile
 import com.wireturn.app.data.ProviderNotices
@@ -340,7 +339,7 @@ class ProfileManager(
             while (true) {
                 kotlinx.coroutines.delay(60_000.milliseconds) // Check every minute
                 val now = System.currentTimeMillis()
-                notifyExpiringSubscriptions(now)
+                SubscriptionExpiryReminder.check(prefs.context, prefs, now)
                 val curId = currentProfileId.value
                 val curProfiles = profiles.value
 
@@ -391,26 +390,6 @@ class ProfileManager(
                     }
                 }
             }
-        }
-    }
-
-    // Happ's notification-subs-expire: once a day in a subscription's last 3, while the app runs
-    // (this loop's) - not after it has run out.
-    private fun notifyExpiringSubscriptions(now: Long) {
-        val day = 24L * 60 * 60 * 1000
-        subscriptions.value.forEach { sub ->
-            if (!sub.notifyExpiry || sub.expiresAt <= now || !ExpiryNotice.isDue(sub.expiresAt, now)) return@forEach
-            // A little short of a day, so it doesn't creep later by the minute each time.
-            if (now - sub.expiryNotifiedAt < day - 60 * 60 * 1000) return@forEach
-            val daysLeft = ((sub.expiresAt - now + day - 1) / day).toInt().coerceIn(1, 3)
-            val shown = com.wireturn.app.NotificationHelper.notifySubscriptionExpiring(
-                prefs.context, sub.id, sub.name, daysLeft
-            )
-            com.wireturn.app.AppLogsState.addLog(
-                "Subscription (${subscriptionLogLabel(sub.id, sub.url)}): expiry reminder " +
-                        if (shown) "shown" else "not shown - notifications are off"
-            )
-            if (shown) updateSubscription(sub.id) { it.copy(expiryNotifiedAt = now) }
         }
     }
 
