@@ -443,6 +443,10 @@ data class XraySettings(
     // Splits the TLS ClientHello of direct connections to the server (vless-client's
     // -fragment, see XrayService) so DPI can't read the SNI from a single packet.
     val fragment: Boolean = false,
+    // Its parts - see FragmentParams.
+    val fragmentPackets: String = FragmentParams.DEFAULT_PACKETS,
+    val fragmentLength: String = FragmentParams.DEFAULT_LENGTH,
+    val fragmentDelay: String = FragmentParams.DEFAULT_DELAY,
     // Which geoip.dat/geosite.dat variant is currently installed - see GeoAssetsManager.
     val geoVariant: String = "runetfreedom",
     // ByeDPI next to Xray (see ByeDpi, XrayService): dpiBypassRoute is sent straight out through
@@ -486,7 +490,13 @@ data class XraySettings(
             dpiBypassRoute = (dpiBypassRoute as Any?)?.toString()?.trim()
                 ?: com.wireturn.app.ByeDpi.DEFAULT_ROUTE,
             dpiBypassPort = (dpiBypassPort as Any?)?.toString()?.trim()
-                ?.takeIf { com.wireturn.app.ByeDpi.isValidPort(it) } ?: ""
+                ?.takeIf { com.wireturn.app.ByeDpi.isValidPort(it) } ?: "",
+            fragmentPackets = (fragmentPackets as Any?)?.toString()?.trim()?.lowercase()
+                ?.takeIf(FragmentParams::isValidPackets) ?: FragmentParams.DEFAULT_PACKETS,
+            fragmentLength = (fragmentLength as Any?)?.toString()?.trim()
+                ?.takeIf(FragmentParams::isValidLength) ?: FragmentParams.DEFAULT_LENGTH,
+            fragmentDelay = (fragmentDelay as Any?)?.toString()?.trim()
+                ?.takeIf(FragmentParams::isValidDelay) ?: FragmentParams.DEFAULT_DELAY
         )
 
         if (current.isProxyAuthEnabled && (current.proxyUser.isBlank() || current.proxyPass.isBlank())) {
@@ -504,6 +514,9 @@ data class XraySettings(
     }
 
     val connectableAddress: String get() = socksBindAddress.replace("0.0.0.0:", "127.0.0.1:")
+
+    /** vless-client's -fragment for [fragment]'s parts. */
+    val fragmentArg: String get() = FragmentParams.arg(fragmentPackets, fragmentLength, fragmentDelay)
 
     companion object {
         const val DEFAULT_SOCKS_BIND_ADDRESS = "127.0.0.1:1080"

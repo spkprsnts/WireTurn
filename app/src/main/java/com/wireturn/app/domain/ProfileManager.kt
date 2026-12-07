@@ -1064,7 +1064,7 @@ class ProfileManager(
                                 )
                             // App settings and the backup address (SubscriptionSettings): the body's
                             // "#key:" lines / "settings" object, the headers over them.
-                            val rawSettings = withRoutingFetched(
+                            val rawSettings = withLinkedSettingsFetched(
                                 SubscriptionSettings.rawFromJson(bundle.settings) +
                                         SubscriptionSettings.ALL_KEYS
                                             .mapNotNull { key ->
@@ -1217,20 +1217,47 @@ class ProfileManager(
     }
 
     // The refreshed subscription sets something the stored one didn't - see Subscription.settingsAsked.
-    // INCY's routing as a link to the profile: fetched with each refresh, so the rules follow the
-    // provider's edits - the last one fetched while the link doesn't answer, none before the first.
-    private fun withRoutingFetched(
+    // Settings sent as links to them - INCY's routing profile and per-app list: fetched with each
+    // refresh, so they follow the provider's edits - the last one fetched while the link doesn't
+    // answer, none before the first.
+    private fun withLinkedSettingsFetched(
         raw: Map<String, String>,
         stored: Subscription?,
         logLabel: String,
         userAgent: String
     ): Map<String, String> {
-        val key = SubscriptionSettings.ROUTING
-        val link = raw[key]?.let(RoutingProfile::linkOf) ?: return raw
-        RoutingProfileLoader.fetch(link, userAgent)?.let { return raw + (key to it) }
-        com.wireturn.app.AppLogsState.addLog("Subscription Warning ($logLabel): no routing profile at its link")
-        val last = stored?.managedSettings?.get(key)?.takeIf { RoutingProfile.parse(it) != null }
-        return if (last != null) raw + (key to last) else raw - key
+        var out = raw
+        fun resolve(key: String, link: String?, isValid: (String) -> Boolean, fetch: (String) -> String?) {
+            if (link == null) return
+            val fetched = fetch(link)
+            if (fetched != null) {
+                out = out + (key to fetched)
+                return
+            }
+            com.wireturn.app.AppLogsState.addLog("Subscription Warning ($logLabel): nothing usable at the $key link")
+            val last = stored?.managedSettings?.get(key)?.takeIf(isValid)
+            out = if (last != null) out + (key to last) else out - key
+        }
+        resolve(
+            SubscriptionSettings.ROUTING,
+            raw[SubscriptionSettings.ROUTING]?.let(RoutingProfile::linkOf),
+            isValid = { RoutingProfile.parse(it) != null }
+        ) { ProviderLinkLoader.fetchRoutingProfile(it, userAgent) }
+        resolve(
+            SubscriptionSettings.PER_APP_LIST,
+            httpsLinkOf(raw[SubscriptionSettings.PER_APP_LIST]),
+            isValid = { SubscriptionSettings.packagesOf(it) != null }
+        ) { link ->
+            ProviderLinkLoader.fetch(link, userAgent) { SubscriptionSettings.packagesOf(it) != null }
+                ?.let { SubscriptionSettings.packagesOf(it)?.joinToString(",") }
+        }
+        return out
+    }
+
+    // [value] when it's an HTTPS address - fetched without asking, so no cleartext.
+    private fun httpsLinkOf(value: String?): String? = value?.trim()?.takeIf { link ->
+        link.startsWith("https://", ignoreCase = true) && link.none { it.isWhitespace() } &&
+                runCatching { java.net.URI(link).host }.getOrNull() != null
     }
 
     private fun settingsGrew(existing: Subscription, managed: Map<String, String>?): Boolean =

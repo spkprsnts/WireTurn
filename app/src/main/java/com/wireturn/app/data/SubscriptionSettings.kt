@@ -22,10 +22,16 @@ data class ActiveSubscriptionSettings(
 data class SubscriptionSettings(
     val vpnEnabled: Boolean? = null,
     val perAppMode: PerAppMode? = null,
+    // INCY's per-app-proxy-enable: the per-app mode on or off, its kind left to [perAppMode].
+    val perAppEnabled: Boolean? = null,
     val perAppList: Set<String>? = null,
     val routing: RoutingProfile? = null,
     val routingEnabled: Boolean? = null,
     val fragment: Boolean? = null,
+    // Its parts (FragmentParams), each only when valid.
+    val fragmentPackets: String? = null,
+    val fragmentLength: String? = null,
+    val fragmentDelay: String? = null,
     val dpiBypass: Boolean? = null,
     val dpiBypassArgs: String? = null,
     val dpiBypassRoute: String? = null,
@@ -50,9 +56,11 @@ data class SubscriptionSettings(
     /** Which settings it sets, for the consent dialog and the screens' notes. */
     val keys: List<Key> = buildList {
         if (vpnEnabled != null) add(Key.VPN)
-        if (perAppMode != null || perAppList != null) add(Key.PER_APP)
+        if (perAppMode != null || perAppEnabled != null || perAppList != null) add(Key.PER_APP)
         if (routing != null || routingEnabled != null) add(Key.ROUTING)
-        if (fragment != null) add(Key.FRAGMENT)
+        if (fragment != null || fragmentPackets != null || fragmentLength != null || fragmentDelay != null) {
+            add(Key.FRAGMENT)
+        }
         if (dpiBypass != null || dpiBypassArgs != null || dpiBypassRoute != null) add(Key.DPI_BYPASS)
         if (watchdogEternal != null || watchdogMaxInterval != null) add(Key.WATCHDOG)
         if (bypassLan != null) add(Key.LAN)
@@ -81,6 +89,8 @@ data class SubscriptionSettings(
             PerAppMode.BYPASS -> out = out.copy(filteringEnabled = true, bypassMode = true)
             null -> {}
         }
+        // Off wins over a mode sent with it; on alone keeps the user's kind of list.
+        perAppEnabled?.let { out = out.copy(filteringEnabled = it) }
         perAppList?.let { out = out.copy(excludedApps = it) }
         bypassLan?.let { out = out.copy(bypassLan = it) }
         ipv6?.let { out = out.copy(ipv6 = it) }
@@ -100,6 +110,9 @@ data class SubscriptionSettings(
             r.fakeDns?.let { out = out.copy(fakeDns = it) }
         }
         fragment?.let { out = out.copy(fragment = it) }
+        fragmentPackets?.let { out = out.copy(fragmentPackets = it) }
+        fragmentLength?.let { out = out.copy(fragmentLength = it) }
+        fragmentDelay?.let { out = out.copy(fragmentDelay = it) }
         dpiBypass?.let { out = out.copy(dpiBypass = it) }
         dpiBypassArgs?.let { out = out.copy(dpiBypassArgs = it) }
         dpiBypassRoute?.let { out = out.copy(dpiBypassRoute = it) }
@@ -121,9 +134,21 @@ data class SubscriptionSettings(
         const val VPN_ENABLE = "vpn-enable"
         const val PER_APP_MODE = "per-app-proxy-mode"
         const val PER_APP_LIST = "per-app-proxy-list"
+
+        /** INCY's: the per-app mode on or off - its "proxy" mode is Happ's "on". */
+        const val PER_APP_ENABLE = "per-app-proxy-enable"
+
+        /** Happ's: every app but the listed ones selected - the mode's meaning turned around. */
+        const val PER_APP_LIST_INVERT = "per-app-proxy-list-invert"
+
+        /** Happ's name for the list that replaces the user's - as [PER_APP_LIST] does here. */
+        const val PER_APP_LIST_SET = "per-app-proxy-list-set"
         const val ROUTING = "routing"
         const val ROUTING_ENABLE = "routing-enable"
         const val FRAGMENTATION_ENABLE = "fragmentation-enable"
+        const val FRAGMENTATION_PACKETS = "fragmentation-packets"
+        const val FRAGMENTATION_LENGTH = "fragmentation-length"
+        const val FRAGMENTATION_INTERVAL = "fragmentation-interval"
         const val DPI_BYPASS_ENABLE = "dpi-bypass-enable"
         const val DPI_BYPASS_ARGS = "dpi-bypass-args"
         const val DPI_BYPASS_ROUTE = "dpi-bypass-route"
@@ -154,7 +179,9 @@ data class SubscriptionSettings(
             listOf(FALLBACK_URL, NEW_URL, ALWAYS_HWID, SORT_ORDER, SUPPORT_EMAIL) + ProviderNotices.KEYS
 
         val KEYS = listOf(
-            VPN_ENABLE, PER_APP_MODE, PER_APP_LIST, ROUTING, ROUTING_ENABLE, FRAGMENTATION_ENABLE,
+            VPN_ENABLE, PER_APP_MODE, PER_APP_ENABLE, PER_APP_LIST, PER_APP_LIST_INVERT,
+            PER_APP_LIST_SET, ROUTING, ROUTING_ENABLE, FRAGMENTATION_ENABLE, FRAGMENTATION_PACKETS,
+            FRAGMENTATION_LENGTH, FRAGMENTATION_INTERVAL,
             DPI_BYPASS_ENABLE, DPI_BYPASS_ARGS, DPI_BYPASS_ROUTE, WATCHDOG_ETERNAL,
             EXCLUDE_LOCAL_NETWORKS, IPV6_ENABLE, WATCHDOG_MAX_INTERVAL, WAIT_FOR_NETWORK,
             RELOAD_ON_NETWORK_CHANGE
@@ -179,6 +206,11 @@ data class SubscriptionSettings(
 
         private val PACKAGE = Regex("""^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$""")
 
+        /** The package names in [value] (commas, spaces or lines between), or null for none. */
+        fun packagesOf(value: String?): Set<String>? = value?.split(Regex("[,\\s]+"))
+            ?.map { it.trim() }?.filter { PACKAGE.matches(it) }?.toSet()
+            ?.takeIf { it.isNotEmpty() }
+
         /** [raw]: the keys as sent, lowercase - see Subscription.managedSettings. */
         fun from(raw: Map<String, String>?): SubscriptionSettings {
             if (raw.isNullOrEmpty()) return SubscriptionSettings()
@@ -187,18 +219,17 @@ data class SubscriptionSettings(
                 value(key)?.let { it == "1" || it.equals("true", ignoreCase = true) }
             return SubscriptionSettings(
                 vpnEnabled = flag(VPN_ENABLE),
-                perAppMode = when (value(PER_APP_MODE)?.lowercase()) {
-                    "off" -> PerAppMode.OFF
-                    "on" -> PerAppMode.ON
-                    "bypass" -> PerAppMode.BYPASS
-                    else -> null
-                },
-                perAppList = value(PER_APP_LIST)?.split(Regex("[,\\s]+"))
-                    ?.map { it.trim() }?.filter { PACKAGE.matches(it) }?.toSet()
-                    ?.takeIf { it.isNotEmpty() },
+                perAppMode = perAppModeOf(raw),
+                perAppEnabled = flag(PER_APP_ENABLE),
+                perAppList = packagesOf(value(PER_APP_LIST_INVERT))
+                    ?: packagesOf(value(PER_APP_LIST)) ?: packagesOf(value(PER_APP_LIST_SET)),
                 routing = value(ROUTING)?.let(RoutingProfile::parse),
                 routingEnabled = flag(ROUTING_ENABLE),
                 fragment = flag(FRAGMENTATION_ENABLE),
+                fragmentPackets = value(FRAGMENTATION_PACKETS)?.lowercase()
+                    ?.takeIf(FragmentParams::isValidPackets),
+                fragmentLength = value(FRAGMENTATION_LENGTH)?.takeIf(FragmentParams::isValidLength),
+                fragmentDelay = value(FRAGMENTATION_INTERVAL)?.takeIf(FragmentParams::isValidDelay),
                 dpiBypass = flag(DPI_BYPASS_ENABLE),
                 // ByeDpi.userArgs drops what would take over the process, as for the user's own.
                 dpiBypassArgs = value(DPI_BYPASS_ARGS),
@@ -213,6 +244,23 @@ data class SubscriptionSettings(
                 waitForNetwork = flag(WAIT_FOR_NETWORK),
                 reloadOnNetworkChange = flag(RELOAD_ON_NETWORK_CHANGE)
             )
+        }
+
+        // Happ's on/off/bypass, INCY's proxy (Happ's on); an inverted list turns on and bypass
+        // around - "all but these" through the tunnel is these bypassing it.
+        private fun perAppModeOf(raw: Map<String, String>): PerAppMode? {
+            val mode = when (raw[PER_APP_MODE]?.trim()?.lowercase()) {
+                "off" -> PerAppMode.OFF
+                "on", "proxy" -> PerAppMode.ON
+                "bypass" -> PerAppMode.BYPASS
+                else -> null
+            }
+            if (packagesOf(raw[PER_APP_LIST_INVERT]) == null) return mode
+            return when (mode) {
+                PerAppMode.ON, null -> PerAppMode.BYPASS
+                PerAppMode.BYPASS -> PerAppMode.ON
+                PerAppMode.OFF -> PerAppMode.OFF
+            }
         }
 
         /**

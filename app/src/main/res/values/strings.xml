@@ -904,6 +904,11 @@
     <string name="routing_import_field_label">Profile</string>
     <string name="routing_import_paste">Paste</string>
     <string name="routing_import_hint">Replaces the direct and blocked routes. Save the settings to apply</string>
+    <string name="xray_settings_fragment_packets_label">Packets</string>
+    <string name="xray_settings_fragment_packets_desc">tlshello - the TLS ClientHello only, or packet numbers, e.g. 1-3</string>
+    <string name="xray_settings_fragment_length_label">Piece length, bytes</string>
+    <string name="xray_settings_fragment_delay_label">Delay between pieces, ms</string>
+    <string name="xray_settings_fragment_range_desc">A number or a range, e.g. 10-20</string>
     <string name="routing_import_invalid">Not a routing profile</string>
     <string name="routing_import_loading">Loading the profile…</string>
     <string name="routing_import_load_failed">No routing profile at this link</string>

@@ -293,11 +293,12 @@ class XrayService : Service() {
             if (xraySettings.fakeDns) {
                 cmdArgs.add("-fakedns")
             }
-            // packets,length,delay of Xray's finalmask "fragment" TCP mask: the ClientHello in
-            // 100-200 byte pieces 10-20 ms apart. vless-client only applies it to connections
-            // going straight to the server - not the kernel's local address or a chained hop.
+            // packets,length,delay of Xray's finalmask "fragment" TCP mask - by default the
+            // ClientHello in 100-200 byte pieces 10-20 ms apart (FragmentParams). vless-client only
+            // applies it to connections going straight to the server - not the kernel's local
+            // address or a chained hop.
             if (xraySettings.fragment && xrayJson == null) {
-                cmdArgs.addAll(listOf("-fragment", "tlshello,100-200,10-20"))
+                cmdArgs.addAll(listOf("-fragment", xraySettings.fragmentArg))
             }
             // The DPI bypass route: vless-client sends dpiBypassRoute through ByeDPI while its own
             // check finds that path working, and into the tunnel otherwise (see ByeDpi).

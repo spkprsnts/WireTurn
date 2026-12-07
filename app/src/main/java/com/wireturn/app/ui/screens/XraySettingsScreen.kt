@@ -73,11 +73,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.wireturn.app.ByeDpi
 import com.wireturn.app.R
+import com.wireturn.app.data.FragmentParams
 import com.wireturn.app.data.XraySettings
 import com.wireturn.app.domain.GeoResourceSet
 import com.wireturn.app.domain.GeoRules
 import com.wireturn.app.domain.RoutingProfile
-import com.wireturn.app.domain.RoutingProfileLoader
+import com.wireturn.app.domain.ProviderLinkLoader
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.ExpandableSection
 import com.wireturn.app.ui.HapticUtil
@@ -142,6 +143,9 @@ fun XraySettingsScreen(
     var routeBlock by remember { mutableStateOf(initialXraySettings.routeBlock) }
     var fakeDns by remember { mutableStateOf(initialXraySettings.fakeDns) }
     var fragment by remember { mutableStateOf(initialXraySettings.fragment) }
+    var fragmentPackets by remember { mutableStateOf(initialXraySettings.fragmentPackets) }
+    var fragmentLength by remember { mutableStateOf(initialXraySettings.fragmentLength) }
+    var fragmentDelay by remember { mutableStateOf(initialXraySettings.fragmentDelay) }
     var dpiBypass by remember { mutableStateOf(initialXraySettings.dpiBypass) }
     var dpiBypassArgs by remember { mutableStateOf(initialXraySettings.dpiBypassArgs) }
     var dpiBypassRoute by remember { mutableStateOf(initialXraySettings.dpiBypassRoute) }
@@ -197,6 +201,9 @@ fun XraySettingsScreen(
         routeBlock,
         fakeDns,
         fragment,
+        fragmentPackets,
+        fragmentLength,
+        fragmentDelay,
         dpiBypass,
         dpiBypassArgs,
         dpiBypassRoute,
@@ -216,6 +223,9 @@ fun XraySettingsScreen(
             routeBlock = routeBlock,
             fakeDns = fakeDns,
             fragment = fragment,
+            fragmentPackets = fragmentPackets,
+            fragmentLength = fragmentLength,
+            fragmentDelay = fragmentDelay,
             dpiBypass = dpiBypass,
             dpiBypassArgs = dpiBypassArgs,
             dpiBypassRoute = dpiBypassRoute,
@@ -236,6 +246,9 @@ fun XraySettingsScreen(
                 currentXraySettings.routeBlock != initialXraySettings.routeBlock ||
                 currentXraySettings.fakeDns != initialXraySettings.fakeDns ||
                 currentXraySettings.fragment != initialXraySettings.fragment ||
+                currentXraySettings.fragmentPackets != initialXraySettings.fragmentPackets ||
+                currentXraySettings.fragmentLength != initialXraySettings.fragmentLength ||
+                currentXraySettings.fragmentDelay != initialXraySettings.fragmentDelay ||
                 currentXraySettings.dpiBypass != initialXraySettings.dpiBypass ||
                 currentXraySettings.dpiBypassArgs != initialXraySettings.dpiBypassArgs ||
                 currentXraySettings.dpiBypassRoute != initialXraySettings.dpiBypassRoute ||
@@ -369,6 +382,9 @@ fun XraySettingsScreen(
                 subscriptionLockNote(activeSubscriptionSettings) { it.reloadOnNetworkChange != null }
             val fragmentLock = profileLock
                 ?: subscriptionLockNote(activeSubscriptionSettings) { it.fragment != null }
+            val fragmentParamsLock = profileLock ?: subscriptionLockNote(activeSubscriptionSettings) {
+                it.fragmentPackets != null || it.fragmentLength != null || it.fragmentDelay != null
+            }
             val dpiBypassLock =
                 subscriptionLockNote(activeSubscriptionSettings) { it.dpiBypass != null }
             val dpiArgsLock =
@@ -717,6 +733,45 @@ fun XraySettingsScreen(
                         onCheckedChange = { fragment = it },
                         isModified = fragment != initialXraySettings.fragment
                     )
+                }
+
+                // Its parts, while it's on - Xray's fragment mask takes them as they are.
+                ExpandableSection(visible = shown.fragment) {
+                    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                        SectionItem(position = ItemPosition.Middle, lockedBy = fragmentParamsLock) {
+                            TextFieldRow(
+                                label = stringResource(R.string.xray_settings_fragment_packets_label),
+                                value = shown.fragmentPackets,
+                                onValueChange = { fragmentPackets = it.trim() },
+                                placeholder = FragmentParams.DEFAULT_PACKETS,
+                                supportingText = stringResource(R.string.xray_settings_fragment_packets_desc),
+                                isError = !FragmentParams.isValidPackets(shown.fragmentPackets),
+                                isModified = fragmentPackets != initialXraySettings.fragmentPackets
+                            )
+                        }
+                        SectionItem(position = ItemPosition.Middle, lockedBy = fragmentParamsLock) {
+                            TextFieldRow(
+                                label = stringResource(R.string.xray_settings_fragment_length_label),
+                                value = shown.fragmentLength,
+                                onValueChange = { fragmentLength = it.trim() },
+                                placeholder = FragmentParams.DEFAULT_LENGTH,
+                                supportingText = stringResource(R.string.xray_settings_fragment_range_desc),
+                                isError = !FragmentParams.isValidLength(shown.fragmentLength),
+                                isModified = fragmentLength != initialXraySettings.fragmentLength
+                            )
+                        }
+                        SectionItem(position = ItemPosition.Middle, lockedBy = fragmentParamsLock) {
+                            TextFieldRow(
+                                label = stringResource(R.string.xray_settings_fragment_delay_label),
+                                value = shown.fragmentDelay,
+                                onValueChange = { fragmentDelay = it.trim() },
+                                placeholder = FragmentParams.DEFAULT_DELAY,
+                                supportingText = stringResource(R.string.xray_settings_fragment_range_desc),
+                                isError = !FragmentParams.isValidDelay(shown.fragmentDelay),
+                                isModified = fragmentDelay != initialXraySettings.fragmentDelay
+                            )
+                        }
+                    }
                 }
 
                 SectionItem(
@@ -1305,7 +1360,7 @@ private fun RoutingProfileImportDialog(
     val fetched by produceState<FetchedRoutingProfile?>(null, link) {
         if (link == null) return@produceState
         value = FetchedRoutingProfile(link, done = false, profile = null)
-        val profile = withContext(Dispatchers.IO) { RoutingProfileLoader.fetch(link) }
+        val profile = withContext(Dispatchers.IO) { ProviderLinkLoader.fetchRoutingProfile(link) }
             ?.let(RoutingProfile::parse)
         value = FetchedRoutingProfile(link, done = true, profile = profile)
     }

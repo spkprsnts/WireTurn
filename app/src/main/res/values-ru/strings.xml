@@ -831,6 +831,11 @@
     <string name="routing_import_field_label">Профиль</string>
     <string name="routing_import_paste">Вставить</string>
     <string name="routing_import_hint">Заменит прямые и заблокированные маршруты. Чтобы применить, сохраните настройки</string>
+    <string name="xray_settings_fragment_packets_label">Пакеты</string>
+    <string name="xray_settings_fragment_packets_desc">tlshello — только приветствие TLS, или номера пакетов, например 1-3</string>
+    <string name="xray_settings_fragment_length_label">Длина кусков, байт</string>
+    <string name="xray_settings_fragment_delay_label">Пауза между кусками, мс</string>
+    <string name="xray_settings_fragment_range_desc">Число или диапазон, например 10-20</string>
     <string name="routing_import_invalid">Это не профиль маршрутизации</string>
     <string name="routing_import_loading">Загрузка профиля…</string>
     <string name="routing_import_load_failed">По ссылке нет профиля маршрутизации</string>

@@ -109,7 +109,7 @@ class XrayLinkTester(private val context: Context) {
             concurrency.coerceIn(1, XraySettings.MAX_PING_CHECK_CONCURRENCY).toString()
         )
         if (settings.dns.isNotBlank()) cmd.addAll(listOf("-dns", settings.dns))
-        if (fragment) cmd.addAll(listOf("-fragment", "tlshello,100-200,10-20"))
+        if (fragment) cmd.addAll(listOf("-fragment", settings.fragmentArg))
         // A config's DNS may name geosite:/geoip: lists - read from the downloaded geo files.
         if (GeoAssetsManager.filesExist(context)) {
             cmd.addAll(listOf("-assets-path", GeoAssetsManager.assetsDir(context).absolutePath))

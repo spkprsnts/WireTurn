@@ -6,25 +6,29 @@ import java.net.Proxy
 import java.net.URL
 
 /**
- * Fetches a routing profile that's shared as a link ([RoutingProfile.linkOf]) - through the
- * tunnel while it runs, directly if that fails, as subscriptions are. Blocking: call off the main
- * thread.
+ * Fetches a setting a provider shares as a link rather than inline - a routing profile
+ * ([RoutingProfile.linkOf]), INCY's per-app list - through the tunnel while it runs, directly if
+ * that fails, as subscriptions are. Blocking: call off the main thread.
  */
-object RoutingProfileLoader {
-    // A profile is a few KB of lists; anything far past that isn't one.
+object ProviderLinkLoader {
+    // A setting is a few KB at most; anything far past that isn't one.
     private const val MAX_BYTES = 1 shl 20
     private const val TIMEOUT_MS = 10_000
 
-    /** The profile's text at [link], or null when it doesn't answer with one. */
-    fun fetch(link: String, userAgent: String? = null): String? {
+    /** The text at [link] when it's what [accept] takes, or null - no answer, or not that. */
+    fun fetch(link: String, userAgent: String? = null, accept: (String) -> Boolean): String? {
         val proxy = activeLocalSocksProxy()
-        val viaProxy = runCatching { get(link, proxy, userAgent) }
+        val viaProxy = runCatching { get(link, proxy, userAgent, accept) }
         if (viaProxy.isSuccess || proxy == Proxy.NO_PROXY) return viaProxy.getOrNull()
-        return runCatching { get(link, Proxy.NO_PROXY, userAgent) }.getOrNull()
+        return runCatching { get(link, Proxy.NO_PROXY, userAgent, accept) }.getOrNull()
     }
 
-    // Null for an answer that isn't a profile; throws when there's no answer at all.
-    private fun get(link: String, proxy: Proxy, userAgent: String?): String? {
+    /** A routing profile's text at [link] - see [fetch]. */
+    fun fetchRoutingProfile(link: String, userAgent: String? = null): String? =
+        fetch(link, userAgent) { RoutingProfile.parse(it) != null }
+
+    // Null for an answer that isn't accepted; throws when there's no answer at all.
+    private fun get(link: String, proxy: Proxy, userAgent: String?, accept: (String) -> Boolean): String? {
         // HttpURLConnection follows no redirect from https to http, so it stays HTTPS.
         val conn = (URL(link).openConnection(proxy) as HttpURLConnection).apply {
             connectTimeout = TIMEOUT_MS
@@ -45,7 +49,7 @@ object RoutingProfileLoader {
                 }
             }
             val text = out.toString(Charsets.UTF_8.name()).trim()
-            return text.takeIf { RoutingProfile.parse(it) != null }
+            return text.takeIf(accept)
         } finally {
             conn.disconnect()
         }

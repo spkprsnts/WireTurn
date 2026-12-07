@@ -40,6 +40,63 @@ class SubscriptionSettingsTest {
     }
 
     @Test
+    fun perApp_incysKeys() {
+        val user = VpnSettings(filteringEnabled = false, bypassMode = true)
+
+        // INCY's "proxy" is Happ's "on": only the listed apps through the tunnel.
+        val proxy = SubscriptionSettings.from(
+            mapOf("per-app-proxy-enable" to "1", "per-app-proxy-mode" to "proxy", "per-app-proxy-list" to "com.vk")
+        ).applyTo(user)
+        assertTrue(proxy.filteringEnabled)
+        assertFalse(proxy.bypassMode)
+        assertEquals(setOf("com.vk"), proxy.excludedApps)
+
+        // Turned off: a mode sent with it doesn't turn it back on.
+        val off = SubscriptionSettings.from(
+            mapOf("per-app-proxy-enable" to "0", "per-app-proxy-mode" to "bypass")
+        ).applyTo(user.copy(filteringEnabled = true))
+        assertFalse(off.filteringEnabled)
+
+        // On alone: the user's kind of list stays.
+        val on = SubscriptionSettings.from(mapOf("per-app-proxy-enable" to "1")).applyTo(user)
+        assertTrue(on.filteringEnabled)
+        assertTrue(on.bypassMode)
+    }
+
+    @Test
+    fun perApp_happsInvertedList_turnsTheModeAround() {
+        val inverted = SubscriptionSettings.from(
+            mapOf("per-app-proxy-mode" to "on", "per-app-proxy-list-invert" to "com.bank.app")
+        )
+        assertEquals(SubscriptionSettings.PerAppMode.BYPASS, inverted.perAppMode)
+        assertEquals(setOf("com.bank.app"), inverted.perAppList)
+        assertEquals(
+            SubscriptionSettings.PerAppMode.ON,
+            SubscriptionSettings.from(
+                mapOf("per-app-proxy-mode" to "bypass", "per-app-proxy-list-invert" to "com.vk")
+            ).perAppMode
+        )
+        assertEquals(
+            setOf("org.telegram.messenger"),
+            SubscriptionSettings.from(mapOf("per-app-proxy-list-set" to "org.telegram.messenger")).perAppList
+        )
+    }
+
+    @Test
+    fun fragmentParts_validOnesOverTheUsers() {
+        val s = SubscriptionSettings.from(
+            mapOf(
+                "fragmentation-packets" to "1-3",
+                "fragmentation-length" to "50-100",
+                "fragmentation-interval" to "bad"
+            )
+        )
+        assertEquals(listOf(SubscriptionSettings.Key.FRAGMENT), s.keys)
+        val applied = s.applyTo(XraySettings(fragmentDelay = "5-7"))
+        assertEquals("1-3,50-100,5-7", applied.fragmentArg)
+    }
+
+    @Test
     fun routing_profileSetsRoutesAndDns_routingOffClearsThem() {
         val profile = """{"Name":"P","DirectSites":["geosite:ru"],"BlockSites":["geosite:ads"],"RemoteDNSIP":"9.9.9.9"}"""
         val user = XraySettings(routeDirect = "mine", routeBlock = "mine", dns = "1.1.1.1")

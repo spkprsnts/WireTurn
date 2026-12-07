@@ -160,6 +160,9 @@ class AppPreferences(val context: Context) {
         val XRAY_ROUTE_BLOCK = stringPreferencesKey("xray_route_block")
         val XRAY_FAKEDNS = booleanPreferencesKey("xray_fakedns")
         val XRAY_FRAGMENT = booleanPreferencesKey("xray_fragment")
+        val XRAY_FRAGMENT_PACKETS = stringPreferencesKey("xray_fragment_packets")
+        val XRAY_FRAGMENT_LENGTH = stringPreferencesKey("xray_fragment_length")
+        val XRAY_FRAGMENT_DELAY = stringPreferencesKey("xray_fragment_delay")
         val XRAY_GEO_VARIANT = stringPreferencesKey("xray_geo_variant")
         val CUSTOM_GEO_SOURCES_JSON = stringPreferencesKey("custom_geo_sources_json")
         val XRAY_DPI_BYPASS = booleanPreferencesKey("xray_dpi_bypass")
@@ -419,6 +422,9 @@ class AppPreferences(val context: Context) {
                 routeBlock = p[XRAY_ROUTE_BLOCK] ?: "",
                 fakeDns = p[XRAY_FAKEDNS] ?: false,
                 fragment = p[XRAY_FRAGMENT] ?: false,
+                fragmentPackets = p[XRAY_FRAGMENT_PACKETS] ?: FragmentParams.DEFAULT_PACKETS,
+                fragmentLength = p[XRAY_FRAGMENT_LENGTH] ?: FragmentParams.DEFAULT_LENGTH,
+                fragmentDelay = p[XRAY_FRAGMENT_DELAY] ?: FragmentParams.DEFAULT_DELAY,
                 geoVariant = p[XRAY_GEO_VARIANT] ?: "runetfreedom",
                 dpiBypass = p[XRAY_DPI_BYPASS] ?: false,
                 dpiBypassArgs = p[XRAY_DPI_BYPASS_ARGS] ?: com.wireturn.app.ByeDpi.DEFAULT_ARGS,
@@ -860,6 +866,9 @@ class AppPreferences(val context: Context) {
             it[XRAY_ROUTE_BLOCK] = s.routeBlock
             it[XRAY_FAKEDNS] = s.fakeDns
             it[XRAY_FRAGMENT] = s.fragment
+            it[XRAY_FRAGMENT_PACKETS] = s.fragmentPackets
+            it[XRAY_FRAGMENT_LENGTH] = s.fragmentLength
+            it[XRAY_FRAGMENT_DELAY] = s.fragmentDelay
             it[XRAY_GEO_VARIANT] = s.geoVariant
             it[XRAY_DPI_BYPASS] = s.dpiBypass
             it[XRAY_DPI_BYPASS_ARGS] = s.dpiBypassArgs
