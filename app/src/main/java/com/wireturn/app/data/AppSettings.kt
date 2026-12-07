@@ -101,7 +101,16 @@ data class Subscription(
     @SerializedName("hwidDisabled") val hwidDisabled: Boolean = false,
     // The provider requires it (Happ's subscription-always-hwid-enable): sent whatever
     // [hwidDisabled] says, as of its last refresh.
-    @SerializedName("hwidRequired") val hwidRequired: Boolean = false
+    @SerializedName("hwidRequired") val hwidRequired: Boolean = false,
+    // Where its announce leads (INCY's announce-url).
+    @SerializedName("announceUrl") val announceUrl: String? = null,
+    // The provider's message block and its word that the subscription runs out (ProviderNotices).
+    @SerializedName("banner") val banner: ProviderBanner? = null,
+    @SerializedName("expiryNotice") val expiryNotice: ExpiryNotice? = null,
+    // A notification a day in its last 3 (Happ's notification-subs-expire); [expiryNotifiedAt] -
+    // when the last one went out.
+    @SerializedName("notifyExpiry") val notifyExpiry: Boolean = false,
+    @SerializedName("expiryNotifiedAt") val expiryNotifiedAt: Long = 0
 ) {
     /** Whether it's fetched with the device's HWID. */
     val sendsHwid: Boolean get() = hwidRequired || !hwidDisabled

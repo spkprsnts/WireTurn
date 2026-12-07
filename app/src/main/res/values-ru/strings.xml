@@ -1010,6 +1010,16 @@
     <string name="update_require_tunnel">Обновлять только через туннель</string>
     <string name="update_require_tunnel_desc">Автообновление не будет работать, если туннель отключен</string>
     <string name="subscription_send_hwid">Отправлять HWID</string>
+    <string name="subscription_announce_open">Открыть</string>
+    <string name="subscription_renew">Продлить</string>
+    <string name="subscription_expired_notice">Подписка истекла</string>
+    <plurals name="subscription_expires_in_days">
+        <item quantity="one">Подписка истекает через %d день</item>
+        <item quantity="few">Подписка истекает через %d дня</item>
+        <item quantity="many">Подписка истекает через %d дней</item>
+        <item quantity="other">Подписка истекает через %d дня</item>
+    </plurals>
+    <string name="subscriptions_channel_name">Подписки</string>
     <string name="subscription_send_hwid_desc">Идентификатор устройства для лимита устройств у провайдера</string>
     <string name="subscription_hwid_required">Провайдер требует HWID</string>
     <string name="update_manual_no_tunnel_title">Туннель не запущен</string>

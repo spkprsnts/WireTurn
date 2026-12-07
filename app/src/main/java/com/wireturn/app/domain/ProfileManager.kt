@@ -4,8 +4,10 @@ import com.google.gson.JsonParser
 import com.wireturn.app.R
 import com.wireturn.app.data.AppPreferences
 import com.wireturn.app.data.DeviceHwid
+import com.wireturn.app.data.ExpiryNotice
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.Profile
+import com.wireturn.app.data.ProviderNotices
 import com.wireturn.app.data.Subscription
 import com.wireturn.app.data.SubscriptionSettings
 import com.wireturn.app.data.variant
@@ -338,6 +340,7 @@ class ProfileManager(
             while (true) {
                 kotlinx.coroutines.delay(60_000.milliseconds) // Check every minute
                 val now = System.currentTimeMillis()
+                notifyExpiringSubscriptions(now)
                 val curId = currentProfileId.value
                 val curProfiles = profiles.value
 
@@ -388,6 +391,22 @@ class ProfileManager(
                     }
                 }
             }
+        }
+    }
+
+    // Happ's notification-subs-expire: once a day in a subscription's last 3, while the app runs
+    // (this loop's) - not after it has run out.
+    private fun notifyExpiringSubscriptions(now: Long) {
+        val day = 24L * 60 * 60 * 1000
+        subscriptions.value.forEach { sub ->
+            if (!sub.notifyExpiry || sub.expiresAt <= now || !ExpiryNotice.isDue(sub.expiresAt, now)) return@forEach
+            // A little short of a day, so it doesn't creep later by the minute each time.
+            if (now - sub.expiryNotifiedAt < day - 60 * 60 * 1000) return@forEach
+            val daysLeft = ((sub.expiresAt - now + day - 1) / day).toInt().coerceIn(1, 3)
+            com.wireturn.app.NotificationHelper.notifySubscriptionExpiring(
+                prefs.context, sub.id, sub.name, daysLeft
+            )
+            updateSubscription(sub.id) { it.copy(expiryNotifiedAt = now) }
         }
     }
 
@@ -1078,6 +1097,11 @@ class ProfileManager(
                                         com.wireturn.app.ui.ValidatorUtils.isValidUrl(it) && it != url
                             }
 
+                            val notices = ProviderNotices.Reader(
+                                rawSettings,
+                                subscriptionParser::decodeProfileTitle,
+                                subscriptionParser::parseLinkHeader
+                            )
                             val fallbackUrl = subscriptionUrl(SubscriptionSettings.FALLBACK_URL)
                             // The provider moved it (a blocked domain): the next refresh goes there.
                             val newUrl = subscriptionUrl(SubscriptionSettings.NEW_URL)
@@ -1148,7 +1172,13 @@ class ProfileManager(
                                         ?: existingSub?.fallbackUrl?.takeIf { servedByFallback },
                                     hwidDisabled = existingSub?.hwidDisabled ?: false,
                                     hwidRequired = rawSettings[SubscriptionSettings.ALWAYS_HWID]
-                                        ?.let { it == "1" || it.equals("true", ignoreCase = true) } == true
+                                        ?.let { it == "1" || it.equals("true", ignoreCase = true) } == true,
+                                    // As of this refresh: one the provider stops sending goes away.
+                                    announceUrl = notices.announceUrl,
+                                    banner = notices.banner,
+                                    expiryNotice = notices.expiry,
+                                    notifyExpiry = notices.notifyExpiry,
+                                    expiryNotifiedAt = existingSub?.expiryNotifiedAt ?: 0
                                 )
                             }
 

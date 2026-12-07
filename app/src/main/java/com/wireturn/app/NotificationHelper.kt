@@ -25,6 +25,10 @@ object NotificationHelper {
     const val CHANNEL_ID = "CoreChannel"
     const val CAPTCHA_CHANNEL_ID = "CaptchaChannel"
     const val ERROR_CHANNEL_ID = "ErrorChannel"
+    const val SUBSCRIPTION_CHANNEL_ID = "SubscriptionChannel"
+
+    // One per subscription, from here up - its id hashed into the range.
+    private const val SUBSCRIPTION_NOTIFICATION_BASE_ID = 1000
 
     fun createChannel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -60,6 +64,13 @@ object NotificationHelper {
             enableVibration(true)
         }
         nm.createNotificationChannel(errorChannel)
+
+        val subscriptionChannel = NotificationChannel(
+            SUBSCRIPTION_CHANNEL_ID,
+            context.getString(R.string.subscriptions_channel_name),
+            NotificationManager.IMPORTANCE_DEFAULT
+        )
+        nm.createNotificationChannel(subscriptionChannel)
     }
 
     fun buildNotification(context: Context): Notification {
@@ -284,6 +295,26 @@ object NotificationHelper {
 
         context.getSystemService(NotificationManager::class.java)
             .notify(ERROR_NOTIFICATION_ID, builder.build())
+    }
+
+    /** The provider asked to be reminded (Happ's notification-subs-expire): [daysLeft], 1 to 3. */
+    fun notifySubscriptionExpiring(context: Context, subscriptionId: String, name: String, daysLeft: Int) {
+        val openAppIntent =
+            context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+                PendingIntent.getActivity(context, 3, it, PendingIntent.FLAG_IMMUTABLE)
+            }
+        val builder = NotificationCompat.Builder(context, SUBSCRIPTION_CHANNEL_ID)
+            .setContentTitle(name)
+            .setContentText(
+                context.resources.getQuantityString(R.plurals.subscription_expires_in_days, daysLeft, daysLeft)
+            )
+            .setSmallIcon(R.drawable.notifications_24px)
+            .setContentIntent(openAppIntent)
+            .setAutoCancel(true)
+        context.getSystemService(NotificationManager::class.java).notify(
+            SUBSCRIPTION_NOTIFICATION_BASE_ID + (subscriptionId.hashCode() and 0xFFF),
+            builder.build()
+        )
     }
 
     fun cancelErrorNotification(context: Context) {

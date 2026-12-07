@@ -1088,6 +1088,14 @@
     <string name="update_require_tunnel">Update only via tunnel</string>
     <string name="update_require_tunnel_desc">Auto-update will not work if the tunnel is disconnected</string>
     <string name="subscription_send_hwid">Send HWID</string>
+    <string name="subscription_announce_open">Open</string>
+    <string name="subscription_renew">Renew</string>
+    <string name="subscription_expired_notice">The subscription has expired</string>
+    <plurals name="subscription_expires_in_days">
+        <item quantity="one">The subscription expires in %d day</item>
+        <item quantity="other">The subscription expires in %d days</item>
+    </plurals>
+    <string name="subscriptions_channel_name">Subscriptions</string>
     <string name="subscription_send_hwid_desc">A device ID for the provider\'s device limit</string>
     <string name="subscription_hwid_required">The provider requires HWID</string>
     <string name="update_manual_no_tunnel_title">Tunnel disconnected</string>

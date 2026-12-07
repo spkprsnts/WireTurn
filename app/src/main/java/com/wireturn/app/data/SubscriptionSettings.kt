@@ -144,7 +144,7 @@ data class SubscriptionSettings(
         const val ALWAYS_HWID = "subscription-always-hwid-enable"
 
         /** The subscription's own keys, taken without the user's consent - they touch only it. */
-        val SUBSCRIPTION_KEYS = listOf(FALLBACK_URL, NEW_URL, ALWAYS_HWID)
+        val SUBSCRIPTION_KEYS = listOf(FALLBACK_URL, NEW_URL, ALWAYS_HWID) + ProviderNotices.KEYS
 
         val KEYS = listOf(
             VPN_ENABLE, PER_APP_MODE, PER_APP_LIST, ROUTING, ROUTING_ENABLE, FRAGMENTATION_ENABLE,

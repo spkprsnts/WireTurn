@@ -70,6 +70,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -127,7 +129,9 @@ import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wireturn.app.R
+import com.wireturn.app.data.ExpiryNotice
 import com.wireturn.app.data.Profile
+import com.wireturn.app.data.ProviderBanner
 import com.wireturn.app.data.Subscription
 import com.wireturn.app.domain.ImportStatus
 import com.wireturn.app.domain.ProfileManager
@@ -1642,7 +1646,8 @@ private fun SubscriptionHeaderRow(
     val hasDescription = !sub.description.isNullOrBlank()
     val hasAnnounce = !sub.announce.isNullOrBlank()
     // Anything under the title row: it brings the spacing below the row's text.
-    val hasBelow = hasDescription || hasAnnounce || quota != null
+    val notice = providerNotice(sub)
+    val hasBelow = hasDescription || hasAnnounce || quota != null || notice != null
     // Where the title starts: the row's own start padding plus the leading control - a 48dp
     // chevron button, or a 48dp checkbox with its 16dp gap. The quota line starts there too.
     val rowStart = if (isSelectionMode) 16.dp else 4.dp
@@ -1963,6 +1968,7 @@ private fun SubscriptionHeaderRow(
                             SubscriptionAnnounce(
                                 subscriptionId = sub.id,
                                 text = sub.announce,
+                                url = sub.announceUrl,
                                 color = if (isAnyChildSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary,
                                 stuckProgress = stuckProgress
                             )
@@ -1977,6 +1983,13 @@ private fun SubscriptionHeaderRow(
                         colors = quotaColors,
                         textColor = if (isAnyChildSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.outline,
                         isAnyChildSelected = isAnyChildSelected,
+                        stuckProgress = stuckProgress,
+                        modifier = Modifier.padding(start = titleStart, end = 20.dp)
+                    )
+                }
+                if (notice != null) {
+                    ProviderNoticeCard(
+                        notice = notice,
                         stuckProgress = stuckProgress,
                         modifier = Modifier.padding(start = titleStart, end = 20.dp)
                     )
@@ -2017,9 +2030,11 @@ private fun SubscriptionHeaderRow(
 private fun SubscriptionAnnounce(
     subscriptionId: String,
     text: String,
+    url: String?,
     color: Color,
     stuckProgress: Float
 ) {
+    val uriHandler = LocalUriHandler.current
     val compact = remember(text) {
         text.lines().map { it.trimEnd() }.filter { it.isNotBlank() }.joinToString("\n")
     }
@@ -2059,16 +2074,12 @@ private fun SubscriptionAnnounce(
         }
 
         val shown = 1f - stuckProgress
-        if ((overflows || expanded) && shown > 0f) {
-            Text(
-                text = stringResource(
-                    if (expanded) R.string.subscription_announce_less else R.string.subscription_announce_more
-                ),
-                style = MaterialTheme.typography.labelMedium,
-                color = color,
+        val canToggle = overflows || expanded
+        if ((canToggle || url != null) && shown > 0f) {
+            Row(
                 modifier = Modifier
-                    // The press ripple reaches 8dp past the word on both sides (the padding
-                    // below), and the word stays in line with the text above.
+                    // The press ripple reaches 8dp past the first word on both sides (each
+                    // action's padding), and the word stays in line with the text above.
                     .offset(x = (-8).dp)
                     // Folds away with the pin, like the quota line.
                     .layout { measurable, constraints ->
@@ -2082,10 +2093,132 @@ private fun SubscriptionAnnounce(
                         clip = true
                     }
                     .padding(top = 2.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable(role = Role.Button) { expanded = !expanded }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            )
+            ) {
+                if (canToggle) {
+                    AnnounceAction(
+                        text = stringResource(
+                            if (expanded) R.string.subscription_announce_less else R.string.subscription_announce_more
+                        ),
+                        color = color
+                    ) { expanded = !expanded }
+                }
+                // Where the provider's notice leads (INCY's announce-url) - its own tap too.
+                if (url != null) {
+                    AnnounceAction(text = stringResource(R.string.subscription_announce_open), color = color) {
+                        val _ = runCatching { uriHandler.openUri(url) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnnounceAction(text: String, color: Color, onClick: () -> Unit) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = color,
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    )
+}
+
+/** What the provider's block under the header says now - see [providerNotice]. */
+private data class ProviderNoticeContent(
+    val text: String,
+    val buttonText: String?,
+    val buttonUrl: String?,
+    val tone: ProviderBanner.Tone
+)
+
+/**
+ * The provider's block for [sub]: its word that the subscription runs out while that's due (it
+ * takes the place of the message block, as in Happ), otherwise its message block, if any.
+ */
+@Composable
+private fun providerNotice(sub: Subscription): ProviderNoticeContent? {
+    val expiry = sub.expiryNotice
+    if (expiry != null && ExpiryNotice.isDue(sub.expiresAt)) {
+        val left = sub.expiresAt - System.currentTimeMillis()
+        val day = 24L * 60 * 60 * 1000
+        return ProviderNoticeContent(
+            text = expiry.text ?: if (left <= 0) stringResource(R.string.subscription_expired_notice)
+            else ((left + day - 1) / day).toInt().coerceIn(1, 3).let {
+                pluralStringResource(R.plurals.subscription_expires_in_days, it, it)
+            },
+            buttonText = expiry.buttonText ?: stringResource(R.string.subscription_renew),
+            buttonUrl = expiry.buttonUrl,
+            tone = ProviderBanner.Tone.RED
+        )
+    }
+    val banner = sub.banner ?: return null
+    return ProviderNoticeContent(
+        text = banner.text,
+        buttonText = banner.buttonText,
+        buttonUrl = banner.buttonUrl,
+        tone = banner.tone ?: ProviderBanner.Tone.BLUE
+    )
+}
+
+/**
+ * The provider's block under the header: its text on a tinted card, and a button to its link when
+ * it sent both. Folds away with the pin like the quota line.
+ */
+@Composable
+private fun ProviderNoticeCard(
+    notice: ProviderNoticeContent,
+    stuckProgress: Float,
+    modifier: Modifier = Modifier
+) {
+    val shown = 1f - stuckProgress
+    if (shown <= 0f) return
+    val uriHandler = LocalUriHandler.current
+    val scheme = MaterialTheme.colorScheme
+    val (container, onContainer) = when (notice.tone) {
+        ProviderBanner.Tone.BLUE -> scheme.primaryContainer to scheme.onPrimaryContainer
+        ProviderBanner.Tone.GREEN -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        ProviderBanner.Tone.RED -> scheme.errorContainer to scheme.onErrorContainer
+    }
+    val (accent, onAccent) = when (notice.tone) {
+        ProviderBanner.Tone.BLUE -> scheme.primary to scheme.onPrimary
+        ProviderBanner.Tone.GREEN -> scheme.tertiary to scheme.onTertiary
+        ProviderBanner.Tone.RED -> scheme.error to scheme.onError
+    }
+    Surface(
+        color = container,
+        contentColor = onContainer,
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, (placeable.height * shown).roundToInt()) {
+                    placeable.placeRelative(0, 0)
+                }
+            }
+            .graphicsLayer {
+                alpha = shown
+                clip = true
+            }
+            .padding(top = 12.dp)
+            .fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(text = notice.text, style = MaterialTheme.typography.bodyMedium)
+            val url = notice.buttonUrl
+            if (url != null && notice.buttonText != null) {
+                Button(
+                    onClick = { val _ = runCatching { uriHandler.openUri(url) } },
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent),
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .padding(top = 8.dp)
+                ) {
+                    Text(notice.buttonText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }
