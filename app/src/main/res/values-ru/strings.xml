@@ -970,6 +970,7 @@
     <string name="subscription_pin">Закрепить наверху</string>
     <string name="subscription_unpin">Открепить</string>
     <string name="subscription_sort_by_ping">Сортировать по пингу</string>
+    <string name="subscription_sort_by_name">Сортировать по имени</string>
     <string name="subscription_hide_unavailable">Скрывать недоступные</string>
     <string name="subscription_all_hidden">Все профили недоступны и скрыты</string>
     <string name="subscription_collapse">Свернуть</string>
@@ -988,6 +989,7 @@
     <string name="subscription_announce_more">Ещё</string>
     <string name="subscription_announce_less">Свернуть</string>
     <string name="subscription_support">Поддержка</string>
+    <string name="subscription_support_email">Написать на почту</string>
     <string name="subscription_web_page">Сайт провайдера</string>
     <string name="subscription_user_agent">User-Agent</string>
     <string name="subscription_ua_desc">Панели выбирают, что отдать, по User-Agent клиента</string>

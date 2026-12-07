@@ -1152,6 +1152,9 @@ class ProfileManager(
                                         ?: subscriptionParser.parseLinkHeader(bundle.supportUrl),
                                     webPageUrl = headerWebPageUrl
                                         ?: subscriptionParser.parseLinkHeader(bundle.webPageUrl),
+                                    supportEmail = SubscriptionSettings.supportEmailOf(
+                                        rawSettings[SubscriptionSettings.SUPPORT_EMAIL]
+                                    ),
                                     activeProfileId = bestActiveId,
                                     autoUpdate = existingSub?.autoUpdate
                                         ?: ((headerUpdateIntervalMinutes
@@ -1166,7 +1169,12 @@ class ProfileManager(
                                         ?: false,
                                     pinned = existingSub?.pinned ?: false,
                                     collapsed = existingSub?.collapsed ?: false,
-                                    sortMode = existingSub?.sortMode ?: Subscription.SORT_SERVER,
+                                    // The provider's order until the user picks one; the last one
+                                    // it sent while it sends none.
+                                    sortMode = existingSub?.sortMode?.takeIf { existingSub.sortChosen }
+                                        ?: SubscriptionSettings.sortModeOf(rawSettings[SubscriptionSettings.SORT_ORDER])
+                                        ?: existingSub?.sortMode ?: Subscription.SORT_SERVER,
+                                    sortChosen = existingSub?.sortChosen ?: false,
                                     hideUnavailable = existingSub?.hideUnavailable ?: false,
                                     userAgent = existingSub?.userAgent ?: chosenUserAgent,
                                     managedSettings = managedSettings,

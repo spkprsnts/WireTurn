@@ -133,6 +133,7 @@ import com.wireturn.app.data.ExpiryNotice
 import com.wireturn.app.data.Profile
 import com.wireturn.app.data.ProviderBanner
 import com.wireturn.app.data.Subscription
+import com.wireturn.app.domain.NaturalOrder
 import com.wireturn.app.domain.ImportStatus
 import com.wireturn.app.domain.ProfileManager
 import com.wireturn.app.domain.isLocalNetworkHost
@@ -308,11 +309,11 @@ fun ProfilesDialog(
                     it.id != currentId && ProfileManager.hidesAsUnavailable(sub, it.id, profilePings)
                 }
                 if (hidden.isNotEmpty()) hiding.add(sub.id)
-                sub to if (sub.sortMode == Subscription.SORT_PING) sortedByPing(
-                    own,
-                    profilePings,
-                    pingingProfileIds
-                ) else own
+                sub to when (sub.sortMode) {
+                    Subscription.SORT_PING -> sortedByPing(own, profilePings, pingingProfileIds)
+                    Subscription.SORT_NAME -> own.sortedWith(compareBy(NaturalOrder) { it.name })
+                    else -> own
+                }
             }
             groups to hiding
         }
@@ -320,10 +321,10 @@ fun ProfilesDialog(
     val subscriptionGroups by remember { derivedStateOf { groupedSubscriptions.first } }
     val hidingSubIds by remember { derivedStateOf { groupedSubscriptions.second } }
 
-    // Manual reorder: not in a subscription sorted by ping - it isn't in the stored order a move
-    // rearranges - nor in one with profiles hidden, where it would move past ones not on screen.
+    // Manual reorder: not in a subscription sorted by ping or name - it isn't in the stored order a
+    // move rearranges - nor in one with profiles hidden, where it would move past ones not on screen.
     fun reorderable(sub: Subscription) =
-        sub.sortMode != Subscription.SORT_PING && sub.id !in hidingSubIds
+        sub.sortMode == Subscription.SORT_SERVER && sub.id !in hidingSubIds
     // Single source of truth for the visual order: standalone profiles as one implicit group
     // (null subscription), then each subscription's own group, in list order. findLazyIndex and
     // the open-time scroll anchor (visualOrderIds, below) both walk this same list instead of
@@ -1025,10 +1026,13 @@ fun ProfilesDialog(
                                     HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                                     viewModel.updateSubscriptionById(sub.id) { it.copy(pinned = !it.pinned) }
                                 },
-                                onToggleSortByPing = {
+                                onToggleSort = { mode ->
                                     HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                                     viewModel.updateSubscriptionById(sub.id) {
-                                        it.copy(sortMode = if (it.sortMode == Subscription.SORT_PING) Subscription.SORT_SERVER else Subscription.SORT_PING)
+                                        it.copy(
+                                            sortMode = if (it.sortMode == mode) Subscription.SORT_SERVER else mode,
+                                            sortChosen = true
+                                        )
                                     }
                                 },
                                 isTestingPings = sub.id in testingSubIds,
@@ -1597,7 +1601,8 @@ private fun SubscriptionHeaderRow(
     modifier: Modifier = Modifier,
     isHighlighted: Boolean = false,
     onTogglePinned: () -> Unit = {},
-    onToggleSortByPing: () -> Unit = {},
+    // Sorts it so ([Subscription.SORT_PING], [Subscription.SORT_NAME]), or back to its own order.
+    onToggleSort: (String) -> Unit = {},
     onToggleCollapsed: () -> Unit = {},
     onToggleHideUnavailable: () -> Unit = {},
     // Null: nothing in it can be pinged on its own (no Xray-only profiles).
@@ -1815,6 +1820,13 @@ private fun SubscriptionHeaderRow(
                                             it
                                         )
                                     },
+                                    sub.supportEmail?.let {
+                                        Triple(
+                                            R.string.subscription_support_email,
+                                            R.drawable.mail_24px,
+                                            "mailto:$it"
+                                        )
+                                    },
                                     sub.webPageUrl?.let {
                                         Triple(
                                             R.string.subscription_web_page,
@@ -1825,7 +1837,7 @@ private fun SubscriptionHeaderRow(
                                 )
                                 // The subscription's own actions, then - past a divider - the provider's
                                 // links; each part shapes its items on its own (MenuDefaults.itemShape).
-                                val itemCount = if (onTestPings != null) 5 else 4
+                                val itemCount = if (onTestPings != null) 6 else 5
                                 var itemIndex = 0
                                 DropdownMenuItem(
                                     onClick = { showMenu = false; onTogglePinned() },
@@ -1862,7 +1874,7 @@ private fun SubscriptionHeaderRow(
                                 // standing in for the sort icon while it's on.
                                 CheckableDropdownMenuItem(
                                     checked = sub.sortMode == Subscription.SORT_PING,
-                                    onCheckedChange = { showMenu = false; onToggleSortByPing() },
+                                    onCheckedChange = { showMenu = false; onToggleSort(Subscription.SORT_PING) },
                                     text = { Text(stringResource(R.string.subscription_sort_by_ping)) },
                                     shapes = MenuDefaults.itemShape(itemIndex++, itemCount),
                                     // Only the checked state stands out, like the plain items around it.
@@ -1870,6 +1882,28 @@ private fun SubscriptionHeaderRow(
                                     leadingIcon = {
                                         Icon(
                                             painterResource(R.drawable.sort_24px),
+                                            null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    checkedLeadingIcon = {
+                                        Icon(
+                                            painterResource(R.drawable.check_24px),
+                                            null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                )
+                                // The other way to sort - one or the other, or neither (its own order).
+                                CheckableDropdownMenuItem(
+                                    checked = sub.sortMode == Subscription.SORT_NAME,
+                                    onCheckedChange = { showMenu = false; onToggleSort(Subscription.SORT_NAME) },
+                                    text = { Text(stringResource(R.string.subscription_sort_by_name)) },
+                                    shapes = MenuDefaults.itemShape(itemIndex++, itemCount),
+                                    colors = MenuDefaults.selectableItemColors(containerColor = Color.Transparent),
+                                    leadingIcon = {
+                                        Icon(
+                                            painterResource(R.drawable.abc_24px),
                                             null,
                                             modifier = Modifier.size(20.dp)
                                         )

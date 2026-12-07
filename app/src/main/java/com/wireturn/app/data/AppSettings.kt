@@ -74,6 +74,8 @@ data class Subscription(
     @SerializedName("announce") val announce: String? = null,
     @SerializedName("supportUrl") val supportUrl: String? = null,
     @SerializedName("webPageUrl") val webPageUrl: String? = null,
+    // Where to write to the provider (INCY's support-email).
+    @SerializedName("supportEmail") val supportEmail: String? = null,
     @SerializedName("autoUpdate") val autoUpdate: Boolean = false,
     @SerializedName("updateIntervalMinutes") val updateIntervalMinutes: Int = 1440, // Default 24h
     @SerializedName("activeProfileId") val activeProfileId: String? = null,
@@ -82,6 +84,8 @@ data class Subscription(
     @SerializedName("pinned") val pinned: Boolean = false,
     @SerializedName("collapsed") val collapsed: Boolean = false,
     @SerializedName("sortMode") val sortMode: String = SORT_SERVER,
+    // The user picked [sortMode] themselves - the provider's (INCY's sort-order) no longer applies.
+    @SerializedName("sortChosen") val sortChosen: Boolean = false,
     // Its profiles whose last check failed (ProfileManager.PING_FAILED) left out of the list -
     // kept, not deleted: a refresh would bring deleted ones back, and a later check that gets
     // through shows them again.
@@ -134,6 +138,7 @@ data class Subscription(
     companion object {
         const val SORT_SERVER = "server"
         const val SORT_PING = "ping"
+        const val SORT_NAME = "name"
     }
 }
 

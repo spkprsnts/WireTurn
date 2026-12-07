@@ -143,8 +143,15 @@ data class SubscriptionSettings(
         /** Nor this: its HWID is sent even if the user turned that off (Subscription.hwidRequired). */
         const val ALWAYS_HWID = "subscription-always-hwid-enable"
 
+        /** INCY's order for its servers: ping, name or none (its own) - see [sortModeOf]. */
+        const val SORT_ORDER = "sort-order"
+
+        /** INCY's support address, for a mail button - see [supportEmailOf]. */
+        const val SUPPORT_EMAIL = "support-email"
+
         /** The subscription's own keys, taken without the user's consent - they touch only it. */
-        val SUBSCRIPTION_KEYS = listOf(FALLBACK_URL, NEW_URL, ALWAYS_HWID) + ProviderNotices.KEYS
+        val SUBSCRIPTION_KEYS =
+            listOf(FALLBACK_URL, NEW_URL, ALWAYS_HWID, SORT_ORDER, SUPPORT_EMAIL) + ProviderNotices.KEYS
 
         val KEYS = listOf(
             VPN_ENABLE, PER_APP_MODE, PER_APP_LIST, ROUTING, ROUTING_ENABLE, FRAGMENTATION_ENABLE,
@@ -155,6 +162,20 @@ data class SubscriptionSettings(
 
         /** Everything a subscription may send: its app settings and its own addresses. */
         val ALL_KEYS = (KEYS + SUBSCRIPTION_KEYS).toSet()
+
+        private val EMAIL = Regex("""^[^\s@:/?#]+@[^\s@:/?#]+\.[^\s@:/?#]+$""")
+
+        /** [SORT_ORDER]'s value as a Subscription.sortMode, or null when it's none of them. */
+        fun sortModeOf(value: String?): String? = when (value?.trim()?.lowercase()) {
+            "ping" -> Subscription.SORT_PING
+            "name" -> Subscription.SORT_NAME
+            "none" -> Subscription.SORT_SERVER
+            else -> null
+        }
+
+        /** [SUPPORT_EMAIL]'s value when it's an address (no more than one, nothing past it). */
+        fun supportEmailOf(value: String?): String? =
+            value?.trim()?.removePrefix("mailto:")?.takeIf { it.length <= 254 && EMAIL.matches(it) }
 
         private val PACKAGE = Regex("""^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$""")
 

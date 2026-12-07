@@ -1048,6 +1048,7 @@
     <string name="subscription_pin">Pin to top</string>
     <string name="subscription_unpin">Unpin</string>
     <string name="subscription_sort_by_ping">Sort by ping</string>
+    <string name="subscription_sort_by_name">Sort by name</string>
     <string name="subscription_hide_unavailable">Hide unavailable</string>
     <string name="subscription_all_hidden">All profiles are unavailable and hidden</string>
     <string name="subscription_collapse">Collapse</string>
@@ -1066,6 +1067,7 @@
     <string name="subscription_announce_more">More</string>
     <string name="subscription_announce_less">Less</string>
     <string name="subscription_support">Support</string>
+    <string name="subscription_support_email">Email support</string>
     <string name="subscription_web_page">Provider website</string>
     <string name="subscription_user_agent">User-Agent</string>
     <string name="subscription_ua_desc">Panels choose what to serve by the client\'s User-Agent</string>
