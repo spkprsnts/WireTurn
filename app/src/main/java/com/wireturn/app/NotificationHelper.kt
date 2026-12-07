@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import com.wireturn.app.kernel.KernelRegistry
 import com.wireturn.app.ui.ValidatorUtils
 import com.wireturn.app.ui.activities.ProfileDialogActivity
@@ -297,10 +298,17 @@ object NotificationHelper {
             .notify(ERROR_NOTIFICATION_ID, builder.build())
     }
 
-    /** The provider asked to be reminded (Happ's notification-subs-expire): [daysLeft], 1 to 3. */
-    fun notifySubscriptionExpiring(context: Context, subscriptionId: String, name: String, daysLeft: Int) {
+    /**
+     * The provider asked to be reminded (Happ's notification-subs-expire): [daysLeft], 1 to 3.
+     * False when it can't be shown (notifications or the channel turned off) - so it's tried
+     * again later, not counted as the day's.
+     */
+    fun notifySubscriptionExpiring(context: Context, subscriptionId: String, name: String, daysLeft: Int): Boolean {
         // The channels are otherwise made when a tunnel starts - this may come with none running.
         createChannel(context)
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        if (nm.getNotificationChannel(SUBSCRIPTION_CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE) return false
         val openAppIntent =
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 PendingIntent.getActivity(context, 3, it, PendingIntent.FLAG_IMMUTABLE)
@@ -310,13 +318,11 @@ object NotificationHelper {
             .setContentText(
                 context.resources.getQuantityString(R.plurals.subscription_expires_in_days, daysLeft, daysLeft)
             )
-            .setSmallIcon(R.drawable.notifications_24px)
+            .setSmallIcon(R.drawable.ic_launcher_small)
             .setContentIntent(openAppIntent)
             .setAutoCancel(true)
-        context.getSystemService(NotificationManager::class.java).notify(
-            SUBSCRIPTION_NOTIFICATION_BASE_ID + (subscriptionId.hashCode() and 0xFFF),
-            builder.build()
-        )
+        nm.notify(SUBSCRIPTION_NOTIFICATION_BASE_ID + (subscriptionId.hashCode() and 0xFFF), builder.build())
+        return true
     }
 
     fun cancelErrorNotification(context: Context) {

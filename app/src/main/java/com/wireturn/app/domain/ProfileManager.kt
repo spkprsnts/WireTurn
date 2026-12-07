@@ -403,10 +403,14 @@ class ProfileManager(
             // A little short of a day, so it doesn't creep later by the minute each time.
             if (now - sub.expiryNotifiedAt < day - 60 * 60 * 1000) return@forEach
             val daysLeft = ((sub.expiresAt - now + day - 1) / day).toInt().coerceIn(1, 3)
-            com.wireturn.app.NotificationHelper.notifySubscriptionExpiring(
+            val shown = com.wireturn.app.NotificationHelper.notifySubscriptionExpiring(
                 prefs.context, sub.id, sub.name, daysLeft
             )
-            updateSubscription(sub.id) { it.copy(expiryNotifiedAt = now) }
+            com.wireturn.app.AppLogsState.addLog(
+                "Subscription (${subscriptionLogLabel(sub.id, sub.url)}): expiry reminder " +
+                        if (shown) "shown" else "not shown - notifications are off"
+            )
+            if (shown) updateSubscription(sub.id) { it.copy(expiryNotifiedAt = now) }
         }
     }
 
