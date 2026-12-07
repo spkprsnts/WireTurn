@@ -904,7 +904,9 @@
     <string name="routing_import_field_label">Profile</string>
     <string name="routing_import_paste">Paste</string>
     <string name="routing_import_hint">Replaces the direct and blocked routes. Save the settings to apply</string>
-    <string name="routing_import_invalid">Not a routing profile. A link to a URL isn\'t supported - paste the profile itself</string>
+    <string name="routing_import_invalid">Not a routing profile</string>
+    <string name="routing_import_loading">Loading the profile…</string>
+    <string name="routing_import_load_failed">No routing profile at this link</string>
     <string name="routing_import_name">Name: %1$s</string>
     <string name="routing_import_direct">Direct routes: %1$d</string>
     <string name="routing_import_block">Blocked: %1$d</string>

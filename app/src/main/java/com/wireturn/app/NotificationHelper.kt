@@ -299,6 +299,8 @@ object NotificationHelper {
 
     /** The provider asked to be reminded (Happ's notification-subs-expire): [daysLeft], 1 to 3. */
     fun notifySubscriptionExpiring(context: Context, subscriptionId: String, name: String, daysLeft: Int) {
+        // The channels are otherwise made when a tunnel starts - this may come with none running.
+        createChannel(context)
         val openAppIntent =
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 PendingIntent.getActivity(context, 3, it, PendingIntent.FLAG_IMMUTABLE)

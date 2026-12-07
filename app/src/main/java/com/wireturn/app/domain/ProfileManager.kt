@@ -1081,12 +1081,17 @@ class ProfileManager(
                                 )
                             // App settings and the backup address (SubscriptionSettings): the body's
                             // "#key:" lines / "settings" object, the headers over them.
-                            val rawSettings = SubscriptionSettings.rawFromJson(bundle.settings) +
-                                    SubscriptionSettings.ALL_KEYS
-                                        .mapNotNull { key ->
-                                            connection.getHeaderField(key)?.trim()
-                                                ?.takeIf { it.isNotEmpty() }?.let { key to it }
-                                        }
+                            val rawSettings = withRoutingFetched(
+                                SubscriptionSettings.rawFromJson(bundle.settings) +
+                                        SubscriptionSettings.ALL_KEYS
+                                            .mapNotNull { key ->
+                                                connection.getHeaderField(key)?.trim()
+                                                    ?.takeIf { it.isNotEmpty() }?.let { key to it }
+                                            },
+                                storedSub,
+                                logLabel,
+                                primaryUserAgent
+                            )
                             val managedSettings = rawSettings
                                 .filterKeys { it in SubscriptionSettings.KEYS }
                                 .takeIf { it.isNotEmpty() }
@@ -1221,6 +1226,22 @@ class ProfileManager(
     }
 
     // The refreshed subscription sets something the stored one didn't - see Subscription.settingsAsked.
+    // INCY's routing as a link to the profile: fetched with each refresh, so the rules follow the
+    // provider's edits - the last one fetched while the link doesn't answer, none before the first.
+    private fun withRoutingFetched(
+        raw: Map<String, String>,
+        stored: Subscription?,
+        logLabel: String,
+        userAgent: String
+    ): Map<String, String> {
+        val key = SubscriptionSettings.ROUTING
+        val link = raw[key]?.let(RoutingProfile::linkOf) ?: return raw
+        RoutingProfileLoader.fetch(link, userAgent)?.let { return raw + (key to it) }
+        com.wireturn.app.AppLogsState.addLog("Subscription Warning ($logLabel): no routing profile at its link")
+        val last = stored?.managedSettings?.get(key)?.takeIf { RoutingProfile.parse(it) != null }
+        return if (last != null) raw + (key to last) else raw - key
+    }
+
     private fun settingsGrew(existing: Subscription, managed: Map<String, String>?): Boolean =
         !existing.settings.keys.containsAll(SubscriptionSettings.from(managed).keys)
 

@@ -94,6 +94,18 @@ class RoutingProfileTest {
     }
 
     @Test
+    fun linkToAProfile_givesItsHttpsAddress() {
+        val url = "https://example.com/routing.json"
+        assertEquals(url, RoutingProfile.linkOf(url))
+        assertEquals(url, RoutingProfile.linkOf("  incy://autorouting/onadd/$url "))
+        assertEquals(url, RoutingProfile.linkOf("happ://routing/add/$url"))
+        assertNull(RoutingProfile.linkOf("http://example.com/routing.json"))
+        assertNull(RoutingProfile.linkOf("https://exa mple.com/r"))
+        assertNull(RoutingProfile.linkOf("""{"Name":"x"}"""))
+        assertNull(RoutingProfile.linkOf(""))
+    }
+
+    @Test
     fun notAProfile_isNull() {
         assertNull(RoutingProfile.parse(""))
         assertNull(RoutingProfile.parse("hello"))

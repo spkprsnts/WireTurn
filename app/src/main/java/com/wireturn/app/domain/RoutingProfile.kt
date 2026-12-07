@@ -38,11 +38,9 @@ data class RoutingProfile(
             RegexOption.IGNORE_CASE
         )
 
-        /** [text] as a routing profile, or null when it isn't one (or points to a URL). */
+        /** [text] as a routing profile, or null when it isn't one (or points to a URL - [linkOf]). */
         fun parse(text: String): RoutingProfile? {
-            val trimmed = text.trim()
-            if (trimmed.isEmpty()) return null
-            val payload = LINK.find(trimmed)?.groupValues?.get(1)?.trim() ?: trimmed
+            val payload = payloadOf(text) ?: return null
             // A link to the profile rather than the profile - fetching it is up to the caller.
             if (payload.startsWith("http://", true) || payload.startsWith(
                     "https://",
@@ -54,6 +52,23 @@ data class RoutingProfile(
             val obj = runCatching { JsonParser.parseString(json) }.getOrNull()
                 ?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
             return fromJson(obj)
+        }
+
+        /**
+         * The address in [text] when it's a link to a profile rather than one (INCY sends its
+         * routing so, bare or inside its routing link) - HTTPS only, as it's fetched without asking.
+         */
+        fun linkOf(text: String): String? {
+            val payload = payloadOf(text) ?: return null
+            if (!payload.startsWith("https://", true) || payload.any { it.isWhitespace() }) return null
+            return payload.takeIf { runCatching { java.net.URI(it).host }.getOrNull() != null }
+        }
+
+        // What [text] carries: a routing link's payload, or the text itself.
+        private fun payloadOf(text: String): String? {
+            val trimmed = text.trim()
+            if (trimmed.isEmpty()) return null
+            return LINK.find(trimmed)?.groupValues?.get(1)?.trim() ?: trimmed
         }
 
         private fun fromJson(obj: JsonObject): RoutingProfile? {

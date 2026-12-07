@@ -831,7 +831,9 @@
     <string name="routing_import_field_label">Профиль</string>
     <string name="routing_import_paste">Вставить</string>
     <string name="routing_import_hint">Заменит прямые и заблокированные маршруты. Чтобы применить, сохраните настройки</string>
-    <string name="routing_import_invalid">Это не профиль маршрутизации. Ссылка на URL не поддерживается — вставьте сам профиль</string>
+    <string name="routing_import_invalid">Это не профиль маршрутизации</string>
+    <string name="routing_import_loading">Загрузка профиля…</string>
+    <string name="routing_import_load_failed">По ссылке нет профиля маршрутизации</string>
     <string name="routing_import_name">Имя: %1$s</string>
     <string name="routing_import_direct">Прямых маршрутов: %1$d</string>
     <string name="routing_import_block">Блокируется: %1$d</string>

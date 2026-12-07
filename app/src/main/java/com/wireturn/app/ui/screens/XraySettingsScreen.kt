@@ -54,6 +54,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +77,7 @@ import com.wireturn.app.data.XraySettings
 import com.wireturn.app.domain.GeoResourceSet
 import com.wireturn.app.domain.GeoRules
 import com.wireturn.app.domain.RoutingProfile
+import com.wireturn.app.domain.RoutingProfileLoader
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.ExpandableSection
 import com.wireturn.app.ui.HapticUtil
@@ -96,7 +98,9 @@ import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.redact
 import com.wireturn.app.ui.subscriptionLockNote
 import com.wireturn.app.viewmodel.GeoAssetsState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.roundToInt
@@ -1273,9 +1277,16 @@ private fun geoVariantDescription(variant: GeoResourceSet): String =
         }
     )
 
+// A pasted link's profile: [done] once it answered, [profile] null if not with one.
+private data class FetchedRoutingProfile(
+    val link: String,
+    val done: Boolean,
+    val profile: RoutingProfile?
+)
+
 /**
  * Imports a Happ/INCY routing profile (see [RoutingProfile]) into the screen's fields: pasted
- * as a link, base64 or JSON, with what it will change listed before applying. Like the presets,
+ * as a link (to the profile or with it), base64 or JSON, with what it will change listed before applying. Like the presets,
  * nothing is kept until the screen is saved - only the geo files download right away.
  */
 @Composable
@@ -1289,7 +1300,22 @@ private fun RoutingProfileImportDialog(
     val scope = rememberCoroutineScope()
     val textState = rememberTextFieldState()
     val text = textState.text.toString()
-    val profile = remember(text) { RoutingProfile.parse(text) }
+    // A link to the profile (INCY's): fetched once pasted.
+    val link = remember(text) { RoutingProfile.linkOf(text) }
+    val fetched by produceState<FetchedRoutingProfile?>(null, link) {
+        if (link == null) return@produceState
+        value = FetchedRoutingProfile(link, done = false, profile = null)
+        val profile = withContext(Dispatchers.IO) { RoutingProfileLoader.fetch(link) }
+            ?.let(RoutingProfile::parse)
+        value = FetchedRoutingProfile(link, done = true, profile = profile)
+    }
+    // The previous link's answer counts as still loading until this one's starts.
+    val fetchedNow = fetched?.takeIf { it.link == link }
+    val loading = link != null && fetchedNow?.done != true
+    val profile = remember(text, fetchedNow) {
+        if (link != null) fetchedNow?.profile else RoutingProfile.parse(text)
+    }
+    val invalid = text.isNotBlank() && !loading && profile == null
     // Remembered: a new custom source gets a fresh id each time it's made.
     val geo = remember(profile, customGeoSources) {
         profile?.let { GeoRules.sourceFor(it, customGeoSources) }
@@ -1309,12 +1335,16 @@ private fun RoutingProfileImportDialog(
                     supportingText = {
                         Text(
                             stringResource(
-                                if (text.isNotBlank() && profile == null) R.string.routing_import_invalid
-                                else R.string.routing_import_hint
+                                when {
+                                    loading -> R.string.routing_import_loading
+                                    invalid && link != null -> R.string.routing_import_load_failed
+                                    invalid -> R.string.routing_import_invalid
+                                    else -> R.string.routing_import_hint
+                                }
                             )
                         )
                     },
-                    isError = text.isNotBlank() && profile == null,
+                    isError = invalid,
                     trailingIcon = {
                         IconButton(onClick = {
                             scope.launch {
