@@ -17,7 +17,9 @@ object ByeDpi {
     // From ByeByeDPI's own strategy list (its proxy test, assets/proxytest_strategies.list): the
     // request cut into alternating disorder/split pieces up to 35 bytes past the SNI, a TLS record
     // split at the SNI, and the fake's TCP MD5 option set (-S). On an SSL error (-As) the same
-    // cuts without the record split. Picked on a real network - ByeByeDPI's tester finds others.
+    // cuts without the record split. Picked on a real network - the strategy finder (ByeDpiTester)
+    // finds others. Since byedpi 97bdf6b -As fires only on a reply that isn't the server's hello,
+    // no longer on the server just closing the connection.
     const val DEFAULT_ARGS =
         "-d1 -d3+s -s6+s -d9+s -s12+s -d15+s -s20+s -d25+s -s30+s -d35+s -r1+s -S -a1 " +
                 "-As -d1 -d3+s -s6+s -d9+s -s12+s -d15+s -s20+s -d25+s -s30+s -d35+s -S -a1"

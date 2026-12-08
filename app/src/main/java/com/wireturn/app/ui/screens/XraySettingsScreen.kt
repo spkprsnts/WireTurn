@@ -5,6 +5,7 @@
 package com.wireturn.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -87,6 +88,7 @@ import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.IconTextButton
 import com.wireturn.app.ui.ItemPosition
 import com.wireturn.app.ui.LabelGroup
+import com.wireturn.app.ui.activities.ByeDpiTestActivity
 import com.wireturn.app.ui.PortInput
 import com.wireturn.app.ui.SectionGroup
 import com.wireturn.app.ui.SectionItem
@@ -155,6 +157,9 @@ fun XraySettingsScreen(
     var noisePackets by remember { mutableStateOf(initialXraySettings.noisePackets) }
     var dpiBypass by remember { mutableStateOf(initialXraySettings.dpiBypass) }
     var dpiBypassArgs by remember { mutableStateOf(initialXraySettings.dpiBypassArgs) }
+    val pickByeDpiStrategy = rememberLauncherForActivityResult(ByeDpiTestActivity.PickStrategy) { args ->
+        if (args != null) dpiBypassArgs = args
+    }
     var dpiBypassRoute by remember { mutableStateOf(initialXraySettings.dpiBypassRoute) }
     var dpiBypassPort by remember { mutableStateOf(initialXraySettings.dpiBypassPort) }
     var pingConcurrency by remember {
@@ -939,6 +944,22 @@ fun XraySettingsScreen(
                                 singleLine = false,
                                 minLines = 1,
                                 maxLines = 5
+                            )
+                        }
+                        // A strategy for this network, found here instead of in ByeByeDPI: the one
+                        // picked lands in the field above, unsaved.
+                        SectionItem(
+                            position = ItemPosition.Middle,
+                            lockedBy = dpiArgsLock,
+                            chevron = true,
+                            onClick = {
+                                HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                                pickByeDpiStrategy.launch(shown.dpiBypassArgs)
+                            }
+                        ) {
+                            LabelGroup(
+                                label = stringResource(R.string.byedpi_test_open),
+                                supportingText = stringResource(R.string.byedpi_test_open_desc)
                             )
                         }
                         SectionItem(position = ItemPosition.Bottom) {
