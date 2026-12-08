@@ -595,7 +595,6 @@ fun XraySettingsScreen(
                                 label = stringResource(R.string.xray_settings_server_resolve_ip_label),
                                 value = shown.serverResolveIp,
                                 onValueChange = { serverResolveIp = it.trim() },
-                                placeholder = ServerResolveParams.DEFAULT_IP,
                                 supportingText = stringResource(R.string.xray_settings_server_resolve_ip_desc),
                                 isError = !ServerResolveParams.isValidIp(shown.serverResolveIp),
                                 isModified = serverResolveIp != initialXraySettings.serverResolveIp

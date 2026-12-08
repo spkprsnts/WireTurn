@@ -86,6 +86,11 @@ interface KernelLogContext {
     // quick restart makes worse, e.g. an upstream rate limit. A no-op default for other kernels.
     fun setMinRestartDelay(delayMs: Long) {}
 
+    // This run's failed start is retried even without the eternal watchdog (within its regular
+    // limit) - for a start that the user can make pass meanwhile, e.g. a check passed in the app
+    // that only the next start picks up. A no-op default for other kernels.
+    fun retryFailedStart() {}
+
     // Kernel TUN mode (Kernel.supportsNativeTun): the address/DNS/MTU the kernel was assigned,
     // for the VPN to be built with before it's handed the TUN. A no-op default for other kernels.
     fun onNativeTunConfig(address: String, dns: List<String>, mtu: Int) {}

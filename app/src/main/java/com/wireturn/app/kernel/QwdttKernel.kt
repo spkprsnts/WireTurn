@@ -40,19 +40,10 @@ object QwdttKernel : Kernel {
     // move a profile off "unknown" (or whatever the user set), or the server would refuse it as a
     // new device - see QwdttConfig.deviceId. Account mode and VK Teams are local too, links don't
     // carry them, and so is joining by token, with the token itself.
-    override fun mergeSubscriptionUpdate(old: KernelConfig, new: KernelConfig): KernelConfig {
-        val local = (old as KernelConfig.Qwdtt).config
-        return KernelConfig.Qwdtt(
-            (new as KernelConfig.Qwdtt).config.copy(
-                deviceId = local.deviceId,
-                vkAccount = local.vkAccount,
-                vkTeams = local.vkTeams,
-                accountPerHash = local.accountPerHash,
-                vkByToken = local.vkByToken,
-                vkToken = local.vkToken
-            )
+    override fun mergeSubscriptionUpdate(old: KernelConfig, new: KernelConfig): KernelConfig =
+        KernelConfig.Qwdtt(
+            (new as KernelConfig.Qwdtt).config.withLocalOf((old as KernelConfig.Qwdtt).config)
         )
-    }
 
     override val displayNameRes: Int = R.string.kernel_qwdtt
     override val configActivityClass = QwdttConfigActivity::class.java
@@ -132,7 +123,12 @@ object QwdttKernel : Kernel {
             null
         }
         val run = if (calls != null) o.copy(vkHashes = calls.keys.joinToString(",")) else {
+            // A profile from before VK Teams (vkTeams null) never had a mode of its own here - the
+            // service always ran it as the account, and its stored vkAccount may be the old default's
+            // false: it goes on as the account, as it always did, not anonymously.
             val own = o.copy(credsUrl = "", credsToken = "").let { own ->
+                if (own.vkTeams == null) own.withVkMode(VkMode.ACCOUNT) else own
+            }.let { own ->
                 if (own.usesVkTeams() || own.vkHashes.isNotBlank()) own
                 else own.copy(
                     vkHashes = TurnCredsService.knownCalls(o.credsUrl, o.credsToken).orEmpty().joinToString(",")

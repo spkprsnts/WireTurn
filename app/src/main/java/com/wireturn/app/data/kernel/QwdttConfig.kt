@@ -102,6 +102,19 @@ data class QwdttConfig(
         VkMode.ACCOUNT -> copy(vkTeams = false, vkAccount = true)
     }
 
+    /**
+     * This config with [local]'s device-only settings - the device id, the way into VK, joining by
+     * token: links and subscriptions don't carry them, so a refresh or a pasted link keeps them.
+     */
+    fun withLocalOf(local: QwdttConfig): QwdttConfig = copy(
+        deviceId = local.deviceId,
+        vkAccount = local.vkAccount,
+        vkTeams = local.vkTeams,
+        accountPerHash = local.accountPerHash,
+        vkByToken = local.vkByToken,
+        vkToken = local.vkToken
+    )
+
     /** Whether the calls are joined as the app's VK account: account mode, no credentials service. */
     fun joinsAsVkAccount(): Boolean = accountMode() && !hasCredsService()
 

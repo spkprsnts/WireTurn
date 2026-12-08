@@ -26,6 +26,7 @@ import org.robolectric.RobolectricTestRunner
 class OpenFluxKernelTest {
 
     private var minRestartDelay = 0L
+    private var retriedFailedStart = false
 
     private val ctx = object : KernelLogContext {
         override fun getString(resId: Int, vararg args: Any) =
@@ -37,6 +38,9 @@ class OpenFluxKernelTest {
         override fun launchCaptchaActivityIfForeground(url: String) {}
         override fun setMinRestartDelay(delayMs: Long) {
             minRestartDelay = delayMs
+        }
+        override fun retryFailedStart() {
+            retriedFailedStart = true
         }
     }
 
@@ -83,6 +87,26 @@ class OpenFluxKernelTest {
             OpenFluxKernel.parseLogLine(l, l.lowercase(), state, ctx, ClientConfig(kernelConfig = KernelConfig.OpenFlux(OpenFluxConfig(transport = "yandex", url = doc))))
         }
         assertEquals(CoreStatus.Connected, CoreServiceState.status.value)
+    }
+
+    // vyandex without a key: Yandex didn't take the core's PoW answer and Start() failed (seen
+    // live) - the check is asked for, and the run retried after it even without the eternal
+    // watchdog, or the stopped session would close the check with it.
+    @Test
+    fun vyandexPowRejected_asksForTheCheck_andRetriesTheStart() {
+        CoreServiceState.setStatus(CoreStatus.Connecting)
+        val state = feedCfg(
+            OpenFluxConfig(transport = "vyandex", url = doc),
+            "main.go:1192: Failed to start transport: auth: captcha solve: captcha POST unexpected status 403"
+        )
+        assertEquals("vyandex", CoreServiceState.captchaSession.value?.yandexCheckTransport)
+        assertTrue(state.startupFailed)
+        assertTrue(retriedFailedStart)
+        assertEquals(60_000L, minRestartDelay)
+        // The solver's own progress isn't one.
+        CoreServiceState.setCaptchaSession(null)
+        feedCfg(OpenFluxConfig(transport = "vyandex", url = doc), "[CAPTCHA] solve start: url=https://disk.yandex.ru")
+        assertNull(CoreServiceState.captchaSession.value)
     }
 
     // A check asked for again just before the core took the last one's cookies: the carrier
@@ -350,12 +374,17 @@ class OpenFluxKernelTest {
         assertEquals("  \"accountName\": ***,", k.redactLogLine("  \"accountName\": \"Some One\","))
         assertEquals("  \"temporary\": true,", k.redactLogLine("  \"temporary\": true,"))
         assertEquals("[MTS] got sessionUID: ***", k.redactLogLine("[MTS] got sessionUID: 11e8796c-d0a6"))
+        assertEquals("{login:*** email=***}", k.redactLogLine("{login:ivanov email=a@b.ru}"))
+        assertEquals("[MTS] owner login: ***", k.redactLogLine("[MTS] owner login: someone@example.com"))
+        assertEquals("[MTS] account: ***", k.redactLogLine("[MTS] account: 1234567"))
         // The core's own lines keep their words.
         listOf(
             "2026/12/06 18:08:59.651144 [SESSION] created side=EXIT local=3c8dbf0b params.caps=0x7",
             "2026/12/06 18:08:59.900104 [SCRIPT:bitrix] state=connecting err=\"\"",
             "main.go:1212: Authenticated peer: IPv4 TCP; UDP=true; ICMP errors=false; maximum packet=65000",
-            "[MTS] token not found in HTML"
+            "[MTS] token not found in HTML",
+            "[MAILRU] failed to login: dial tcp: i/o timeout",
+            "[YDOCS] account: not signed in"
         ).forEach { assertEquals(it, k.redactLogLine(it)) }
     }
 

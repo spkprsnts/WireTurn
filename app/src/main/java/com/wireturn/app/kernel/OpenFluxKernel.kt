@@ -80,7 +80,7 @@ object OpenFluxKernel : Kernel {
     // context, the alternates other carrier URLs or a cupsonline room list - all as secret as
     // --url. Only the placeholder and a bare transport name stay readable.
     override fun redactLogLine(line: String): String {
-        val masked = SECRET_VALUE.replace(line, "$1***")
+        val masked = PERSONAL_VALUE.replace(SECRET_VALUE.replace(line, "$1***"), "$1***")
         if (!CONTEXT_LINE.containsMatchIn(masked)) return masked
         return GO_QUOTED.replace(masked) {
             if (it.groupValues[1] in PUBLIC_CONTEXTS) it.value else "\"***\""
@@ -88,7 +88,16 @@ object OpenFluxKernel : Kernel {
     }
 
     private val SECRET_VALUE = Regex(
-        """("?\b(?:(?i:\w*(?:token|jwt|signature|secret|password|cookie)\w*|login|email|account\w*)|\w*UID|uid)"?\s*[:=]\s*)""" +
+        """("?\b(?:(?i:\w*(?:token|jwt|signature|secret|password|cookie)\w*)|\w*UID|uid)"?\s*[:=]\s*)""" +
+                """("[^"]*"|'[^']*'|[^\s"',&}\]]+)"""
+    )
+
+    // The owner's login, email, account: words the core's own prose uses too ("failed to login:
+    // dial tcp ..."), so only as a key - quoted, before "=", right against its value - or before a
+    // quoted value or one that looks like an address or a number.
+    private val PERSONAL_VALUE = Regex(
+        """("(?:login|email|account\w*)"\s*[:=]\s*|\b(?:login|email|account\w*)""" +
+                """(?:\s*=\s*|:(?=[^\s"'])|:\s*(?=["'])|:\s*(?=[^\s"',&}\]]*[@\d])))""" +
                 """("[^"]*"|'[^']*'|[^\s"',&}\]]+)"""
     )
     private val CONTEXT_LINE = Regex("""\[KEY(?:DUMP)?] |KDF context|alternate context""")
@@ -535,18 +544,19 @@ object OpenFluxKernel : Kernel {
         val o = (cfg.kernelConfig as? KernelConfig.OpenFlux)?.config
         val transport = o?.transport ?: "yandex"
 
-        // 0f. Yandex answered a document carrier with a SmartCaptcha (unlike the PoW
-        // showcaptchafast one, which the core gets through itself): the user passes it in the app
-        // (OpenFluxChecks). yandex.go waits for the cookies, asking again every 30s ("[YDOCS]
+        // 0f. Yandex answered a document carrier with a SmartCaptcha, or didn't take the core's
+        // answer to the PoW showcaptchafast one: the user passes it in the app (OpenFluxChecks). yandex.go waits for the cookies, asking again every 30s ("[YDOCS]
         // fetchDocInfo needs external help: ..."), and a Session retries vyandex's start ("[SESSION]
         // carrier ... failed to start: auth: ...") - both go on once they come over --ipc-socket.
         // vyandex without a key fails Start() outright ("Failed to start transport: auth: ..."):
-        // the check then seeds the next start, given time before the watchdog's.
-        if (o != null && transport in OpenFluxChecks.TRANSPORTS && OpenFluxChecks.CAPTCHA_REQUIRED in lower) {
+        // the check then seeds the next start, given time before the watchdog's - which comes
+        // without the eternal watchdog too: stopping would end the session, and the check with it.
+        if (o != null && transport in OpenFluxChecks.TRANSPORTS && OpenFluxChecks.asksForCheck(lower)) {
             state.yandexCheckRequested = true
             OpenFluxChecks.request(ctx, transport, o.url)
             if ("failed to start transport" in lower) {
                 ctx.setMinRestartDelay(YANDEX_CHECK_RESTART_DELAY_MS)
+                ctx.retryFailedStart()
                 return failFast(ctx.getString(R.string.error_openflux_yandex_captcha), state, ctx)
             }
             state.startupEmitted = true

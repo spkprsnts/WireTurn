@@ -28,6 +28,16 @@ object OpenFluxChecks {
     /** Their sentinel error (yandex.go's ErrCaptchaRequired), in every line that reports it. */
     const val CAPTCHA_REQUIRED = "yandex docs: captcha required"
 
+    /**
+     * The PoW captcha Yandex didn't take from the core (captcha.go: "captcha solve: captcha POST
+     * unexpected status 403", seen live) - a browser gets through it on its own, so it's a check
+     * too, as the core's own node wizard counts it.
+     */
+    const val CAPTCHA_REJECTED = "captcha solve:"
+
+    /** Whether a (lowercased) log line of one of [TRANSPORTS] asks for a check. */
+    fun asksForCheck(lower: String): Boolean = CAPTCHA_REQUIRED in lower || CAPTCHA_REJECTED in lower
+
     // Unique across runs: a check outlives its run, and CaptchaActivity keys its page by the id.
     private val ids = AtomicLong(System.currentTimeMillis())
 

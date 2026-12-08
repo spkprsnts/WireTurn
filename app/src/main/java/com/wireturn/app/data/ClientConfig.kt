@@ -507,8 +507,10 @@ data class XraySettings(
                 ?.takeIf(FragmentParams::isValidDelay) ?: FragmentParams.DEFAULT_DELAY,
             serverResolveDoh = (serverResolveDoh as Any?)?.toString()?.trim()
                 ?.takeIf(ServerResolveParams::isValidDoh) ?: ServerResolveParams.DEFAULT_DOH,
+            // Blank is the user's own choice (the DoH server's name through the system DNS);
+            // only a missing or broken value falls back to the default.
             serverResolveIp = (serverResolveIp as Any?)?.toString()?.trim()
-                ?.takeIf(ServerResolveParams::isValidIp) ?: "",
+                ?.takeIf(ServerResolveParams::isValidIp) ?: ServerResolveParams.DEFAULT_IP,
             noisePackets = (noisePackets as Any?)?.toString()?.let(NoiseParams::normalize)
                 ?: NoiseParams.DEFAULT
         )

@@ -339,7 +339,14 @@ class ProfileManager(
             while (true) {
                 kotlinx.coroutines.delay(60_000.milliseconds) // Check every minute
                 val now = System.currentTimeMillis()
-                SubscriptionExpiryReminder.check(prefs.context, prefs, now)
+                // A reminder that failed mustn't end the loop - and with it every auto-update.
+                try {
+                    SubscriptionExpiryReminder.check(prefs.context, prefs, now)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    com.wireturn.app.AppLogsState.addLog("Subscription expiry reminder failed: ${e.javaClass.simpleName}")
+                }
                 val curId = currentProfileId.value
                 val curProfiles = profiles.value
 
@@ -964,14 +971,15 @@ class ProfileManager(
                 if (responseCode != HttpURLConnection.HTTP_OK) connectError?.let { throw it }
                 fun flag(header: String) =
                     connection.getHeaderField(header)?.trim().equals("true", ignoreCase = true)
-                // Remnawave's limit: the headers say why, whatever the body (an empty list, a
-                // placeholder) - the profiles already imported stay as they are.
-                if (flag("x-hwid-max-devices-reached") || flag("x-hwid-limit")) {
-                    com.wireturn.app.AppLogsState.addLog("Subscription ($logLabel): the panel's device limit is reached")
-                    ImportStatus.DeviceLimit
-                } else if (responseCode != HttpURLConnection.HTTP_OK && flag("x-hwid-not-supported")) {
+                // Remnawave's limit: the headers say why, whatever the status and the body (an
+                // empty list, a placeholder) - the profiles already imported stay as they are. A
+                // missing HWID first: without one the panel can't count the device at all.
+                if (flag("x-hwid-not-supported")) {
                     com.wireturn.app.AppLogsState.addLog("Subscription ($logLabel): the panel requires a HWID, sending it is off")
                     ImportStatus.HwidRequired
+                } else if (flag("x-hwid-max-devices-reached") || flag("x-hwid-limit")) {
+                    com.wireturn.app.AppLogsState.addLog("Subscription ($logLabel): the panel's device limit is reached")
+                    ImportStatus.DeviceLimit
                 } else if (responseCode != HttpURLConnection.HTTP_OK) {
                     com.wireturn.app.AppLogsState.addLog("Subscription HTTP Error ($logLabel): $responseCode")
                     ImportStatus.ServerError(responseCode)

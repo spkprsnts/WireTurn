@@ -151,7 +151,7 @@ fun QwdttConfigScreen(
                         val text = input.bufferedReader().use { r -> r.readText() }.trim()
                         val parsed = QwdttConfig.parse(text)
                         if (parsed != null) {
-                            config = parsed.copy(deviceId = config.deviceId)
+                            config = parsed.withLocalOf(config)
                             context.showExclusiveToast(importSuccessMessage)
                         } else {
                             context.showExclusiveToast(importErrorMessage)
@@ -232,7 +232,7 @@ fun QwdttConfigScreen(
                                                 ?: ""
                                         val parsed = QwdttConfig.parse(text)
                                         if (parsed != null) {
-                                            config = parsed.copy(deviceId = config.deviceId)
+                                            config = parsed.withLocalOf(config)
                                             context.showExclusiveToast(importSuccessMessage)
                                         } else if (text.isNotBlank()) {
                                             context.showExclusiveToast(importErrorMessage)
@@ -611,7 +611,7 @@ fun QwdttConfigScreen(
             onResult = { result: String ->
                 val parsed = QwdttConfig.parse(result)
                 if (parsed != null) {
-                    config = parsed.copy(deviceId = config.deviceId)
+                    config = parsed.withLocalOf(config)
                     context.showExclusiveToast(importSuccessMessage)
                 } else {
                     context.showExclusiveToast(importErrorMessage)
