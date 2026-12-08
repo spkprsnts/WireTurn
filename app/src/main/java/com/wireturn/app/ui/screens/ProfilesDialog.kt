@@ -127,6 +127,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -159,6 +160,8 @@ private const val PROFILES_ABOVE_SELECTED_ON_OPEN = 2
 
 // A subscription header's key in the list - also what draggedItemId holds while one is dragged.
 private const val SUB_HEADER_KEY_PREFIX = "sub_header_"
+// How much a picked-up row (a profile or a subscription header) grows - the app's own touch, not a token.
+private const val DRAG_LIFT_SCALE = 1.02f
 
 // Blank room above and below the list while a subscription header is dragged: with the others
 // collapsed, the list could otherwise not scroll the header back under the finger near its ends.
@@ -1162,7 +1165,8 @@ fun ProfilesDialog(
                                 }
                             }
                             val isDraggedHeader = draggedItemId == headerKey
-                            // Picked up, it lifts off like a stuck one - its shadow and inset.
+                            // Picked up, it lifts off: a stuck one's shadow and folded lines, and
+                            // the dragged profile's slight growth (not the stuck one's inset).
                             val dragLift by animateFloatAsState(
                                 targetValue = if (isDraggedHeader) 1f else 0f,
                                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -1183,15 +1187,15 @@ fun ProfilesDialog(
                                             placementSpec = profilePlacementSpec(headerKey)
                                         ) else Modifier
                                     )
-                                    .then(
-                                        if (moveActions.isEmpty()) Modifier
-                                        else Modifier.semantics { customActions = moveActions }
-                                    )
                                     .zIndex(if (isDraggedHeader) 10f else 0f)
                                     .graphicsLayer {
                                         translationY = if (isDraggedHeader) dragOffsetProvider() else 0f
+                                        val scale = lerp(1f, DRAG_LIFT_SCALE, dragLift)
+                                        scaleX = scale
+                                        scaleY = scale
                                     },
                                 sub = sub,
+                                moveActions = moveActions,
                                 isAnyChildSelected = isAnySelected,
                                 isSelectionMode = isSelectionMode,
                                 isAllSubSelected = subProfiles.isNotEmpty() && subProfiles.all {
@@ -1203,6 +1207,7 @@ fun ProfilesDialog(
                                 // Collapsed, nothing scrolls under it to pin over - it just leaves
                                 // like any item, without turning into the floating chip on the way.
                                 stuckProgress = if (sub.collapsed) dragLift else stuckProgress,
+                                pinnedProgress = if (sub.collapsed) 0f else stuckProgress,
                                 onUpdate = { refreshSubscription(sub) },
                                 onSettings = {
                                     HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -1214,15 +1219,6 @@ fun ProfilesDialog(
                                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                     }
                                     context.startActivity(intent)
-                                },
-                                onSelect = {
-                                    val targetId =
-                                        subProfiles.find { it.id == sub.activeProfileId }?.id
-                                            ?: subProfiles.firstOrNull()?.id
-                                    if (targetId != null) {
-                                        optimisticSelectedId = targetId
-                                        viewModel.selectProfileAndRestart(targetId)
-                                    }
                                 },
                                 onToggleSelection = {
                                     val allInSub = subProfiles.map { it.id }
@@ -1561,10 +1557,10 @@ private fun ProfileItemRow(
         }
     }
 
-    // A slight lift on top of the dragged state's shadow and shape - the app's own touch, not a
-    // token. Read in graphicsLayer only, like the offset.
+    // A slight lift on top of the dragged state's shadow and shape. Read in graphicsLayer only,
+    // like the offset.
     val dragScale by animateFloatAsState(
-        targetValue = if (isDragged) 1.02f else 1f,
+        targetValue = if (isDragged) DRAG_LIFT_SCALE else 1f,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "drag_scale"
     )
@@ -1819,14 +1815,17 @@ private fun ProfileItemRow(
 @Composable
 private fun SubscriptionHeaderRow(
     sub: Subscription,
+    // TalkBack's move up / down, on the clickable part it focuses.
+    moveActions: List<CustomAccessibilityAction>,
     isAnyChildSelected: Boolean,
     isSelectionMode: Boolean,
     isAllSubSelected: Boolean,
     isUpdating: Boolean,
     stuckProgress: Float,
+    // [stuckProgress] from pinning alone, without a drag's lift - only pinned does it draw in.
+    pinnedProgress: Float,
     onUpdate: () -> Unit,
     onSettings: () -> Unit,
-    onSelect: () -> Unit,
     onToggleSelection: () -> Unit,
     modifier: Modifier = Modifier,
     isHighlighted: Boolean = false,
@@ -1867,7 +1866,7 @@ private fun SubscriptionHeaderRow(
     // and the standard "more compact" motion cue elsewhere in the system is a scale-down, not up
     // (e.g. press states settle to ~0.95). So pinned reads as a slightly inset, compact chip -
     // smaller than the list around it - rather than wider.
-    val stuckInset = lerp(0.dp, 4.dp, stuckProgress)
+    val stuckInset = lerp(0.dp, 4.dp, pinnedProgress)
 
     val quota = sub.quotaOrNull()?.let { q ->
         // The panel's own text already says until when - the same date again under it says
@@ -1884,7 +1883,7 @@ private fun SubscriptionHeaderRow(
     val notice = providerNotice(sub)
     val hasBelow = hasDescription || hasAnnounce || quota != null || notice != null
     // Where the title starts: the row's own start padding plus the leading control - a 48dp
-    // chevron button, or a 48dp checkbox with its 16dp gap. The quota line starts there too.
+    // chevron box, or a 48dp checkbox with its 16dp gap. The quota line starts there too.
     val rowStart = if (isSelectionMode) 16.dp else 4.dp
     val titleStart = rowStart + if (isSelectionMode) 64.dp else 48.dp
     val quotaColors = quota?.let { quotaColors(it, isAnyChildSelected) }
@@ -1898,22 +1897,29 @@ private fun SubscriptionHeaderRow(
             bottomEnd = bottomCorner
         ),
         shadowElevation = shadowElevation,
-        onClick = {
-            if (isSelectionMode) onToggleSelection()
-            else if (!isAnyChildSelected) onSelect()
-        },
         modifier = modifier
             .fillMaxWidth()
             .padding(top = 8.dp)
             .padding(horizontal = stuckInset)
     ) {
-        Box {
+        // Like a group header: a tap folds or unfolds it. Profiles are picked from the rows.
+        // The ripple sits in a layer of its own: the shape above animates as the header folds,
+        // and redrawing the clip with it would cut the ripple off.
+        Box(
+            modifier = Modifier
+                .graphicsLayer()
+                .clickable(onClick = if (isSelectionMode) onToggleSelection else onToggleCollapsed)
+                .then(
+                    if (moveActions.isEmpty()) Modifier
+                    else Modifier.semantics { customActions = moveActions }
+                )
+        ) {
             // Bottom spacing: the text keeps 12dp under it inside the row (with the row's 4dp,
             // the 16dp the header has on top), unless more follows under the row - then 16dp under
             // that.
             Column(modifier = Modifier.padding(bottom = if (hasBelow) 16.dp else 4.dp)) {
                 Row(
-                    // The leading chevron button brings its own padding - less of the row's own before it.
+                    // The leading 48dp chevron box brings its own padding - less of the row's own before it.
                     // Only the title and its update line are in the row (the rest goes under it), so
                     // the 48dp controls center on both lines - the text keeps 12dp above and below
                     // for that. With more under the row, the 12dp below is left out of the row's
@@ -1943,7 +1949,8 @@ private fun SubscriptionHeaderRow(
                             animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                             label = "sub_chevron"
                         )
-                        IconButton(onClick = onToggleCollapsed) {
+                        // The whole header toggles it - the chevron only shows which way.
+                        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                             Icon(
                                 painter = painterResource(R.drawable.expand_more_24px),
                                 contentDescription = stringResource(if (sub.collapsed) R.string.subscription_expand else R.string.subscription_collapse),
