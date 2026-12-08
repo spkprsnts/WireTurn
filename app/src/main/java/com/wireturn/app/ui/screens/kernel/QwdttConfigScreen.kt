@@ -616,7 +616,7 @@ private fun QwdttObfsDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val modes = listOf("audio", "video")
+    val modes = QwdttConfig.OBFS_MODES
 
     SelectionDialog(
         title = stringResource(R.string.qwdtt_obfs_label),

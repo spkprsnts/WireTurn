@@ -183,7 +183,7 @@ data class QwdttConfig(
         vkHashes = (vkHashes as Any?)?.toString()?.trim()?.take(2000) ?: "",
         password = (password as Any?)?.toString()?.trim()?.take(256) ?: "",
         workers = workers.coerceIn(1, MAX_WORKERS),
-        obfsMode = if (obfsMode == "video") "video" else "audio",
+        obfsMode = if (obfsMode in OBFS_MODES) obfsMode else "audio",
         goDns = ((goDns as Any?)?.toString()?.trim()
             ?.take(100)).let { if (it.isNullOrBlank()) GoDns.DEFAULT else it },
         rawPort = (rawPort as Any?)?.toString()?.filter(Char::isDigit)?.take(5) ?: "",
@@ -224,6 +224,10 @@ data class QwdttConfig(
 
         // The binary's own cap since 1.4.5 (27 per hash with all six hashes); it clamps -n to it.
         const val MAX_WORKERS = 162
+
+        // -obfs: OPUS-like, H.264-like, or (1.5.1+) both like a real call - small packets as voice,
+        // big ones as video. "unified" stays audio until the server shows it takes both.
+        val OBFS_MODES = listOf("audio", "video", "unified")
 
         // Account mode's streams per call link - see accountPerHash.
         const val DEFAULT_ACCOUNT_PER_HASH = 8

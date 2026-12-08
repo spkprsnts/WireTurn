@@ -838,6 +838,7 @@
     <string name="kernel_tag_turn_tcp" translatable="false">TURN-TCP</string>
     <string name="kernel_tag_native_tun" translatable="false">TUN</string>
     <string name="kernel_tag_video_obfs" translatable="false">Video Obfs</string>
+    <string name="kernel_tag_unified_obfs" translatable="false">Unified Obfs</string>
     <string name="kernel_tag_qr" translatable="false">QR</string>
     <string name="kernel_tag_tile" translatable="false">Tile</string>
     <string name="kernel_tag_manual_captcha" translatable="false">Manual Captcha</string>

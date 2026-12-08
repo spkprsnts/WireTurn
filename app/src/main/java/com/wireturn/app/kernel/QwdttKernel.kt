@@ -64,6 +64,7 @@ object QwdttKernel : Kernel {
                 if (config.vkByToken) R.string.kernel_tag_vk_token else R.string.kernel_tag_vk_account
             ).takeIf { config.joinsAsVkAccount() },
             context.getString(R.string.kernel_tag_video_obfs).takeIf { config.obfsMode == "video" },
+            context.getString(R.string.kernel_tag_unified_obfs).takeIf { config.obfsMode == "unified" },
             context.getString(R.string.kernel_tag_no_tls).takeIf { config.noTls },
             context.getString(R.string.kernel_tag_turn_tcp).takeIf { config.turnTcp },
             context.getString(R.string.kernel_tag_manual_captcha).takeIf { config.manualCaptcha },
@@ -229,24 +230,24 @@ object QwdttKernel : Kernel {
         return cmdArgs
     }
 
-    // go_client has no debug level: its own "[ДЕБАГ]"-tagged lines, periodic stats (still parsed
-    // for "Активных:", see below), Raw TUN timing diagnostics, and the per-stream/per-worker steps
-    // of every (re)connect - VK Calls auth steps, the TURN URL dump, cached-creds reuse, worker
-    // registration and TURN transport choice.
+    // go_client has no debug level: periodic stats (still parsed for "Активных:", see below), Raw
+    // TUN timing diagnostics, and the per-stream/per-worker steps of every (re)connect - VK Calls
+    // auth steps and the TURN URLs they got, the TURN URL dump, cached-creds reuse, worker
+    // registration and TURN transport choice. As 1.5.1 words them.
     override fun isNoise(line: String): Boolean =
         QWDTT_NOISE_MARKERS.any { line.contains(it) } ||
-                (line.contains("[VKCalls] step") && line.contains(" OK,"))
+                (line.contains("[VKCalls] Шаг ") && line.contains(" получен"))
 
     private val QWDTT_NOISE_MARKERS = listOf(
-        "[ДЕБАГ]",
         "[СТАТИСТИКА]",
         "[RAW-DIAG ",
-        "[VK Auth] TURN urls (",
+        "[VKCalls] turn_server.urls[",
+        "[VK Auth] TURN-адресов:",
         "[VK Auth]   [",
-        "[VK Auth] Using cached credentials",
+        "[VK Auth] Креды из кэша",
         // VK Teams' equivalent, once per stream on every (re)connect.
         "[VK Teams] Креды получены из кэша",
-        "[VK Auth] Throttling",
+        "[VK Auth] Пауза ",
         "[ДИСП] Воркер #",
         "] TURN UDP (",
         "] TURN TCP ("
@@ -449,7 +450,7 @@ object QwdttKernel : Kernel {
         }
         // The binary stopped waiting on its own (webview timeout, go_client/creds.go) - closing the
         // dialog no longer cancels it, so the pending session would otherwise outlive it.
-        if (lower.contains("[captcha] solve failed")) clearStaleCaptcha(ctx)
+        if (lower.contains("[капча] ошибка решения")) clearStaleCaptcha(ctx)
 
         // The periodic stats line's totals, every 3s - in rawtun the bytes through the TUN itself,
         // which is what hev would otherwise have counted for the VPN.
@@ -476,8 +477,8 @@ object QwdttKernel : Kernel {
         }
 
         // 4. Connecting / progress - without this the binary never leaves CoreStatus.Starting on
-        // its own and can exceed CoreManager's startup timeout. "relay:"/"[dtls] соединение
-        // установлено" print once per worker (up to -n of them, staggered over ~1s) - guard on
+        // its own and can exceed CoreManager's startup timeout. "relay:"/"[DTLS] Соединение с
+        // <peer> установлено" print once per worker (up to -n of them, staggered over ~1s) - guard on
         // "not already Connected" so a later worker's turn doesn't flap the status back down
         // once "[SOCKS] listening"/active-count already declared the tunnel up.
         if (CoreServiceState.status.value !is CoreStatus.Connected && (
@@ -486,7 +487,7 @@ object QwdttKernel : Kernel {
                                 "не удалось"
                             ) && !lower.contains("неполный ответ")) ||
                             lower.contains("relay:") || lower.contains("[прямой]") ||
-                            lower.contains("[dtls] соединение установлено")
+                            (lower.contains("[dtls] соединение с ") && lower.contains("установлено"))
                     )
         ) {
             if (canUpdateConnectingStatus()) {
