@@ -1,6 +1,7 @@
 package com.wireturn.app.ui.screens
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.wireturn.app.R
 import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.kernel.KernelRegistry
+import com.wireturn.app.kernel.QwdttKernel
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.ExpandableSection
 import com.wireturn.app.ui.HapticUtil
@@ -99,6 +101,8 @@ fun ConnectionSettingsScreen(
     ) { result ->
         result.data?.getStringExtra(VkLoginActivity.EXTRA_TOKEN)?.let { defaultVkToken = it }
     }
+
+    var hasTeamsCache by remember { mutableStateOf(QwdttKernel.hasTeamsCache(context)) }
 
     // SOCKS5-native kernel states (olcRTC, WebDAV, qWDTT)
     var clientSocks by remember { mutableStateOf(initialClientConfig.socksAddr) }
@@ -486,7 +490,9 @@ fun ConnectionSettingsScreen(
                         helpText = stringResource(R.string.default_vk_calls_help)
                     )
                 }
-                SectionItem(position = if (privacyMode) ItemPosition.Bottom else ItemPosition.Middle) {
+                SectionItem(
+                    position = if (privacyMode && !hasTeamsCache) ItemPosition.Bottom else ItemPosition.Middle
+                ) {
                     TextFieldRow(
                         label = stringResource(R.string.default_vk_token_label),
                         value = defaultVkToken.redact(privacyMode),
@@ -525,8 +531,37 @@ fun ConnectionSettingsScreen(
                 if (!privacyMode) {
                     VkSignInItem(
                         signInDescription = stringResource(R.string.vk_signin_settings_desc),
-                        position = ItemPosition.Bottom
+                        position = if (hasTeamsCache) ItemPosition.Middle else ItemPosition.Bottom
                     )
+                }
+                // qWDTT's VK Teams creds, shared by every profile (QwdttKernel.clearTeamsCache).
+                // Applies at once, outside the screen's Save.
+                if (hasTeamsCache) SectionItem(
+                    position = ItemPosition.Bottom,
+                    onClick = {
+                        HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                        if (QwdttKernel.clearTeamsCache(context)) {
+                            hasTeamsCache = false
+                            Toast.makeText(context, R.string.qwdtt_teams_cache_cleared, Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, R.string.error_stop_tunnel_first, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StandardLeadingIcon {
+                            Icon(
+                                painter = painterResource(R.drawable.refresh_24px),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        LabelGroup(
+                            label = stringResource(R.string.qwdtt_teams_cache_clear),
+                            supportingText = stringResource(R.string.qwdtt_teams_cache_clear_desc),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
 

@@ -77,8 +77,21 @@ object QwdttKernel : Kernel {
 
     override val defaultProfileName: String = "qWDTT Server"
 
-    // VK Teams' credentials cache (-teams-cache): tokens and TURN passwords, app-private.
+    // VK Teams' credentials cache (-teams-cache): tokens and TURN passwords, app-private, one for
+    // every qWDTT profile. The binary reuses it until the creds near expiry - even once one of
+    // their TURN servers stops relaying (it still allocates), hence the reset in the settings.
     private const val TEAMS_CACHE_FILE = "qwdtt_teams_creds.json"
+
+    private fun teamsCacheFile(filesDir: java.io.File) = java.io.File(filesDir, TEAMS_CACHE_FILE)
+
+    fun hasTeamsCache(context: Context): Boolean = teamsCacheFile(context.filesDir).exists()
+
+    /** False while a qWDTT tunnel runs: its binary holds the creds and would store them again. */
+    fun clearTeamsCache(context: Context): Boolean {
+        if (CoreServiceState.session.value?.clientConfig?.kernelVariant == KernelVariant.QWDTT) return false
+        teamsCacheFile(context.filesDir).delete()
+        return true
+    }
 
     override fun decodeUri(uri: String): KernelConfig? =
         QwdttConfig.parse(uri)?.let { KernelConfig.Qwdtt(it) }
@@ -198,7 +211,7 @@ object QwdttKernel : Kernel {
                     "-vk-auth",
                     "teams",
                     "-teams-cache",
-                    java.io.File(ctx.filesDir, TEAMS_CACHE_FILE).absolutePath
+                    teamsCacheFile(ctx.filesDir).absolutePath
                 )
             )
         } else if (o.accountMode()) {

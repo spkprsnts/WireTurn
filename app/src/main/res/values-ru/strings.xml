@@ -344,6 +344,10 @@
     <string name="qwdtt_vk_mode_anonymous_desc">По ссылкам на звонки, без аккаунта</string>
     <string name="qwdtt_vk_mode_account_desc">От вашего имени. Аккаунт могут забанить — лучше запасной</string>
     <string name="qwdtt_teams_workers_desc">Каждые 9 — отдельный гость VK Teams</string>
+    <string name="qwdtt_teams_cache_clear">Сбросить креды VK Teams</string>
+    <string name="qwdtt_teams_cache_clear_desc">qWDTT получит новые при следующем запуске. Помогает, если часть потоков не подключается</string>
+    <string name="qwdtt_teams_cache_cleared">Креды VK Teams сброшены</string>
+    <string name="error_stop_tunnel_first">Сначала остановите туннель</string>
     <string name="qwdtt_vk_signin">Войти в ВК</string>
     <string name="qwdtt_vk_signin_desc">Вход сохраняется в приложении и общий для всех профилей</string>
     <string name="qwdtt_vk_by_token">По токену</string>

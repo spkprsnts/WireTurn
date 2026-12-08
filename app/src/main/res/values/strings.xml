@@ -394,6 +394,10 @@
     <string name="qwdtt_vk_mode_account_desc">As you. VK may ban the account - better use a spare one</string>
     <string name="qwdtt_vk_mode_teams" translatable="false">VK Teams</string>
     <string name="qwdtt_teams_workers_desc">Every 9 is a VK Teams guest of its own</string>
+    <string name="qwdtt_teams_cache_clear">Reset VK Teams credentials</string>
+    <string name="qwdtt_teams_cache_clear_desc">qWDTT gets new ones on the next start. Helps when some streams fail to connect</string>
+    <string name="qwdtt_teams_cache_cleared">VK Teams credentials reset</string>
+    <string name="error_stop_tunnel_first">Stop the tunnel first</string>
     <string name="qwdtt_vk_signin">Sign in to VK</string>
     <string name="qwdtt_vk_signin_desc">The sign-in stays in the app and is shared by every profile</string>
     <string name="qwdtt_vk_by_token">By token</string>
