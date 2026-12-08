@@ -53,7 +53,8 @@ val UpdateState.isImportant: Boolean
 // Geo resources (geoip.dat/geosite.dat) download states
 sealed class GeoAssetsState {
     object Idle : GeoAssetsState()
-    data class Downloading(val variant: GeoResourceSet) : GeoAssetsState()
+    // [asUsersSet] false: a subscription's source, only cached - not the user's set.
+    data class Downloading(val variant: GeoResourceSet, val asUsersSet: Boolean = true) : GeoAssetsState()
     object Success : GeoAssetsState()
     data class Error(val message: String) : GeoAssetsState()
 }

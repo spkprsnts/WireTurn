@@ -700,6 +700,8 @@
     <string name="sub_setting_per_app">приложения в VPN</string>
     <string name="sub_setting_routing">маршрутизация Xray</string>
     <string name="sub_setting_fragment">фрагментация TLS</string>
+    <string name="sub_setting_server_resolve">адрес сервера через DoH</string>
+    <string name="sub_setting_noise">noise</string>
     <string name="sub_setting_dpi_bypass">ByeDPI</string>
     <string name="sub_setting_watchdog">вечный watchdog</string>
     <string name="sub_setting_lan">локальная сеть в обход VPN</string>
@@ -835,6 +837,15 @@
     <string name="xray_settings_fragment_packets_desc">tlshello — только приветствие TLS, или номера пакетов, например 1-3</string>
     <string name="xray_settings_fragment_length_label">Длина кусков, байт</string>
     <string name="xray_settings_fragment_delay_label">Пауза между кусками, мс</string>
+    <string name="xray_settings_server_resolve_label">Адрес сервера через DoH</string>
+    <string name="xray_settings_server_resolve_desc">Домен сервера резолвится через DNS-over-HTTPS, а не системный DNS — если сеть его подменяет или блокирует</string>
+    <string name="xray_settings_server_resolve_doh_label">DoH-сервер</string>
+    <string name="xray_settings_server_resolve_ip_label">IP DoH-сервера</string>
+    <string name="xray_settings_server_resolve_ip_desc">Необязательно: чтобы имя самого DoH-сервера не искалось через системный DNS</string>
+    <string name="xray_settings_noise_label">Noise</string>
+    <string name="xray_settings_noise_desc">Мусорные UDP-пакеты перед подключением. Для Hysteria2, mKCP, XHTTP поверх HTTP/3 и WireGuard</string>
+    <string name="xray_settings_noise_packets_label">Пакеты noise</string>
+    <string name="xray_settings_noise_packets_desc">JSON в формате noise Xray: rand — случайные байты, delay — пауза, мс</string>
     <string name="xray_settings_fragment_range_desc">Число или диапазон, например 10-20</string>
     <string name="routing_import_invalid">Это не профиль маршрутизации</string>
     <string name="routing_import_loading">Загрузка профиля…</string>

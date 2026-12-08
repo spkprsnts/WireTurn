@@ -14,6 +14,7 @@ import com.wireturn.app.data.WatchdogSettings
 import com.wireturn.app.data.WgConfig
 import com.wireturn.app.data.XrayConfig
 import com.wireturn.app.data.XraySettings
+import com.wireturn.app.domain.ServerHostMask
 import com.wireturn.app.kernel.KernelRegistry
 import com.wireturn.app.viewmodel.XrayState
 import kotlinx.coroutines.CancellationException
@@ -152,6 +153,18 @@ class XrayService : Service() {
             // must not be written back as the user's.
             prefs.saveXraySettings(prefs.userXraySettingsFlow.first().fillDefaults())
             val xraySettings = prefs.xraySettingsFlow.first().fillDefaults()
+            // The geo files: the subscription's routing's own source while it's cached, else the
+            // user's set (GeoAssetsManager.runDir).
+            val customGeo = prefs.customGeoSourcesFlow.first()
+            com.wireturn.app.domain.GeoAssetsManager.migrateLegacy(
+                this@XrayService,
+                com.wireturn.app.domain.GeoResourceSet.find(prefs.userXraySettingsFlow.first().geoVariant, customGeo)
+            )
+            val geoDir = com.wireturn.app.domain.GeoAssetsManager.runDir(
+                this@XrayService,
+                prefs.activeSubscriptionSettingsFlow.first()?.settings?.effectiveRouting,
+                customGeo
+            )
 
             val snapshot = XrayConfigsSnapshot(
                 wg = wgConfig,
@@ -159,7 +172,8 @@ class XrayService : Service() {
                 vless = vlessConfig,
                 client = clientConfig,
                 settings = xraySettings,
-                vpnIpv6 = vpnIpv6
+                vpnIpv6 = vpnIpv6,
+                geoDir = geoDir
             )
             startXray(snapshot)
         }
@@ -173,7 +187,9 @@ class XrayService : Service() {
         val vless: VlessConfig,
         val client: ClientConfig,
         val settings: XraySettings,
-        val vpnIpv6: Boolean
+        val vpnIpv6: Boolean,
+        // Where the geo files it runs with are, null with none.
+        val geoDir: java.io.File?
     )
 
     private suspend fun startXray(snapshot: XrayConfigsSnapshot) {
@@ -267,7 +283,7 @@ class XrayService : Service() {
             // geosite:/geoip: entries need the geo files - without them Xray won't start. Not
             // downloaded yet (a subscription's routing that just arrived, a failed download):
             // skipped, so the connection still comes up, only without those rules.
-            val geoFiles = com.wireturn.app.domain.GeoAssetsManager.filesExist(this@XrayService)
+            val geoFiles = snapshot.geoDir != null
             fun routes(value: String): String {
                 if (geoFiles) return value
                 val (kept, skipped) = com.wireturn.app.domain.GeoRules.withoutGeo(value)
@@ -293,12 +309,12 @@ class XrayService : Service() {
             if (xraySettings.fakeDns) {
                 cmdArgs.add("-fakedns")
             }
-            // packets,length,delay of Xray's finalmask "fragment" TCP mask - by default the
-            // ClientHello in 100-200 byte pieces 10-20 ms apart (FragmentParams). vless-client only
-            // applies it to connections going straight to the server - not the kernel's local
-            // address or a chained hop.
-            if (xraySettings.fragment && xrayJson == null) {
-                cmdArgs.addAll(listOf("-fragment", xraySettings.fragmentArg))
+            // How it reaches the server: the ClientHello fragmentation, the server's domain through
+            // DoH, the UDP noise (XraySettings.serverConnectionArgs). vless-client only applies them
+            // to connections going straight to the server - not the kernel's local address or a
+            // chained hop - and a config of its own brings its own.
+            if (xrayJson == null) {
+                cmdArgs.addAll(xraySettings.serverConnectionArgs())
             }
             // The DPI bypass route: vless-client sends dpiBypassRoute through ByeDPI while its own
             // check finds that path working, and into the tunnel otherwise (see ByeDpi).
@@ -319,10 +335,13 @@ class XrayService : Service() {
             if (!snapshot.vpnIpv6) {
                 cmdArgs.addAll(listOf("-dns-query-strategy", "UseIPv4"))
             }
-            if (geoFiles) {
+            snapshot.geoDir?.let { dir ->
                 cmdArgs.add("-assets-path")
-                cmdArgs.add(com.wireturn.app.domain.GeoAssetsManager.assetsDir(this@XrayService).absolutePath)
+                cmdArgs.add(dir.absolutePath)
             }
+            // The categories found missing are the user's set's - not a subscription's own.
+            val runsUsersGeo = snapshot.geoDir != null &&
+                    snapshot.geoDir == com.wireturn.app.domain.GeoAssetsManager.activeDir(this@XrayService)
 
             if (xrayJson != null) {
                 if (!geoFiles && com.wireturn.app.data.kernel.XrayJsonConfig.needsGeo(xrayJson)) {
@@ -401,7 +420,11 @@ class XrayService : Service() {
                 )
             }
 
-            AppLogsState.addLog(getString(R.string.log_xray_starting, redactedCommandLog(cmdArgs)))
+            // The server's address stays out of the log, whatever line names it (ServerHostMask).
+            val serverHosts = ServerHostMask.hostsOf(cmdArgs, xrayJson)
+            AppLogsState.addLog(
+                getString(R.string.log_xray_starting, ServerHostMask.mask(redactedCommandLog(cmdArgs), serverHosts))
+            )
             XrayServiceState.setMissingGeo(null)
             val proc = withContext(Dispatchers.IO) {
                 val builder = ProcessBuilder(cmdArgs).redirectErrorStream(true)
@@ -421,10 +444,10 @@ class XrayService : Service() {
                 while (true) {
                     val rawLine = reader.readLine() ?: break
                     val cleanLine = AppLogsState.stripAnsi(rawLine)
-                    AppLogsState.addLog("* [Xray] $cleanLine", xrayLogLevel(cleanLine))
+                    AppLogsState.addLog("* [Xray] ${ServerHostMask.mask(cleanLine, serverHosts)}", xrayLogLevel(cleanLine))
                     linesProcessed++
                     // Categories the geo files lack: vless-client dropped the rules naming them.
-                    GEO_MISSING.find(cleanLine)?.let { m ->
+                    GEO_MISSING.find(cleanLine)?.takeIf { runsUsersGeo }?.let { m ->
                         XrayServiceState.setMissingGeo(
                             XrayServiceState.MissingGeo(
                                 xraySettings.geoVariant,

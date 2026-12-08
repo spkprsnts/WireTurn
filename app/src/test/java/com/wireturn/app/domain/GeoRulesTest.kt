@@ -23,28 +23,44 @@ class GeoRulesTest {
     @Test
     fun neededFor_noGeoEntries_needsNothing() {
         val routing = profile("""{"DirectSites":["ya.ru"],"DirectIp":["10.0.0.0/8"]}""")
-        assertNull(GeoRules.neededFor(routing, installedId = null, custom = emptyList()))
-        assertNull(GeoRules.neededFor(null, installedId = null, custom = emptyList()))
+        assertNull(GeoRules.neededFor(routing, emptyList(), userHasSet = false, forUser = false) { false })
+        assertNull(GeoRules.neededFor(null, emptyList(), userHasSet = false, forUser = false) { false })
     }
 
     @Test
     fun neededFor_namesNoSource_defaultOnlyWhenNothingIsInstalled() {
         val routing = profile("""{"DirectSites":["geosite:ru"]}""")
         assertEquals(
-            GeoResourceSet.RUNETFREEDOM to false,
-            GeoRules.neededFor(routing, installedId = null, custom = emptyList())
+            GeoRules.Need(GeoResourceSet.RUNETFREEDOM, isNew = false, asUsersSet = true),
+            GeoRules.neededFor(routing, emptyList(), userHasSet = false, forUser = false) { false }
         )
-        assertNull(GeoRules.neededFor(routing, installedId = GeoResourceSet.V2FLY.id, custom = emptyList()))
+        assertNull(GeoRules.neededFor(routing, emptyList(), userHasSet = true, forUser = false) { false })
     }
 
     @Test
-    fun neededFor_namedSource_unlessItIsTheInstalledOne() {
+    fun neededFor_namedSource_unlessItIsReady() {
         val v2fly = GeoResourceSet.V2FLY
         val routing = profile(
             """{"DirectSites":["geosite:ru"],"Geoipurl":"${v2fly.geoipUrl}","Geositeurl":"${v2fly.geositeUrl}/"}"""
         )
-        assertEquals(v2fly to false, GeoRules.neededFor(routing, GeoResourceSet.RUNETFREEDOM.id, emptyList()))
-        assertNull(GeoRules.neededFor(routing, v2fly.id, emptyList()))
+        // A subscription's: only cached while the user has a set of their own.
+        assertEquals(
+            GeoRules.Need(v2fly, isNew = false, asUsersSet = false),
+            GeoRules.neededFor(routing, emptyList(), userHasSet = true, forUser = false) { false }
+        )
+        // With none, it becomes theirs; a settings link's always does.
+        assertEquals(true, GeoRules.neededFor(routing, emptyList(), userHasSet = false, forUser = false) { false }?.asUsersSet)
+        assertEquals(true, GeoRules.neededFor(routing, emptyList(), userHasSet = true, forUser = true) { false }?.asUsersSet)
+        assertNull(GeoRules.neededFor(routing, emptyList(), userHasSet = true, forUser = false) { it.id == v2fly.id })
+        assertEquals(v2fly, GeoRules.namedSource(routing, emptyList()))
+    }
+
+    @Test
+    fun cacheKey_sameFilesUnderAnyName() {
+        val v2fly = GeoResourceSet.V2FLY
+        val renamed = GeoResourceSet.custom("Mine", v2fly.geoipUrl.uppercase() + "/", " " + v2fly.geositeUrl)
+        assertEquals(GeoAssetsManager.keyOf(v2fly), GeoAssetsManager.keyOf(renamed))
+        assertTrue(GeoAssetsManager.keyOf(v2fly) != GeoAssetsManager.keyOf(GeoResourceSet.RUNETFREEDOM))
     }
 
     @Test
@@ -52,10 +68,10 @@ class GeoRulesTest {
         val routing = profile(
             """{"Name":"P","BlockSites":["geosite:ads"],"Geoipurl":"https://x/geoip.dat","Geositeurl":"https://x/geosite.dat"}"""
         )
-        val (source, isNew) = GeoRules.neededFor(routing, null, emptyList())!!
-        assertTrue(isNew)
-        assertTrue(source.isCustom)
+        val need = GeoRules.neededFor(routing, emptyList(), userHasSet = false, forUser = true) { false }!!
+        assertTrue(need.isNew)
+        assertTrue(need.source.isCustom)
         // Once in the list and installed, it's the same source - nothing more to download.
-        assertNull(GeoRules.neededFor(routing, source.id, listOf(source)))
+        assertNull(GeoRules.neededFor(routing, listOf(need.source), userHasSet = true, forUser = true) { it.id == need.source.id })
     }
 }

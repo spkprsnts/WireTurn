@@ -51,8 +51,8 @@ class XrayLinkTester(private val context: Context) {
                 count = links.size,
                 pingUrl = pingUrl,
                 settings = settings,
-                // The same ClientHello fragmentation the real connection would use (see XrayService).
-                fragment = settings.fragment,
+                // Reaching the server as the real connection would (see XrayService).
+                linkOptions = true,
                 useCustomCerts = useCustomCerts,
                 concurrency = concurrency,
                 // One link per line - a link never contains a line break, so the indexes line up.
@@ -73,8 +73,8 @@ class XrayLinkTester(private val context: Context) {
                 count = valid.size,
                 pingUrl = pingUrl,
                 settings = settings,
-                // A config brings its own fragmentation, if any.
-                fragment = false,
+                // A config brings its own, if any.
+                linkOptions = false,
                 useCustomCerts = useCustomCerts,
                 concurrency = concurrency,
                 input = valid.joinToString(
@@ -91,7 +91,7 @@ class XrayLinkTester(private val context: Context) {
         count: Int,
         pingUrl: String,
         settings: XraySettings,
-        fragment: Boolean,
+        linkOptions: Boolean,
         useCustomCerts: Boolean,
         concurrency: Int,
         input: String,
@@ -109,10 +109,10 @@ class XrayLinkTester(private val context: Context) {
             concurrency.coerceIn(1, XraySettings.MAX_PING_CHECK_CONCURRENCY).toString()
         )
         if (settings.dns.isNotBlank()) cmd.addAll(listOf("-dns", settings.dns))
-        if (fragment) cmd.addAll(listOf("-fragment", settings.fragmentArg))
+        if (linkOptions) cmd.addAll(settings.serverConnectionArgs())
         // A config's DNS may name geosite:/geoip: lists - read from the downloaded geo files.
-        if (GeoAssetsManager.filesExist(context)) {
-            cmd.addAll(listOf("-assets-path", GeoAssetsManager.assetsDir(context).absolutePath))
+        GeoAssetsManager.activeDir(context)?.let { dir ->
+            cmd.addAll(listOf("-assets-path", dir.absolutePath))
         }
 
         val builder = ProcessBuilder(cmd)

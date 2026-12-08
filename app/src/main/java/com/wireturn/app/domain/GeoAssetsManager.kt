@@ -88,8 +88,11 @@ data class GeoResourceSet(
 
 /**
  * Downloads geoip.dat/geosite.dat for [-route-direct]/[-route-block] geosite:/geoip: entries
- * (see external/vless-client's -assets-path flag). Installed once, shared by every profile -
- * see XraySettings.geoVariant and the -assets-path wiring in XrayService.
+ * (see external/vless-client's -assets-path flag) - each source into a cache folder of its own
+ * ([dirOf]), so switching between sources, or to a subscription's and back, takes no download
+ * while it's cached. One of them is the user's set ([activeDir], XraySettings.geoVariant's), the
+ * one their own routes run with; a subscription's routing profile runs with the source it names
+ * ([runDir]). Unused ones go in [prune].
  */
 class GeoAssetsManager(private val context: Context) {
 
@@ -101,11 +104,46 @@ class GeoAssetsManager(private val context: Context) {
     // aren't themselves observable - know to re-read them.
     val installedTick: StateFlow<Int> = _installedTick.asStateFlow()
 
-    fun installedFilesExist(): Boolean = filesExist(context)
+    /** Whether the user has a set - see [activeDir]. */
+    fun installedFilesExist(): Boolean = activeDir(context) != null
 
-    fun installedUpdatedAt(): Long {
-        if (!installedFilesExist()) return 0L
-        return File(assetsDir(context), GEOIP_FILE).lastModified()
+    fun installedUpdatedAt(): Long =
+        activeDir(context)?.let { File(it, GEOIP_FILE).lastModified() } ?: 0L
+
+    /** Whether [source]'s files are cached. */
+    fun has(source: GeoResourceSet): Boolean = hasFiles(dirOf(context, source))
+
+    /** Whether [source] is the user's set. */
+    fun isActive(source: GeoResourceSet): Boolean = activeDir(context)?.name == keyOf(source)
+
+    /** Makes the cached [source] the user's set - false when it isn't cached. */
+    fun activate(source: GeoResourceSet): Boolean {
+        val dir = dirOf(context, source)
+        if (!hasFiles(dir)) return false
+        writeActive(context, dir.name)
+        dir.setLastModified(System.currentTimeMillis())
+        AppLogsState.addLog("Geo resources: switched to the cached ${source.id}")
+        _installedTick.value++
+        return true
+    }
+
+    /** Files from before the cache, moved in as the user's set - [userSource]'s. */
+    fun migrateLegacy(userSource: GeoResourceSet?) {
+        if (migrateLegacy(context, userSource)) _installedTick.value++
+    }
+
+    /**
+     * Drops the cached sources other than the user's set and [keep] (the subscriptions'), the
+     * [KEEP_RECENT] used last aside - so switching back to one of them is still instant.
+     */
+    fun prune(keep: Collection<GeoResourceSet>) {
+        val kept = keep.map(::keyOf).toMutableSet()
+        activeDir(context)?.name?.let(kept::add)
+        val others = setsDir(context).listFiles()
+            ?.filter { it.isDirectory && it.name !in kept }
+            ?.sortedByDescending { it.lastModified() }
+            ?: return
+        others.drop(KEEP_RECENT).forEach { it.deleteRecursively() }
     }
 
     fun cancelDownload() {
@@ -113,10 +151,13 @@ class GeoAssetsManager(private val context: Context) {
         _state.value = GeoAssetsState.Idle
     }
 
+    /** Every cached source, the user's set with them - to free the space. */
     suspend fun delete() {
         if (_state.value is GeoAssetsState.Downloading) return
         withContext(Dispatchers.IO) {
             val dir = assetsDir(context)
+            setsDir(context).deleteRecursively()
+            File(dir, ACTIVE_FILE).delete()
             File(dir, GEOIP_FILE).delete()
             File(dir, GEOSITE_FILE).delete()
         }
@@ -124,16 +165,20 @@ class GeoAssetsManager(private val context: Context) {
         _installedTick.value++
     }
 
-    suspend fun download(variant: GeoResourceSet) {
+    /**
+     * Downloads [variant] into its cache folder - the user's set with [asUsersSet], otherwise
+     * only cached (a subscription's).
+     */
+    suspend fun download(variant: GeoResourceSet, asUsersSet: Boolean = true) {
         cancelOngoingWork()
 
         withWorker {
             AppLogsState.addLog("Downloading geo resources (${variant.id})...")
-            _state.value = GeoAssetsState.Downloading(variant)
+            _state.value = GeoAssetsState.Downloading(variant, asUsersSet)
             _downloadProgress.value = 0
             try {
                 withContext(Dispatchers.IO) {
-                    val dir = assetsDir(context)
+                    val dir = dirOf(context, variant)
                     dir.mkdirs()
                     val proxy = activeLocalSocksProxy()
                     AppLogsState.addLog(
@@ -162,6 +207,7 @@ class GeoAssetsManager(private val context: Context) {
 
                         tmpGeoip.copyTo(File(dir, GEOIP_FILE), overwrite = true)
                         tmpGeosite.copyTo(File(dir, GEOSITE_FILE), overwrite = true)
+                        if (asUsersSet) writeActive(context, dir.name)
                     } finally {
                         tmpGeoip.delete()
                         tmpGeosite.delete()
@@ -249,11 +295,73 @@ class GeoAssetsManager(private val context: Context) {
         private val _installedTick = MutableStateFlow(0)
         private var activeJob: Job? = null
 
+        private const val SETS_DIR = "sets"
+
+        // The user's set's folder name, in a file of its own: it can be a source since removed
+        // from the custom list - its files stay theirs.
+        private const val ACTIVE_FILE = "active"
+        private const val LEGACY_KEY = "legacy"
+        private const val KEEP_RECENT = 2
+        private val KEY = Regex("^[a-z0-9]{1,32}$")
+        private val legacyLock = Any()
+
         fun assetsDir(context: Context): File = File(context.filesDir, "geo_assets")
 
-        fun filesExist(context: Context): Boolean {
-            val dir = assetsDir(context)
-            return File(dir, GEOIP_FILE).exists() && File(dir, GEOSITE_FILE).exists()
+        private fun setsDir(context: Context): File = File(assetsDir(context), SETS_DIR)
+
+        /** [source]'s cache folder - by its files' addresses, so the same files are found under any name. */
+        fun dirOf(context: Context, source: GeoResourceSet): File = File(setsDir(context), keyOf(source))
+
+        internal fun keyOf(source: GeoResourceSet): String {
+            fun norm(url: String) = url.trim().trimEnd('/').lowercase()
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest("${norm(source.geoipUrl)}|${norm(source.geositeUrl)}".toByteArray())
+            return digest.take(8).joinToString("") { "%02x".format(it) }
+        }
+
+        fun hasFiles(dir: File): Boolean = File(dir, GEOIP_FILE).exists() && File(dir, GEOSITE_FILE).exists()
+
+        /** The user's set - what their own routes run with - or null when they have none. */
+        fun activeDir(context: Context): File? {
+            val key = File(assetsDir(context), ACTIVE_FILE).takeIf { it.exists() }
+                ?.let { runCatching { it.readText().trim() }.getOrNull() }
+                ?.takeIf { KEY.matches(it) } ?: return null
+            return File(setsDir(context), key).takeIf(::hasFiles)
+        }
+
+        private fun writeActive(context: Context, key: String) {
+            File(assetsDir(context), ACTIVE_FILE).writeText(key)
+        }
+
+        /**
+         * The files to run with: the source [routing] names while it's cached - a subscription's
+         * routing profile - otherwise the user's set; null with neither.
+         */
+        fun runDir(context: Context, routing: RoutingProfile?, custom: List<GeoResourceSet>): File? {
+            GeoRules.namedSource(routing, custom)?.let { dirOf(context, it) }?.takeIf(::hasFiles)?.let {
+                it.setLastModified(System.currentTimeMillis())
+                return it
+            }
+            return activeDir(context)
+        }
+
+        /**
+         * The files from before the cache (straight in [assetsDir]), moved into [userSource]'s
+         * folder as the user's set. True when there were any.
+         */
+        fun migrateLegacy(context: Context, userSource: GeoResourceSet?): Boolean = synchronized(legacyLock) {
+            val root = assetsDir(context)
+            if (!hasFiles(root)) return false
+            val target = userSource?.let { dirOf(context, it) } ?: File(setsDir(context), LEGACY_KEY)
+            target.mkdirs()
+            if (!hasFiles(target)) {
+                File(root, GEOIP_FILE).renameTo(File(target, GEOIP_FILE))
+                File(root, GEOSITE_FILE).renameTo(File(target, GEOSITE_FILE))
+            }
+            File(root, GEOIP_FILE).delete()
+            File(root, GEOSITE_FILE).delete()
+            if (activeDir(context) == null && hasFiles(target)) writeActive(context, target.name)
+            true
         }
     }
 }

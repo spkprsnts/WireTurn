@@ -447,6 +447,14 @@ data class XraySettings(
     val fragmentPackets: String = FragmentParams.DEFAULT_PACKETS,
     val fragmentLength: String = FragmentParams.DEFAULT_LENGTH,
     val fragmentDelay: String = FragmentParams.DEFAULT_DELAY,
+    // The server's domain resolved through DoH rather than the system resolver - see
+    // ServerResolveParams; the IP is optional.
+    val serverResolve: Boolean = false,
+    val serverResolveDoh: String = ServerResolveParams.DEFAULT_DOH,
+    val serverResolveIp: String = ServerResolveParams.DEFAULT_IP,
+    // Junk UDP packets before the first one to the server, for UDP transports - see NoiseParams.
+    val noise: Boolean = false,
+    val noisePackets: String = NoiseParams.DEFAULT,
     // Which geoip.dat/geosite.dat variant is currently installed - see GeoAssetsManager.
     val geoVariant: String = "runetfreedom",
     // ByeDPI next to Xray (see ByeDpi, XrayService): dpiBypassRoute is sent straight out through
@@ -496,7 +504,13 @@ data class XraySettings(
             fragmentLength = (fragmentLength as Any?)?.toString()?.trim()
                 ?.takeIf(FragmentParams::isValidLength) ?: FragmentParams.DEFAULT_LENGTH,
             fragmentDelay = (fragmentDelay as Any?)?.toString()?.trim()
-                ?.takeIf(FragmentParams::isValidDelay) ?: FragmentParams.DEFAULT_DELAY
+                ?.takeIf(FragmentParams::isValidDelay) ?: FragmentParams.DEFAULT_DELAY,
+            serverResolveDoh = (serverResolveDoh as Any?)?.toString()?.trim()
+                ?.takeIf(ServerResolveParams::isValidDoh) ?: ServerResolveParams.DEFAULT_DOH,
+            serverResolveIp = (serverResolveIp as Any?)?.toString()?.trim()
+                ?.takeIf(ServerResolveParams::isValidIp) ?: "",
+            noisePackets = (noisePackets as Any?)?.toString()?.let(NoiseParams::normalize)
+                ?: NoiseParams.DEFAULT
         )
 
         if (current.isProxyAuthEnabled && (current.proxyUser.isBlank() || current.proxyPass.isBlank())) {
@@ -517,6 +531,21 @@ data class XraySettings(
 
     /** vless-client's -fragment for [fragment]'s parts. */
     val fragmentArg: String get() = FragmentParams.arg(fragmentPackets, fragmentLength, fragmentDelay)
+
+    /**
+     * vless-client's flags for how it reaches the server - -fragment, -server-resolve-*, -noise:
+     * for a link or WireGuard, not a config of its own. A part that isn't valid is left out
+     * rather than passed on - vless-client wouldn't start with it.
+     */
+    fun serverConnectionArgs(): List<String> = buildList {
+        if (fragment) addAll(listOf("-fragment", fragmentArg))
+        if (serverResolve && ServerResolveParams.isValidDoh(serverResolveDoh)) {
+            addAll(listOf("-server-resolve-doh", serverResolveDoh.trim()))
+            serverResolveIp.trim().takeIf { it.isNotEmpty() && ServerResolveParams.isValidIp(it) }
+                ?.let { addAll(listOf("-server-resolve-ip", it)) }
+        }
+        if (noise) NoiseParams.normalize(noisePackets)?.let { addAll(listOf("-noise", it)) }
+    }
 
     companion object {
         const val DEFAULT_SOCKS_BIND_ADDRESS = "127.0.0.1:1080"

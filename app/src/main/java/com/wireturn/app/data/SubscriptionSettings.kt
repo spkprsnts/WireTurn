@@ -32,6 +32,13 @@ data class SubscriptionSettings(
     val fragmentPackets: String? = null,
     val fragmentLength: String? = null,
     val fragmentDelay: String? = null,
+    // The server's domain through DoH (ServerResolveParams), each part only when valid.
+    val serverResolve: Boolean? = null,
+    val serverResolveDoh: String? = null,
+    val serverResolveIp: String? = null,
+    // Junk UDP packets before the first one (NoiseParams): the -noise JSON built from its keys.
+    val noise: Boolean? = null,
+    val noisePackets: String? = null,
     val dpiBypass: Boolean? = null,
     val dpiBypassArgs: String? = null,
     val dpiBypassRoute: String? = null,
@@ -61,6 +68,8 @@ data class SubscriptionSettings(
         if (fragment != null || fragmentPackets != null || fragmentLength != null || fragmentDelay != null) {
             add(Key.FRAGMENT)
         }
+        if (serverResolve != null || serverResolveDoh != null || serverResolveIp != null) add(Key.SERVER_RESOLVE)
+        if (noise != null || noisePackets != null) add(Key.NOISE)
         if (dpiBypass != null || dpiBypassArgs != null || dpiBypassRoute != null) add(Key.DPI_BYPASS)
         if (watchdogEternal != null || watchdogMaxInterval != null) add(Key.WATCHDOG)
         if (bypassLan != null) add(Key.LAN)
@@ -76,7 +85,7 @@ data class SubscriptionSettings(
 
     /** The groups the settings screens show what a subscription sets in. */
     enum class Key {
-        VPN, PER_APP, ROUTING, FRAGMENT, DPI_BYPASS, WATCHDOG,
+        VPN, PER_APP, ROUTING, FRAGMENT, SERVER_RESOLVE, NOISE, DPI_BYPASS, WATCHDOG,
         LAN, IPV6, WAIT_FOR_NETWORK, RELOAD_ON_NETWORK_CHANGE
     }
 
@@ -113,6 +122,11 @@ data class SubscriptionSettings(
         fragmentPackets?.let { out = out.copy(fragmentPackets = it) }
         fragmentLength?.let { out = out.copy(fragmentLength = it) }
         fragmentDelay?.let { out = out.copy(fragmentDelay = it) }
+        serverResolve?.let { out = out.copy(serverResolve = it) }
+        serverResolveDoh?.let { out = out.copy(serverResolveDoh = it) }
+        serverResolveIp?.let { out = out.copy(serverResolveIp = it) }
+        noise?.let { out = out.copy(noise = it) }
+        noisePackets?.let { out = out.copy(noisePackets = it) }
         dpiBypass?.let { out = out.copy(dpiBypass = it) }
         dpiBypassArgs?.let { out = out.copy(dpiBypassArgs = it) }
         dpiBypassRoute?.let { out = out.copy(dpiBypassRoute = it) }
@@ -149,6 +163,18 @@ data class SubscriptionSettings(
         const val FRAGMENTATION_PACKETS = "fragmentation-packets"
         const val FRAGMENTATION_LENGTH = "fragmentation-length"
         const val FRAGMENTATION_INTERVAL = "fragmentation-interval"
+        const val SERVER_RESOLVE_ENABLE = "server-address-resolve-enable"
+        const val SERVER_RESOLVE_DOH = "server-address-resolve-dns-domain"
+        const val SERVER_RESOLVE_IP = "server-address-resolve-dns-ip"
+        const val NOISES_ENABLE = "noises-enable"
+
+        /** INCY's name for the packet's type ([NOISES_PACKET_TYPE] is Happ's) - rand among them. */
+        const val NOISES_TYPE = "noises-type"
+        const val NOISES_PACKET_TYPE = "noises-packet-type"
+        const val NOISES_PACKET = "noises-packet"
+        const val NOISES_DELAY = "noises-delay"
+        const val NOISES_RAND = "noises-rand"
+        const val NOISES_RAND_RANGE = "noises-rand-range"
         const val DPI_BYPASS_ENABLE = "dpi-bypass-enable"
         const val DPI_BYPASS_ARGS = "dpi-bypass-args"
         const val DPI_BYPASS_ROUTE = "dpi-bypass-route"
@@ -181,7 +207,9 @@ data class SubscriptionSettings(
         val KEYS = listOf(
             VPN_ENABLE, PER_APP_MODE, PER_APP_ENABLE, PER_APP_LIST, PER_APP_LIST_INVERT,
             PER_APP_LIST_SET, ROUTING, ROUTING_ENABLE, FRAGMENTATION_ENABLE, FRAGMENTATION_PACKETS,
-            FRAGMENTATION_LENGTH, FRAGMENTATION_INTERVAL,
+            FRAGMENTATION_LENGTH, FRAGMENTATION_INTERVAL, SERVER_RESOLVE_ENABLE, SERVER_RESOLVE_DOH,
+            SERVER_RESOLVE_IP, NOISES_ENABLE, NOISES_TYPE, NOISES_PACKET_TYPE, NOISES_PACKET,
+            NOISES_DELAY, NOISES_RAND, NOISES_RAND_RANGE,
             DPI_BYPASS_ENABLE, DPI_BYPASS_ARGS, DPI_BYPASS_ROUTE, WATCHDOG_ETERNAL,
             EXCLUDE_LOCAL_NETWORKS, IPV6_ENABLE, WATCHDOG_MAX_INTERVAL, WAIT_FOR_NETWORK,
             RELOAD_ON_NETWORK_CHANGE
@@ -230,6 +258,17 @@ data class SubscriptionSettings(
                     ?.takeIf(FragmentParams::isValidPackets),
                 fragmentLength = value(FRAGMENTATION_LENGTH)?.takeIf(FragmentParams::isValidLength),
                 fragmentDelay = value(FRAGMENTATION_INTERVAL)?.takeIf(FragmentParams::isValidDelay),
+                serverResolve = flag(SERVER_RESOLVE_ENABLE),
+                serverResolveDoh = value(SERVER_RESOLVE_DOH)?.takeIf(ServerResolveParams::isValidDoh),
+                serverResolveIp = value(SERVER_RESOLVE_IP)?.takeIf(ServerResolveParams::isValidIp),
+                noise = flag(NOISES_ENABLE),
+                noisePackets = NoiseParams.fromProvider(
+                    type = value(NOISES_PACKET_TYPE) ?: value(NOISES_TYPE),
+                    packet = value(NOISES_PACKET),
+                    delay = value(NOISES_DELAY),
+                    rand = value(NOISES_RAND),
+                    randRange = value(NOISES_RAND_RANGE)
+                ),
                 dpiBypass = flag(DPI_BYPASS_ENABLE),
                 // ByeDpi.userArgs drops what would take over the process, as for the user's own.
                 dpiBypassArgs = value(DPI_BYPASS_ARGS),

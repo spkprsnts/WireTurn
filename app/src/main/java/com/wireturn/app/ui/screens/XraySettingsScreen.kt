@@ -74,6 +74,8 @@ import androidx.compose.ui.unit.dp
 import com.wireturn.app.ByeDpi
 import com.wireturn.app.R
 import com.wireturn.app.data.FragmentParams
+import com.wireturn.app.data.NoiseParams
+import com.wireturn.app.data.ServerResolveParams
 import com.wireturn.app.data.XraySettings
 import com.wireturn.app.domain.GeoResourceSet
 import com.wireturn.app.domain.GeoRules
@@ -146,6 +148,11 @@ fun XraySettingsScreen(
     var fragmentPackets by remember { mutableStateOf(initialXraySettings.fragmentPackets) }
     var fragmentLength by remember { mutableStateOf(initialXraySettings.fragmentLength) }
     var fragmentDelay by remember { mutableStateOf(initialXraySettings.fragmentDelay) }
+    var serverResolve by remember { mutableStateOf(initialXraySettings.serverResolve) }
+    var serverResolveDoh by remember { mutableStateOf(initialXraySettings.serverResolveDoh) }
+    var serverResolveIp by remember { mutableStateOf(initialXraySettings.serverResolveIp) }
+    var noise by remember { mutableStateOf(initialXraySettings.noise) }
+    var noisePackets by remember { mutableStateOf(initialXraySettings.noisePackets) }
     var dpiBypass by remember { mutableStateOf(initialXraySettings.dpiBypass) }
     var dpiBypassArgs by remember { mutableStateOf(initialXraySettings.dpiBypassArgs) }
     var dpiBypassRoute by remember { mutableStateOf(initialXraySettings.dpiBypassRoute) }
@@ -174,7 +181,7 @@ fun XraySettingsScreen(
     // just-deleted) previously installed variant - otherwise the label lies about what's
     // actually happening (e.g. still saying "v2fly" while RunetFreedom is being fetched).
     val displayedVariant =
-        (geoAssetsState as? GeoAssetsState.Downloading)?.variant ?: installedVariant
+        (geoAssetsState as? GeoAssetsState.Downloading)?.takeIf { it.asUsersSet }?.variant ?: installedVariant
     val installedVariantLabel = geoVariantLabel(displayedVariant)
     val geoDateFormat =
         remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
@@ -204,6 +211,11 @@ fun XraySettingsScreen(
         fragmentPackets,
         fragmentLength,
         fragmentDelay,
+        serverResolve,
+        serverResolveDoh,
+        serverResolveIp,
+        noise,
+        noisePackets,
         dpiBypass,
         dpiBypassArgs,
         dpiBypassRoute,
@@ -226,6 +238,11 @@ fun XraySettingsScreen(
             fragmentPackets = fragmentPackets,
             fragmentLength = fragmentLength,
             fragmentDelay = fragmentDelay,
+            serverResolve = serverResolve,
+            serverResolveDoh = serverResolveDoh,
+            serverResolveIp = serverResolveIp,
+            noise = noise,
+            noisePackets = noisePackets,
             dpiBypass = dpiBypass,
             dpiBypassArgs = dpiBypassArgs,
             dpiBypassRoute = dpiBypassRoute,
@@ -249,6 +266,11 @@ fun XraySettingsScreen(
                 currentXraySettings.fragmentPackets != initialXraySettings.fragmentPackets ||
                 currentXraySettings.fragmentLength != initialXraySettings.fragmentLength ||
                 currentXraySettings.fragmentDelay != initialXraySettings.fragmentDelay ||
+                currentXraySettings.serverResolve != initialXraySettings.serverResolve ||
+                currentXraySettings.serverResolveDoh != initialXraySettings.serverResolveDoh ||
+                currentXraySettings.serverResolveIp != initialXraySettings.serverResolveIp ||
+                currentXraySettings.noise != initialXraySettings.noise ||
+                currentXraySettings.noisePackets != initialXraySettings.noisePackets ||
                 currentXraySettings.dpiBypass != initialXraySettings.dpiBypass ||
                 currentXraySettings.dpiBypassArgs != initialXraySettings.dpiBypassArgs ||
                 currentXraySettings.dpiBypassRoute != initialXraySettings.dpiBypassRoute ||
@@ -385,6 +407,15 @@ fun XraySettingsScreen(
             val fragmentParamsLock = profileLock ?: subscriptionLockNote(activeSubscriptionSettings) {
                 it.fragmentPackets != null || it.fragmentLength != null || it.fragmentDelay != null
             }
+            val serverResolveLock = profileLock
+                ?: subscriptionLockNote(activeSubscriptionSettings) { it.serverResolve != null }
+            val serverResolveParamsLock = profileLock ?: subscriptionLockNote(activeSubscriptionSettings) {
+                it.serverResolveDoh != null || it.serverResolveIp != null
+            }
+            val noiseLock = profileLock
+                ?: subscriptionLockNote(activeSubscriptionSettings) { it.noise != null }
+            val noiseParamsLock = profileLock
+                ?: subscriptionLockNote(activeSubscriptionSettings) { it.noisePackets != null }
             val dpiBypassLock =
                 subscriptionLockNote(activeSubscriptionSettings) { it.dpiBypass != null }
             val dpiArgsLock =
@@ -505,7 +536,7 @@ fun XraySettingsScreen(
                 }
 
                 SectionItem(
-                    position = ItemPosition.Bottom,
+                    position = ItemPosition.Middle,
                     lockedBy = fakeDnsLock,
                     onClick = {
                         fakeDns = !fakeDns
@@ -523,6 +554,54 @@ fun XraySettingsScreen(
                         onCheckedChange = { fakeDns = it },
                         isModified = fakeDns != initialXraySettings.fakeDns
                     )
+                }
+
+                // The server's own domain through DoH - against a resolver that swaps or blocks it.
+                SectionItem(
+                    position = if (shown.serverResolve) ItemPosition.Middle else ItemPosition.Bottom,
+                    lockedBy = serverResolveLock,
+                    onClick = {
+                        serverResolve = !serverResolve
+                        HapticUtil.perform(
+                            context,
+                            if (serverResolve) HapticUtil.Pattern.TOGGLE_ON else HapticUtil.Pattern.TOGGLE_OFF
+                        )
+                    }
+                ) {
+                    SwitchRow(
+                        label = stringResource(R.string.xray_settings_server_resolve_label),
+                        supportingText = stringResource(R.string.xray_settings_server_resolve_desc),
+                        checked = shown.serverResolve,
+                        onCheckedChange = { serverResolve = it },
+                        isModified = serverResolve != initialXraySettings.serverResolve
+                    )
+                }
+
+                ExpandableSection(visible = shown.serverResolve) {
+                    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                        SectionItem(position = ItemPosition.Middle, lockedBy = serverResolveParamsLock) {
+                            TextFieldRow(
+                                label = stringResource(R.string.xray_settings_server_resolve_doh_label),
+                                value = shown.serverResolveDoh,
+                                onValueChange = { serverResolveDoh = it.trim() },
+                                placeholder = ServerResolveParams.DEFAULT_DOH,
+                                isError = !ServerResolveParams.isValidDoh(shown.serverResolveDoh),
+                                isModified = serverResolveDoh != initialXraySettings.serverResolveDoh,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                            )
+                        }
+                        SectionItem(position = ItemPosition.Bottom, lockedBy = serverResolveParamsLock) {
+                            TextFieldRow(
+                                label = stringResource(R.string.xray_settings_server_resolve_ip_label),
+                                value = shown.serverResolveIp,
+                                onValueChange = { serverResolveIp = it.trim() },
+                                placeholder = ServerResolveParams.DEFAULT_IP,
+                                supportingText = stringResource(R.string.xray_settings_server_resolve_ip_desc),
+                                isError = !ServerResolveParams.isValidIp(shown.serverResolveIp),
+                                isModified = serverResolveIp != initialXraySettings.serverResolveIp
+                            )
+                        }
+                    }
                 }
             }
 
@@ -771,6 +850,44 @@ fun XraySettingsScreen(
                                 isModified = fragmentDelay != initialXraySettings.fragmentDelay
                             )
                         }
+                    }
+                }
+
+                SectionItem(
+                    position = ItemPosition.Middle,
+                    lockedBy = noiseLock,
+                    onClick = {
+                        noise = !noise
+                        HapticUtil.perform(
+                            context,
+                            if (noise) HapticUtil.Pattern.TOGGLE_ON else HapticUtil.Pattern.TOGGLE_OFF
+                        )
+                    }
+                ) {
+                    SwitchRow(
+                        label = stringResource(R.string.xray_settings_noise_label),
+                        supportingText = stringResource(R.string.xray_settings_noise_desc),
+                        checked = shown.noise,
+                        onCheckedChange = { noise = it },
+                        isModified = noise != initialXraySettings.noise
+                    )
+                }
+
+                // Its packets, as Xray's noise items - JSON, as vless-client's -noise takes it.
+                ExpandableSection(visible = shown.noise) {
+                    SectionItem(position = ItemPosition.Middle, lockedBy = noiseParamsLock) {
+                        TextFieldRow(
+                            label = stringResource(R.string.xray_settings_noise_packets_label),
+                            value = shown.noisePackets,
+                            onValueChange = { noisePackets = it },
+                            placeholder = NoiseParams.DEFAULT,
+                            supportingText = stringResource(R.string.xray_settings_noise_packets_desc),
+                            isError = NoiseParams.normalize(shown.noisePackets) == null,
+                            isModified = noisePackets != initialXraySettings.noisePackets,
+                            singleLine = false,
+                            minLines = 1,
+                            maxLines = 5
+                        )
                     }
                 }
 

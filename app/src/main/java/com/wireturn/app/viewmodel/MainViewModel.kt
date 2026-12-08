@@ -1002,7 +1002,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { downloadGeoAssetsNow(variant) }
     }
 
+    // The user's set: another source already cached is switched to at once; the current one is
+    // downloaded again (its update), one not cached downloaded.
     private suspend fun downloadGeoAssetsNow(variant: com.wireturn.app.domain.GeoResourceSet) {
+        if (!geoAssetsManager.isActive(variant) && geoAssetsManager.activate(variant)) {
+            updateXraySettings(xraySettings.value.copy(geoVariant = variant.id))
+            return
+        }
         geoAssetsManager.download(variant)
         if (geoAssetsManager.state.value is GeoAssetsState.Success) {
             updateXraySettings(xraySettings.value.copy(geoVariant = variant.id))
@@ -1027,6 +1033,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun autoDownloadGeo(
         source: com.wireturn.app.domain.GeoResourceSet,
         log: String,
+        asUsersSet: Boolean = true,
         before: suspend () -> Unit = {}
     ) {
         val key = "${source.geoipUrl}|${source.geositeUrl}"
@@ -1040,7 +1047,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 before()
-                downloadGeoAssetsNow(source)
+                if (asUsersSet) downloadGeoAssetsNow(source)
+                else geoAssetsManager.download(source, asUsersSet = false)
             } finally {
                 autoGeoBusy.value = false
             }
@@ -1048,23 +1056,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * The geo files [routing] needs, when the installed ones don't have them: the source it names,
-     * or the default one when it names none and nothing is installed - and whether that source is
-     * a new custom one (see GeoRules.neededFor). [download] gets it, the custom one saved first.
+     * The geo files [routing] needs, when they aren't there (GeoRules.neededFor): a subscription's
+     * cached for it, a settings link's ([forUser]) as the user's set. [download] gets the need and
+     * what saves a new custom source first - only one that becomes the user's set goes in the list.
      */
     private suspend fun ensureGeoFor(
         routing: com.wireturn.app.domain.RoutingProfile?,
-        download: (com.wireturn.app.domain.GeoResourceSet, suspend () -> Unit) -> Unit
+        forUser: Boolean,
+        download: (com.wireturn.app.domain.GeoRules.Need, suspend () -> Unit) -> Unit
     ) {
-        val installedId = prefs.userXraySettingsFlow.first().geoVariant
-            .takeIf { geoAssetsManager.installedFilesExist() }
         val custom = prefs.customGeoSourcesFlow.first()
-        val (source, isNew) = com.wireturn.app.domain.GeoRules.neededFor(
+        val need = com.wireturn.app.domain.GeoRules.neededFor(
             routing,
-            installedId,
-            custom
+            custom,
+            userHasSet = geoAssetsManager.installedFilesExist(),
+            forUser = forUser,
+            ready = if (forUser) geoAssetsManager::isActive else geoAssetsManager::has
         ) ?: return
-        download(source) { if (isNew) prefs.saveCustomGeoSources(custom + source) }
+        download(need) { if (need.isNew && need.asUsersSet) prefs.saveCustomGeoSources(custom + need.source) }
     }
 
     init {
@@ -1079,14 +1088,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }.collect { (active, state, busy) ->
                 if (state is GeoAssetsState.Downloading || busy) return@collect
                 val settings = active?.settings ?: return@collect
-                ensureGeoFor(settings.effectiveRouting) { source, saveSource ->
+                ensureGeoFor(settings.effectiveRouting, forUser = false) { need, saveSource ->
                     autoDownloadGeo(
-                        source,
+                        need.source,
                         "Subscription routing needs geo files: downloading them",
+                        need.asUsersSet,
                         saveSource
                     )
                 }
             }
+        }
+        // The geo cache: files from before it moved in, then what nothing uses any more dropped -
+        // the user's set, the subscriptions' and a couple used last stay.
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val custom = prefs.customGeoSourcesFlow.first()
+                geoAssetsManager.migrateLegacy(
+                    com.wireturn.app.domain.GeoResourceSet.find(prefs.userXraySettingsFlow.first().geoVariant, custom)
+                )
+            }
+            combine(
+                prefs.subscriptionsFlow,
+                prefs.customGeoSourcesFlow,
+                geoAssetsInstalledTick,
+                geoAssetsState
+            ) { subs, custom, _, state -> Triple(subs, custom, state) }
+                .collect { (subs, custom, state) ->
+                    if (state is GeoAssetsState.Downloading) return@collect
+                    val keep = subs.mapNotNull {
+                        com.wireturn.app.domain.GeoRules.namedSource(it.settingsInEffect?.effectiveRouting, custom)
+                    }
+                    withContext(Dispatchers.IO) { geoAssetsManager.prune(keep) }
+                }
         }
         // A profile's full Xray config with geosite:/geoip: entries won't start without geo files
         // at all. Full configs are written for complete files - every v2fly category (INCY's
@@ -1163,10 +1196,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             AppLogsState.addLog("Settings applied from a link: ${s.keys.joinToString { it.name.lowercase() }}")
 
             val routing = s.effectiveRouting ?: return@launch
-            ensureGeoFor(routing) { source, saveSource ->
+            ensureGeoFor(routing, forUser = true) { need, saveSource ->
                 viewModelScope.launch {
                     saveSource()
-                    downloadGeoAssetsNow(source)
+                    downloadGeoAssetsNow(need.source)
                 }
             }
         }

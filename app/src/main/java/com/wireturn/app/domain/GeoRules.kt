@@ -39,20 +39,40 @@ object GeoRules {
         return GeoResourceSet.custom(profile.name.orEmpty(), geoip, geosite) to true
     }
 
+    /** The source [routing] names, when its geo entries need one - null otherwise. */
+    fun namedSource(routing: RoutingProfile?, custom: List<GeoResourceSet>): GeoResourceSet? {
+        if (routing == null || !needsGeo(routing)) return null
+        return sourceFor(routing, custom)?.first
+    }
+
+    private fun needsGeo(routing: RoutingProfile) = needsGeo(routing.routeDirect) || needsGeo(routing.routeBlock)
+
     /**
-     * What a subscription's routing profile needs downloaded for its geo entries to run, or null:
-     * the source it names, unless that's the installed one ([installedId], null with no files);
-     * one that names none takes whatever is installed, or the default source when nothing is.
+     * A download a routing profile's geo entries need: [source], [isNew] to the custom list,
+     * and whether it becomes the user's set ([asUsersSet]) or is only cached for it.
+     */
+    data class Need(val source: GeoResourceSet, val isNew: Boolean, val asUsersSet: Boolean)
+
+    /**
+     * What [routing] needs downloaded for its geo entries to run, or null: the source it names
+     * unless [ready] says it's there; one that names none takes the user's set, or the default
+     * source when they have none ([userHasSet]). [forUser]: routing written into the user's own
+     * settings (a settings link) - its source becomes their set; a subscription's only gets
+     * cached, unless the user has no set at all.
      */
     fun neededFor(
         routing: RoutingProfile?,
-        installedId: String?,
-        custom: List<GeoResourceSet>
-    ): Pair<GeoResourceSet, Boolean>? {
-        if (routing == null) return null
-        if (!needsGeo(routing.routeDirect) && !needsGeo(routing.routeBlock)) return null
+        custom: List<GeoResourceSet>,
+        userHasSet: Boolean,
+        forUser: Boolean,
+        ready: (GeoResourceSet) -> Boolean
+    ): Need? {
+        if (routing == null || !needsGeo(routing)) return null
         val named = sourceFor(routing, custom)
-        if (named != null) return named.takeIf { it.first.id != installedId }
-        return if (installedId == null) GeoResourceSet.RUNETFREEDOM to false else null
+        if (named != null) {
+            return if (ready(named.first)) null
+            else Need(named.first, named.second, asUsersSet = forUser || !userHasSet)
+        }
+        return if (userHasSet) null else Need(GeoResourceSet.RUNETFREEDOM, isNew = false, asUsersSet = true)
     }
 }

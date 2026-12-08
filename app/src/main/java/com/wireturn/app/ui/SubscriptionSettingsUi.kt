@@ -20,6 +20,8 @@ fun subscriptionSettingLabel(key: SubscriptionSettings.Key): String = stringReso
         SubscriptionSettings.Key.PER_APP -> R.string.sub_setting_per_app
         SubscriptionSettings.Key.ROUTING -> R.string.sub_setting_routing
         SubscriptionSettings.Key.FRAGMENT -> R.string.sub_setting_fragment
+        SubscriptionSettings.Key.SERVER_RESOLVE -> R.string.sub_setting_server_resolve
+        SubscriptionSettings.Key.NOISE -> R.string.sub_setting_noise
         SubscriptionSettings.Key.DPI_BYPASS -> R.string.sub_setting_dpi_bypass
         SubscriptionSettings.Key.WATCHDOG -> R.string.sub_setting_watchdog
         SubscriptionSettings.Key.LAN -> R.string.sub_setting_lan
