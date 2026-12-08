@@ -125,10 +125,6 @@ class CoreService : Service() {
     private var lastKnownFailureReason: String? = null
     private var minRestartDelayMs = 0L
 
-    // A kernel's ask that this run's failed start be retried anyway - see KernelLogContext.
-    @Volatile
-    private var retryFailedStart = false
-
     // A failure no retry fixes (the kernel isn't built for this ABI, the config turned invalid) -
     // ends the session even with the eternal watchdog. Cleared by a valid config change.
     @Volatile
@@ -231,10 +227,6 @@ class CoreService : Service() {
 
         override fun setMinRestartDelay(delayMs: Long) {
             minRestartDelayMs = delayMs
-        }
-
-        override fun retryFailedStart() {
-            retryFailedStart = true
         }
 
         override fun onNativeTunConfig(address: String, dns: List<String>, mtu: Int) {
@@ -653,7 +645,6 @@ class CoreService : Service() {
             // this run's own handler (if any) should set it before the failure check below reads it.
             lastKnownFailureReason = null
             minRestartDelayMs = 0L
-            retryFailedStart = false
             // Decided per run: VPN mode without Xray lets the kernel take the tun itself (no hev).
             // A fresh name each run - the kernel accepts the tun only once per process.
             nativeTunSocket = if (usesNativeTun(
@@ -705,7 +696,10 @@ class CoreService : Service() {
                 }
                 // The eternal watchdog retries a failed start like any other exit - what this run
                 // failed on (a server down, a call gone) may well pass. Only what can't is final.
-                if ((!watchdog.eternal && !retryFailedStart) || nonRetryableFailure) {
+                // A check still up (an OpenFlux Yandex one outlives its run) only helps the next
+                // start - stopping would close it: retried within the regular limit then too.
+                val checkPending = CoreServiceState.captchaSession.value?.yandexCheckTransport != null
+                if ((!watchdog.eternal && !checkPending) || nonRetryableFailure) {
                     delay(3_000.milliseconds)
                     if (isActive && !userStopped.get()) {
                         withContext(Dispatchers.Main) { stopSelf() }

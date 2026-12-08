@@ -123,17 +123,11 @@ object QwdttKernel : Kernel {
             null
         }
         val run = if (calls != null) o.copy(vkHashes = calls.keys.joinToString(",")) else {
-            // A profile from before VK Teams (vkTeams null) never had a mode of its own here - the
-            // service always ran it as the account, and its stored vkAccount may be the old default's
-            // false: it goes on as the account, as it always did, not anonymously.
-            val own = o.copy(credsUrl = "", credsToken = "").let { own ->
-                if (own.vkTeams == null) own.withVkMode(VkMode.ACCOUNT) else own
-            }.let { own ->
-                if (own.usesVkTeams() || own.vkHashes.isNotBlank()) own
-                else own.copy(
-                    vkHashes = TurnCredsService.knownCalls(o.credsUrl, o.credsToken).orEmpty().joinToString(",")
-                )
-            }
+            // In the mode the profile has on the service (vkMode: an old one's is the account).
+            val base = o.copy(credsUrl = "", credsToken = "").withVkMode(o.vkMode())
+            val own = if (base.usesVkTeams() || base.vkHashes.isNotBlank()) base else base.copy(
+                vkHashes = TurnCredsService.knownCalls(o.credsUrl, o.credsToken).orEmpty().joinToString(",")
+            )
             // VK Teams needs nothing; the calls need IDs, and joined as the VK account a sign-in (or
             // a token) - the profile never asked for one (vkSignInNeed), a run that ended on it
             // would blame the wrong thing.

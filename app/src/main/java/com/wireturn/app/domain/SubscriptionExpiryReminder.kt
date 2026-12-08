@@ -43,20 +43,29 @@ object SubscriptionExpiryReminder {
             sub to ((sub.expiresAt - now + DAY_MS - 1) / DAY_MS).toInt().coerceIn(1, 3)
         }
 
-    /** Sends the reminders due now; one that can't be shown is tried again at the next check. */
+    /**
+     * Sends the reminders due now; one that can't be shown is tried again at the next check. Never
+     * throws but to cancel: ProfileManager's update loop would end with it, every auto-update too.
+     */
     suspend fun check(context: Context, prefs: AppPreferences, now: Long = System.currentTimeMillis()) =
         mutex.withLock {
-            due(prefs.subscriptionsFlow.first(), now).forEach { (sub, daysLeft) ->
-                val shown = NotificationHelper.notifySubscriptionExpiring(context, sub.id, sub.name, daysLeft)
-                AppLogsState.addLog(
-                    "Subscription (${sub.name.ifBlank { "?" }}): expiry reminder " +
-                            if (shown) "shown" else "not shown - notifications are off"
-                )
-                if (shown) {
-                    prefs.updateSubscriptions { current ->
-                        current.map { if (it.id == sub.id) it.copy(expiryNotifiedAt = now) else it }
+            try {
+                due(prefs.subscriptionsFlow.first(), now).forEach { (sub, daysLeft) ->
+                    val shown = NotificationHelper.notifySubscriptionExpiring(context, sub.id, sub.name, daysLeft)
+                    AppLogsState.addLog(
+                        "Subscription (${sub.name.ifBlank { "?" }}): expiry reminder " +
+                                if (shown) "shown" else "not shown - notifications are off"
+                    )
+                    if (shown) {
+                        prefs.updateSubscriptions { current ->
+                            current.map { if (it.id == sub.id) it.copy(expiryNotifiedAt = now) else it }
+                        }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogsState.addLog("Subscription expiry reminder failed: ${e.javaClass.simpleName}")
             }
         }
 

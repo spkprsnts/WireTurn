@@ -142,6 +142,13 @@ fun QwdttConfigScreen(
     val importSuccessMessage = stringResource(R.string.import_success)
     val importErrorMessage = stringResource(R.string.import_error)
 
+    // A pasted, opened or scanned link: the profile's own device settings stay (withLocalOf).
+    fun importLink(text: String) {
+        val parsed = QwdttConfig.parse(text)
+        if (parsed != null) config = parsed.withLocalOf(config)
+        context.showExclusiveToast(if (parsed != null) importSuccessMessage else importErrorMessage)
+    }
+
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
         onResult = { uri ->
@@ -149,13 +156,7 @@ fun QwdttConfigScreen(
                 try {
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         val text = input.bufferedReader().use { r -> r.readText() }.trim()
-                        val parsed = QwdttConfig.parse(text)
-                        if (parsed != null) {
-                            config = parsed.withLocalOf(config)
-                            context.showExclusiveToast(importSuccessMessage)
-                        } else {
-                            context.showExclusiveToast(importErrorMessage)
-                        }
+                        importLink(text)
                     }
                 } catch (_: Exception) {
                     context.showExclusiveToast(importErrorMessage)
@@ -230,13 +231,7 @@ fun QwdttConfigScreen(
                                         val text =
                                             clipEntry?.clipData?.getItemAt(0)?.text?.toString()
                                                 ?: ""
-                                        val parsed = QwdttConfig.parse(text)
-                                        if (parsed != null) {
-                                            config = parsed.withLocalOf(config)
-                                            context.showExclusiveToast(importSuccessMessage)
-                                        } else if (text.isNotBlank()) {
-                                            context.showExclusiveToast(importErrorMessage)
-                                        }
+                                        if (text.isNotBlank()) importLink(text)
                                     }
                                 }
                             )
@@ -609,13 +604,7 @@ fun QwdttConfigScreen(
             message = stringResource(R.string.qr_scan_desc),
             onDismiss = { showQrScanner.value = false },
             onResult = { result: String ->
-                val parsed = QwdttConfig.parse(result)
-                if (parsed != null) {
-                    config = parsed.withLocalOf(config)
-                    context.showExclusiveToast(importSuccessMessage)
-                } else {
-                    context.showExclusiveToast(importErrorMessage)
-                }
+                importLink(result)
             }
         )
     }

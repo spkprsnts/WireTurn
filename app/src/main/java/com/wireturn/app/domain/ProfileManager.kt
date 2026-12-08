@@ -339,14 +339,7 @@ class ProfileManager(
             while (true) {
                 kotlinx.coroutines.delay(60_000.milliseconds) // Check every minute
                 val now = System.currentTimeMillis()
-                // A reminder that failed mustn't end the loop - and with it every auto-update.
-                try {
-                    SubscriptionExpiryReminder.check(prefs.context, prefs, now)
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    com.wireturn.app.AppLogsState.addLog("Subscription expiry reminder failed: ${e.javaClass.simpleName}")
-                }
+                SubscriptionExpiryReminder.check(prefs.context, prefs, now)
                 val curId = currentProfileId.value
                 val curProfiles = profiles.value
 

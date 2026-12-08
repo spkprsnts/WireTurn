@@ -26,7 +26,6 @@ import org.robolectric.RobolectricTestRunner
 class OpenFluxKernelTest {
 
     private var minRestartDelay = 0L
-    private var retriedFailedStart = false
 
     private val ctx = object : KernelLogContext {
         override fun getString(resId: Int, vararg args: Any) =
@@ -38,9 +37,6 @@ class OpenFluxKernelTest {
         override fun launchCaptchaActivityIfForeground(url: String) {}
         override fun setMinRestartDelay(delayMs: Long) {
             minRestartDelay = delayMs
-        }
-        override fun retryFailedStart() {
-            retriedFailedStart = true
         }
     }
 
@@ -101,7 +97,6 @@ class OpenFluxKernelTest {
         )
         assertEquals("vyandex", CoreServiceState.captchaSession.value?.yandexCheckTransport)
         assertTrue(state.startupFailed)
-        assertTrue(retriedFailedStart)
         assertEquals(60_000L, minRestartDelay)
         // The solver's own progress isn't one.
         CoreServiceState.setCaptchaSession(null)

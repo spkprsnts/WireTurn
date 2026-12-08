@@ -91,7 +91,10 @@ data class QwdttConfig(
     /** The profile's own way into VK, as its screen offers them - a credentials service aside. */
     fun vkMode(): VkMode = when {
         vkTeams == true -> VkMode.TEAMS
-        vkAccount -> VkMode.ACCOUNT
+        // A credentials service's profile from before VK Teams (vkTeams null) never had a mode of
+        // its own - the service always ran it as the account, and its stored vkAccount may be the
+        // old default's false: the account it stays, not anonymous.
+        vkAccount || (vkTeams == null && hasCredsService()) -> VkMode.ACCOUNT
         else -> VkMode.ANONYMOUS
     }
 
@@ -113,6 +116,13 @@ data class QwdttConfig(
         accountPerHash = local.accountPerHash,
         vkByToken = local.vkByToken,
         vkToken = local.vkToken
+    )
+
+    // A link's config with [current]'s local settings - a new profile (null ones) gets this device's
+    // id, not the legacy "unknown", and VK Teams.
+    private fun linkedTo(current: QwdttConfig): QwdttConfig = withLocalOf(current).copy(
+        deviceId = current.deviceId ?: THIS_DEVICE,
+        vkTeams = current.vkTeams ?: true
     )
 
     /** Whether the calls are joined as the app's VK account: account mode, no credentials service. */
@@ -275,14 +285,8 @@ data class QwdttConfig(
                     noTls = current.noTls,
                     manualCaptcha = current.manualCaptcha,
                     rawPort = current.rawPort,
-                    diagKey = current.diagKey,
-                    deviceId = current.deviceId ?: THIS_DEVICE,
-                    vkAccount = current.vkAccount,
-                    accountPerHash = current.accountPerHash,
-                    vkByToken = current.vkByToken,
-                    vkToken = current.vkToken,
-                    vkTeams = current.vkTeams ?: true
-                )
+                    diagKey = current.diagKey
+                ).linkedTo(current)
             }
 
             // Legacy scheme from the original (pre-qWDTT) WDTT client - the official client's own
@@ -311,14 +315,8 @@ data class QwdttConfig(
                     noTls = current.noTls,
                     manualCaptcha = current.manualCaptcha,
                     rawPort = current.rawPort,
-                    diagKey = current.diagKey,
-                    deviceId = current.deviceId ?: THIS_DEVICE,
-                    vkAccount = current.vkAccount,
-                    accountPerHash = current.accountPerHash,
-                    vkByToken = current.vkByToken,
-                    vkToken = current.vkToken,
-                    vkTeams = current.vkTeams ?: true
-                )
+                    diagKey = current.diagKey
+                ).linkedTo(current)
             }
 
             if (!trimmed.startsWith(
@@ -353,15 +351,8 @@ data class QwdttConfig(
                     noTls = current.noTls,
                     manualCaptcha = current.manualCaptcha,
                     rawPort = current.rawPort,
-                    diagKey = uri.getQueryParameter("dk")?.trim() ?: current.diagKey,
-                    // A link is a new profile's config: this device's id, not the legacy "unknown".
-                    deviceId = current.deviceId ?: THIS_DEVICE,
-                    vkAccount = current.vkAccount,
-                    accountPerHash = current.accountPerHash,
-                    vkByToken = current.vkByToken,
-                    vkToken = current.vkToken,
-                    vkTeams = current.vkTeams ?: true
-                )
+                    diagKey = uri.getQueryParameter("dk")?.trim() ?: current.diagKey
+                ).linkedTo(current)
             } catch (_: Exception) {
                 null
             }
