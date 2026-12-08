@@ -24,7 +24,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
@@ -46,6 +45,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberOverscrollEffect
@@ -82,6 +82,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -102,6 +103,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.layout
@@ -152,6 +156,36 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /** How many profiles to keep visible above the selected one when the sheet first opens. */
 private const val PROFILES_ABOVE_SELECTED_ON_OPEN = 2
+
+// A subscription header's key in the list - also what draggedItemId holds while one is dragged.
+private const val SUB_HEADER_KEY_PREFIX = "sub_header_"
+
+// Blank room above and below the list while a subscription header is dragged: with the others
+// collapsed, the list could otherwise not scroll the header back under the finger near its ends.
+private const val SUB_REORDER_SPACE_TOP = "sub_reorder_space_top"
+private const val SUB_REORDER_SPACE_BOTTOM = "sub_reorder_space_bottom"
+
+// drag() for a lifted row, in the Initial pass and consumed there: the row's own clickables (its
+// buttons too) then see neither the moves nor the release - a long press that only lifted it,
+// let go unmoved, no longer ends as a click on whatever was under the finger.
+private suspend fun AwaitPointerEventScope.dragLifted(pointerId: PointerId, onDelta: (Float) -> Unit) {
+    while (true) {
+        val change = awaitPointerEvent(PointerEventPass.Initial).changes
+            .firstOrNull { it.id == pointerId } ?: return
+        if (!change.pressed) {
+            change.consume()
+            return
+        }
+        onDelta(change.positionChange().y)
+        change.consume()
+    }
+}
+
+private fun isSubHeaderKey(key: Any?): Boolean =
+    (key as? String)?.startsWith(SUB_HEADER_KEY_PREFIX) == true
+
+private fun subIdOfHeaderKey(key: Any?): String? =
+    if (isSubHeaderKey(key)) (key as String).removePrefix(SUB_HEADER_KEY_PREFIX) else null
 private val ProfilesListTopPadding = 8.dp
 
 /**
@@ -194,7 +228,23 @@ fun ProfilesDialog(
     // puts the item at the very top instead.
     val listTopPaddingPx = with(density) { ProfilesListTopPadding.roundToPx() }
 
+    // A profile's id, or a subscription header's key (SUB_HEADER_KEY_PREFIX) - see subOrder.
     var draggedItemId by remember { mutableStateOf<String?>(null) }
+    // The subscription whose header is being dragged, if it's one - what tells the two drags apart.
+    val draggedSubId by remember { derivedStateOf { subIdOfHeaderKey(draggedItemId) } }
+
+    // The subscriptions' order on screen while one is dragged (each of them collapsed meanwhile,
+    // so a header moves among headers alone), and from the drop until the saved order comes back.
+    // Empty otherwise.
+    val subOrder = remember { mutableStateListOf<String>() }
+    // Where the dragged header was when picked up, to keep it there once the others collapse.
+    var subDragStartOffset by remember { mutableIntStateOf(0) }
+    // The list's height when a header was picked up, kept while it's dragged: the sheet wraps the
+    // list, so the subscriptions collapsing would shrink it and carry the list down from under
+    // the finger.
+    var subDragListHeight by remember { mutableIntStateOf(0) }
+    // A header just let go: its subscription and where it was, to keep it there - see below.
+    var subDrop by remember { mutableStateOf<Pair<String, Int>?>(null) }
 
     // Was the list already at rest at the top when the current touch began? Distinguishes a
     // swipe that merely scrolls up to the top (never dismiss) from a deliberate second swipe
@@ -295,31 +345,41 @@ fun ProfilesDialog(
     val profilePings by viewModel.profilePings.collectAsStateWithLifecycle()
     val testingSubIds by viewModel.testingSubIds.collectAsStateWithLifecycle()
     val pingingProfileIds by viewModel.pingingProfileIds.collectAsStateWithLifecycle()
-    // Pinned subscriptions first (sortedBy is stable: each part keeps its own order), and a
-    // subscription sorted by ping lists its profiles in that order - only here, on screen: the
-    // stored order stays the server's, so a refresh doesn't undo the sorting. One hiding
-    // unavailable profiles (ProfileManager.hidesAsUnavailable) leaves them out, the selected one
-    // aside; the second part: the subscriptions with any left out.
-    val groupedSubscriptions by remember {
+    // Each subscription's profiles as shown, by its id: one sorted by ping or name lists them in
+    // that order - only here, on screen: the stored order stays the server's, so a refresh doesn't
+    // undo the sorting. One hiding unavailable profiles (ProfileManager.hidesAsUnavailable) leaves
+    // them out, the selected one aside; the second part: the subscriptions with any left out.
+    // Apart from the subscriptions' order below - a header drag's swaps don't redo it.
+    val subscriptionProfiles by remember {
         derivedStateOf {
             val bySub = profiles.groupBy { it.subscriptionId }
             val hiding = HashSet<String>()
-            val groups = subscriptions.sortedBy { !it.pinned }.map { sub ->
+            val lists = subscriptions.associate { sub ->
                 val (hidden, own) = bySub[sub.id].orEmpty().partition {
                     it.id != currentId && ProfileManager.hidesAsUnavailable(sub, it.id, profilePings)
                 }
                 if (hidden.isNotEmpty()) hiding.add(sub.id)
-                sub to when (sub.sortMode) {
+                sub.id to when (sub.sortMode) {
                     Subscription.SORT_PING -> sortedByPing(own, profilePings, pingingProfileIds)
                     Subscription.SORT_NAME -> own.sortedWith(compareBy(NaturalOrder) { it.name })
                     else -> own
                 }
             }
-            groups to hiding
+            lists to hiding
         }
     }
-    val subscriptionGroups by remember { derivedStateOf { groupedSubscriptions.first } }
-    val hidingSubIds by remember { derivedStateOf { groupedSubscriptions.second } }
+    // Pinned subscriptions first (a stable sort: each part keeps its own order, or subOrder's).
+    // A header being dragged shows them all collapsed.
+    val subscriptionGroups by remember {
+        derivedStateOf {
+            val order = subOrder.withIndex().associate { (index, id) -> id to index }
+            val collapseAll = draggedSubId != null
+            val lists = subscriptionProfiles.first
+            subscriptions.sortedWith(compareBy({ !it.pinned }, { order[it.id] ?: Int.MAX_VALUE }))
+                .map { sub -> (if (collapseAll) sub.copy(collapsed = true) else sub) to lists[sub.id].orEmpty() }
+        }
+    }
+    val hidingSubIds by remember { derivedStateOf { subscriptionProfiles.second } }
 
     // Manual reorder: not in a subscription sorted by ping or name - it isn't in the stored order a
     // move rearranges - nor in one with profiles hidden, where it would move past ones not on screen.
@@ -335,13 +395,14 @@ fun ProfilesDialog(
     }
 
     fun findLazyIndex(targetId: String): Int {
-        var runningIndex = 0
+        // SUB_REORDER_SPACE_TOP first while a header is dragged.
+        var runningIndex = if (draggedSubId != null) 1 else 0
         for ((sub, groupProfiles) in visualGroups) {
             if (sub == null) {
                 // Standalone "group" only gets its 1-item top guard once it's non-empty.
                 val hasGuard = groupProfiles.isNotEmpty()
                 val idx = groupProfiles.indexOfFirst { it.id == targetId }
-                if (idx != -1) return if (hasGuard) idx + 1 else idx
+                if (idx != -1) return runningIndex + if (hasGuard) idx + 1 else idx
                 runningIndex += if (hasGuard) groupProfiles.size + 1 else groupProfiles.size
             } else {
                 if (sub.id == targetId) return runningIndex
@@ -375,7 +436,7 @@ fun ProfilesDialog(
         lazyListState.animateScrollToItem(index, topOffsetFor(index))
         if (sub == null || isFirst) return
         val items = lazyListState.layoutInfo.visibleItemsInfo
-        val header = items.find { it.key == "sub_header_${sub.id}" } ?: return
+        val header = items.find { it.key == SUB_HEADER_KEY_PREFIX + sub.id } ?: return
         val item = items.find { it.key == id } ?: return
         val covered = header.size - item.offset
         if (covered > 0) lazyListState.animateScrollBy(-covered.toFloat())
@@ -427,6 +488,7 @@ fun ProfilesDialog(
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 optimisticSelectedId = null
                 draggedItemId = null
+                subOrder.clear()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -456,8 +518,19 @@ fun ProfilesDialog(
         }
     }
 
-    // Sync local list with source of truth only when NOT dragging
-    LaunchedEffect(profilesSource) {
+    // The saved subscriptions take over from the order held on screen once they're in it - an
+    // earlier write (a refresh) landing first would flip the headers back meanwhile. Compared on
+    // the ones both have: one added or deleted since doesn't keep the held order forever.
+    LaunchedEffect(subscriptions) {
+        if (draggedSubId != null || subOrder.isEmpty()) return@LaunchedEffect
+        val held = subOrder.toList()
+        val saved = subscriptions.map { it.id }
+        if (saved.filter { it in held } == held.filter { it in saved }) subOrder.clear()
+    }
+
+    // Sync local list with source of truth only when NOT dragging - and once a subscription header
+    // is let go: its drop saves no profiles, so no new list would come to catch up with.
+    LaunchedEffect(profilesSource, draggedSubId != null) {
         if (optimisticSelectedId != null && profilesSource.none { it.id == optimisticSelectedId }) {
             optimisticSelectedId = null
         }
@@ -562,6 +635,19 @@ fun ProfilesDialog(
         return absY - draggedItem.offset
     }
 
+    // Not into the blank room a dragged header has at the list's ends (SUB_REORDER_SPACE_TOP) -
+    // there's nothing there to move it past.
+    fun canAutoScroll(forward: Boolean, viewportHeight: Int): Boolean {
+        val items = lazyListState.layoutInfo.visibleItemsInfo
+        return if (forward) {
+            lazyListState.canScrollForward &&
+                    items.none { it.key == SUB_REORDER_SPACE_BOTTOM && it.offset < viewportHeight }
+        } else {
+            lazyListState.canScrollBackward &&
+                    items.none { it.key == SUB_REORDER_SPACE_TOP && it.offset + it.size > 0 }
+        }
+    }
+
     fun updateAutoScrollSpeed() {
         val currentId = draggedItemId ?: return
         val layoutInfo = lazyListState.layoutInfo
@@ -579,14 +665,14 @@ fun ProfilesDialog(
             val visualBottom = visualTop + draggedItem.size
 
             autoScrollSpeed = when {
-                visualTop < threshold && lazyListState.canScrollBackward -> {
+                visualTop < threshold && canAutoScroll(forward = false, viewportHeight) -> {
                     // Quadratic acceleration for smoother control
                     val dist = (threshold - visualTop).coerceAtLeast(0f)
                     val ratio = dist / threshold
                     -(ratio * ratio * 45f).coerceIn(3f, 45f)
                 }
 
-                visualBottom > viewportHeight - threshold && lazyListState.canScrollForward -> {
+                visualBottom > viewportHeight - threshold && canAutoScroll(forward = true, viewportHeight) -> {
                     val dist = (visualBottom - (viewportHeight - threshold)).coerceAtLeast(0f)
                     val ratio = dist / threshold
                     (ratio * ratio * 45f).coerceIn(3f, 45f)
@@ -599,57 +685,33 @@ fun ProfilesDialog(
         }
     }
 
-    fun checkAndPerformReorder() {
-        val currentId = draggedItemId ?: return
-
-        val layoutInfo = lazyListState.layoutInfo
-        val visibleItems = layoutInfo.visibleItemsInfo
-        val initialInfo = visibleItems.find { it.key == currentId } ?: return
+    // Moves the dragged item past each neighbour its drawn centre has crossed, one at a time, for
+    // as long as [move] takes the next one ([isTarget]: the items it can be moved past at all).
+    fun reorderPastCrossed(key: String, isTarget: (Any) -> Boolean, move: (targetKey: String) -> Boolean) {
+        val visibleItems = lazyListState.layoutInfo.visibleItemsInfo
+        val initialInfo = visibleItems.find { it.key == key } ?: return
         val absY = clampedAbsoluteY() ?: return
 
         val draggedCenter = absY + initialInfo.size / 2
-        val originalCenter = initialInfo.offset + initialInfo.size / 2
-        val goingDown = draggedCenter > originalCenter
-
+        val goingDown = draggedCenter > initialInfo.offset + initialInfo.size / 2
         var virtualIndex = initialInfo.index
         var didSwap = false
 
         androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
             while (true) {
-                val currentDraggedIdx =
-                    profiles.indexOfFirst { it.id == currentId }.takeIf { it != -1 } ?: break
-
-                val targetItem = if (goingDown) {
+                val target = if (goingDown) {
                     visibleItems.find { item ->
-                        item.index > virtualIndex &&
-                                (item.offset + item.size / 2) < draggedCenter &&
-                                item.key is String && !(item.key as String).startsWith("sub_header_") &&
-                                item.key != "standalone_top_guard"
+                        item.index > virtualIndex && isTarget(item.key) &&
+                                (item.offset + item.size / 2) < draggedCenter
                     }
                 } else {
                     visibleItems.findLast { item ->
-                        item.index < virtualIndex &&
-                                (item.offset + item.size / 2) > draggedCenter &&
-                                item.key is String && !(item.key as String).startsWith("sub_header_") &&
-                                item.key != "standalone_top_guard"
+                        item.index < virtualIndex && isTarget(item.key) &&
+                                (item.offset + item.size / 2) > draggedCenter
                     }
-                }
-
-                if (targetItem == null) break
-
-                val targetProfileId = targetItem.key as String
-                val targetProfileIdx =
-                    profiles.indexOfFirst { it.id == targetProfileId }.takeIf { it != -1 } ?: break
-
-                // Allow reorder ONLY within the same group (standalone or specific subscription)
-                val draggedProfile = profiles[currentDraggedIdx]
-                val targetProfile = profiles[targetProfileIdx]
-                if (draggedProfile.subscriptionId != targetProfile.subscriptionId) break
-
-                val item = profiles.removeAt(currentDraggedIdx)
-                profiles.add(targetProfileIdx, item)
-
-                virtualIndex = targetItem.index
+                } ?: break
+                if (!move(target.key as String)) break
+                virtualIndex = target.index
                 didSwap = true
             }
         }
@@ -657,6 +719,40 @@ fun ProfilesDialog(
         if (didSwap) {
             updateAutoScrollSpeed()
             scope.launch { HapticUtil.perform(context, HapticUtil.Pattern.SELECTION) }
+        }
+    }
+
+    fun checkAndPerformReorder() {
+        val currentId = draggedItemId ?: return
+        val subId = draggedSubId
+        if (subId != null) {
+            // A header: every subscription is collapsed then, so its neighbours are headers too.
+            // Pinned ones stay first - each moves among its kind.
+            val pinned = subscriptions.find { it.id == subId }?.pinned ?: return
+            reorderPastCrossed(currentId, ::isSubHeaderKey) { targetKey ->
+                val targetSubId = subIdOfHeaderKey(targetKey)
+                val from = subOrder.indexOf(subId)
+                val to = subOrder.indexOf(targetSubId)
+                if (from == -1 || to == -1 ||
+                    subscriptions.find { it.id == targetSubId }?.pinned != pinned
+                ) return@reorderPastCrossed false
+                subOrder.add(to, subOrder.removeAt(from))
+                true
+            }
+        } else {
+            reorderPastCrossed(
+                currentId,
+                isTarget = { key -> key is String && !isSubHeaderKey(key) && key != "standalone_top_guard" }
+            ) { targetId ->
+                val from = profiles.indexOfFirst { it.id == currentId }
+                val to = profiles.indexOfFirst { it.id == targetId }
+                // Only within the same group (standalone or a subscription's).
+                if (from == -1 || to == -1 ||
+                    profiles[from].subscriptionId != profiles[to].subscriptionId
+                ) return@reorderPastCrossed false
+                profiles.add(to, profiles.removeAt(from))
+                true
+            }
         }
     }
 
@@ -680,8 +776,57 @@ fun ProfilesDialog(
         viewModel.reorderProfiles(profiles.toList())
     }
 
+    fun showSubOrder(ids: List<String>) {
+        subOrder.clear()
+        subOrder.addAll(ids)
+    }
+
+    // TalkBack's way to reorder subscriptions: a step among those of its kind (pinned or not),
+    // shown at once (subOrder) and saved the same way a drop is.
+    fun moveSubscription(id: String, step: Int) {
+        val order = subscriptionGroups.map { it.first }
+        val from = order.indexOfFirst { it.id == id }.takeIf { it != -1 } ?: return
+        val to = from + step
+        if (to !in order.indices || order[to].pinned != order[from].pinned) return
+        val ids = order.map { it.id }.toMutableList()
+        ids.add(to, ids.removeAt(from))
+        showSubOrder(ids)
+        viewModel.reorderSubscriptions(ids)
+    }
+
+    // Puts subscription [subId]'s header [offset] px down the list - where it was before the
+    // subscriptions around it collapsed or opened again. Where the list can't scroll that far,
+    // it stays as close as it gets.
+    suspend fun keepSubHeaderAt(subId: String, offset: Int) {
+        val index = findLazyIndex(subId).takeIf { it != -1 } ?: return
+        lazyListState.scrollToItem(index)
+        // Near the list's end it can't come to the top - from wherever it did land.
+        val landed = lazyListState.layoutInfo.visibleItemsInfo
+            .find { it.key == SUB_HEADER_KEY_PREFIX + subId }?.offset ?: return
+        lazyListState.scrollBy((landed - offset).toFloat())
+    }
+
+    // The subscriptions open again as they were, the dropped header staying put: set right after
+    // the recomposition, before the list is laid out (as on pick-up) - the blank room above it
+    // gone, the list would otherwise show a frame shifted by it. Where the list (and the sheet
+    // with it) changed height, it moved on screen by as much: made up for once that's laid out.
+    LaunchedEffect(subDrop) {
+        val (subId, offset) = subDrop ?: return@LaunchedEffect
+        keepSubHeaderAt(subId, offset)
+        withFrameNanos { }
+        withFrameNanos { }
+        val grown = lazyListState.layoutInfo.viewportSize.height - subDragListHeight
+        if (grown != 0) keepSubHeaderAt(subId, offset + grown)
+        subDrop = null
+    }
+
     LaunchedEffect(draggedItemId) {
-        if (draggedItemId != null) {
+        val key = draggedItemId
+        if (key != null) {
+            // A header picked up: the subscriptions have just collapsed under it - not laid out
+            // yet, so it goes back where it was before a frame shows it moved (the blank room
+            // above and below the list always lets it).
+            draggedSubId?.let { keepSubHeaderAt(it, subDragStartOffset) }
             while (true) {
                 withFrameNanos { }
                 try {
@@ -695,8 +840,9 @@ fun ProfilesDialog(
                     if (currentId != null &&
                         lazyListState.layoutInfo.visibleItemsInfo.none { it.key == currentId }
                     ) {
-                        val trueIdx = profiles.indexOfFirst { it.id == currentId }
-                        if (trueIdx != -1) {
+                        val inList = draggedSubId?.let { it in subOrder }
+                            ?: profiles.any { it.id == currentId }
+                        if (inList) {
                             val firstVisible = lazyListState.firstVisibleItemIndex
                             if (desiredAbsoluteY() < 0f) {
                                 lazyListState.scrollToItem((firstVisible - 1).coerceAtLeast(0))
@@ -825,7 +971,11 @@ fun ProfilesDialog(
                 userScrollEnabled = draggedItemId == null,
                 overscrollEffect = topOverscroll,
                 modifier = Modifier
-                    .heightIn(max = 640.dp)
+                    .then(
+                        if (draggedSubId != null && subDragListHeight > 0) {
+                            Modifier.height(with(density) { subDragListHeight.toDp() })
+                        } else Modifier.heightIn(max = 640.dp)
+                    )
                     .fillMaxWidth()
                     .nestedScroll(noDismissNestedScroll)
                     .trackGestureStartedAtBoundary(
@@ -839,21 +989,45 @@ fun ProfilesDialog(
                             val longPress =
                                 awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
 
-                            // A stuck header is rendered pinned at the top, covering whatever
-                            // item is really scrolled underneath it there - that item's true
-                            // (unclamped) offset can still be within touch range, so without this
-                            // guard a long press on the visible header could hit-test straight
-                            // through to the hidden row and start dragging it.
-                            val pinnedHeaderBottom = lazyListState.layoutInfo.visibleItemsInfo
-                                .filter { (it.key as? String)?.startsWith("sub_header_") == true && it.offset <= 0 }
-                                .maxOfOrNull { it.offset + it.size } ?: 0
-                            if (longPress.position.y < pinnedHeaderBottom) return@awaitEachGesture
+                            // A subscription header: dragged among the others, all collapsed
+                            // meanwhile. Headers first - a stuck one is drawn over the row really
+                            // scrolled under it (whose own offset may well be in reach too), and
+                            // the one most up is the one on top.
+                            val hitHeader = lazyListState.layoutInfo.visibleItemsInfo
+                                .filter {
+                                    isSubHeaderKey(it.key) &&
+                                            longPress.position.y >= it.offset &&
+                                            longPress.position.y < it.offset + it.size
+                                }
+                                .minByOrNull { it.offset }
+                            if (hitHeader != null) {
+                                val headerKey = hitHeader.key as String
+                                val subId = headerKey.removePrefix(SUB_HEADER_KEY_PREFIX)
+                                HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                                showSubOrder(subscriptionGroups.map { it.first.id })
+                                subDragStartOffset = hitHeader.offset
+                                subDragListHeight = lazyListState.layoutInfo.viewportSize.height
+                                fingerAbsoluteY = longPress.position.y
+                                dragAnchorOffset = hitHeader.offset - longPress.position.y
+                                draggedItemId = headerKey
+
+                                dragLifted(longPress.id, ::onProfileDrag)
+                                if (draggedItemId == headerKey) {
+                                    val dropOffset = lazyListState.layoutInfo.visibleItemsInfo
+                                        .find { it.key == headerKey }?.offset
+                                    draggedItemId = null
+                                    autoScrollSpeed = 0f
+                                    viewModel.reorderSubscriptions(subOrder.toList())
+                                    if (dropOffset != null) subDrop = subId to dropOffset
+                                }
+                                return@awaitEachGesture
+                            }
 
                             val hitItem =
                                 lazyListState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
                                     val key = item.key
                                     key is String &&
-                                            !key.startsWith("sub_header_") &&
+                                            !isSubHeaderKey(key) &&
                                             key != "standalone_top_guard" &&
                                             longPress.position.y >= item.offset &&
                                             longPress.position.y < item.offset + item.size
@@ -869,11 +1043,7 @@ fun ProfilesDialog(
                             fingerAbsoluteY = longPress.position.y
                             dragAnchorOffset = hitItem.offset - longPress.position.y
 
-                            drag(longPress.id) { change ->
-                                val delta = change.positionChange().y
-                                change.consume()
-                                onProfileDrag(delta)
-                            }
+                            dragLifted(longPress.id, ::onProfileDrag)
                             if (draggedItemId == targetId) {
                                 draggedItemId = null
                                 autoScrollSpeed = 0f
@@ -893,6 +1063,10 @@ fun ProfilesDialog(
                         ProfilesEmptyState()
                     }
                 } else {
+                    val reorderSpace = with(density) { subDragListHeight.toDp() }
+                    if (draggedSubId != null) {
+                        item(key = SUB_REORDER_SPACE_TOP) { Spacer(Modifier.height(reorderSpace)) }
+                    }
                     if (standaloneProfiles.isNotEmpty()) {
                         item(key = "standalone_top_guard") {
                             Spacer(Modifier.height(1.dp))
@@ -944,18 +1118,29 @@ fun ProfilesDialog(
                     }
 
                     // Subscription Groups
-                    subscriptionGroups.forEach { (sub, subProfiles) ->
+                    // While a header is dragged none of them pins: each is an item like any
+                    // other (with every subscription collapsed, see subOrder).
+                    val reorderingSubs = draggedSubId != null
+                    subscriptionGroups.forEachIndexed { subIndex, (sub, subProfiles) ->
                         val isAnySelected =
                             subProfiles.any { it.id == (optimisticSelectedId ?: currentId) }
                         val isUpdating = updatingSubIds.contains(sub.id)
+                        val headerKey = SUB_HEADER_KEY_PREFIX + sub.id
+                        // Steps it can take among the subscriptions of its kind (pinned or not).
+                        fun canMoveTo(index: Int) =
+                            subscriptionGroups.getOrNull(index)?.first?.pinned == sub.pinned
 
-                        stickyHeader(key = "sub_header_${sub.id}") {
+                        val header: @Composable LazyItemScope.() -> Unit = {
                             // findLazyIndex is an O(profiles + subscriptions) scan - resolved only
                             // when the visual grouping actually changes, not on every pixel of
                             // scroll (lazyListState.firstVisibleItemIndex/Offset change on every
                             // pixel, and used to be read inside the same derivedStateOf that also
                             // called findLazyIndex, re-running the whole scan every scroll frame).
-                            val headerIdx = remember(sub.id, visualGroups) { findLazyIndex(sub.id) }
+                            // None while a header is dragged: nothing pins then (and the walk would
+                            // run for every header at each swap).
+                            val headerIdx = remember(sub.id, visualGroups, reorderingSubs) {
+                                if (reorderingSubs) -1 else findLazyIndex(sub.id)
+                            }
                             // 0f = resting at its natural spot, 1f = fully pinned. Scrubs with
                             // firstVisibleItemScrollOffset while this header is still the first
                             // visible item (i.e. as soon as scrolling starts eating into it, which
@@ -976,7 +1161,36 @@ fun ProfilesDialog(
                                     }
                                 }
                             }
+                            val isDraggedHeader = draggedItemId == headerKey
+                            // Picked up, it lifts off like a stuck one - its shadow and inset.
+                            val dragLift by animateFloatAsState(
+                                targetValue = if (isDraggedHeader) 1f else 0f,
+                                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                                label = "sub_header_drag_lift"
+                            )
+                            val moveActions = rowMoveActions(
+                                onMove = if (isSelectionMode || draggedItemId != null) null
+                                else { step -> moveSubscription(sub.id, step) },
+                                canMoveUp = canMoveTo(subIndex - 1),
+                                canMoveDown = canMoveTo(subIndex + 1)
+                            )
                             SubscriptionHeaderRow(
+                                modifier = Modifier
+                                    .then(
+                                        if (reorderingSubs) Modifier.animateItem(
+                                            fadeInSpec = null,
+                                            fadeOutSpec = null,
+                                            placementSpec = profilePlacementSpec(headerKey)
+                                        ) else Modifier
+                                    )
+                                    .then(
+                                        if (moveActions.isEmpty()) Modifier
+                                        else Modifier.semantics { customActions = moveActions }
+                                    )
+                                    .zIndex(if (isDraggedHeader) 10f else 0f)
+                                    .graphicsLayer {
+                                        translationY = if (isDraggedHeader) dragOffsetProvider() else 0f
+                                    },
                                 sub = sub,
                                 isAnyChildSelected = isAnySelected,
                                 isSelectionMode = isSelectionMode,
@@ -988,7 +1202,7 @@ fun ProfilesDialog(
                                 isUpdating = isUpdating,
                                 // Collapsed, nothing scrolls under it to pin over - it just leaves
                                 // like any item, without turning into the floating chip on the way.
-                                stuckProgress = if (sub.collapsed) 0f else stuckProgress,
+                                stuckProgress = if (sub.collapsed) dragLift else stuckProgress,
                                 onUpdate = { refreshSubscription(sub) },
                                 onSettings = {
                                     HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
@@ -1064,6 +1278,8 @@ fun ProfilesDialog(
                                 }
                             )
                         }
+                        if (reorderingSubs) item(key = headerKey) { header() }
+                        else stickyHeader(key = headerKey) { header() }
 
                         // A collapsed subscription is its header alone (see findLazyIndex).
                         if (!sub.collapsed) itemsIndexed(
@@ -1118,6 +1334,9 @@ fun ProfilesDialog(
                                 SubscriptionEmptyRow(allHidden = sub.id in hidingSubIds)
                             }
                         }
+                    }
+                    if (draggedSubId != null) {
+                        item(key = SUB_REORDER_SPACE_BOTTOM) { Spacer(Modifier.height(reorderSpace)) }
                     }
                 }
             }
@@ -1182,6 +1401,23 @@ fun ProfilesDialog(
             onDismiss = { showManualUpdateTunnelWarning.value = null }
         )
     }
+}
+
+// TalkBack's way to reorder a row (its custom actions): a step up or down (-1/+1) through
+// [onMove], where the row can take one - none without [onMove].
+@Composable
+private fun rowMoveActions(
+    onMove: ((Int) -> Unit)?,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean
+): List<CustomAccessibilityAction> {
+    val upLabel = stringResource(R.string.profile_move_up)
+    val downLabel = stringResource(R.string.profile_move_down)
+    if (onMove == null) return emptyList()
+    return listOfNotNull(
+        CustomAccessibilityAction(upLabel) { onMove(-1); true }.takeIf { canMoveUp },
+        CustomAccessibilityAction(downLabel) { onMove(1); true }.takeIf { canMoveDown }
+    )
 }
 
 @Composable
@@ -1333,13 +1569,7 @@ private fun ProfileItemRow(
         label = "drag_scale"
     )
 
-    val moveUpLabel = stringResource(R.string.profile_move_up)
-    val moveDownLabel = stringResource(R.string.profile_move_down)
-    val moveActions = if (onMove == null) emptyList() else listOfNotNull(
-        CustomAccessibilityAction(moveUpLabel) { onMove(-1); true }.takeIf { index > 0 },
-        CustomAccessibilityAction(moveDownLabel) { onMove(1); true }
-            .takeIf { index < totalInGroup - 1 }
-    )
+    val moveActions = rowMoveActions(onMove, canMoveUp = index > 0, canMoveDown = index < totalInGroup - 1)
 
     ProfileListItem(
         profile = profile,

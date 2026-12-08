@@ -1552,6 +1552,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         profileManager.deleteSubscription(id) { selectProfileAndRestart(it.id, it) }
     }
 
+    /** Saves the subscriptions in the order of [ids], as the profile sheet shows them. */
+    fun reorderSubscriptions(ids: List<String>) = profileManager.reorderSubscriptions(ids)
+
     /** Folds (or unfolds) every subscription in the profile sheet at once - one write. */
     fun setAllSubscriptionsCollapsed(collapsed: Boolean) =
         profileManager.updateAllSubscriptions { it.copy(collapsed = collapsed) }

@@ -482,10 +482,14 @@ class ProfileManager(
      * keeps its new content, one added meanwhile goes to the end, one deleted meanwhile stays gone.
      */
     fun reorderProfiles(newList: List<Profile>) {
-        val order = newList.withIndex().associate { (index, profile) -> profile.id to index }
-        scope.launch {
-            prefs.updateProfiles { current -> current.sortedBy { order[it.id] ?: Int.MAX_VALUE } }
-        }
+        val ids = newList.map { it.id }
+        scope.launch { prefs.updateProfiles { current -> current.inOrderOf(ids) { it.id } } }
+    }
+
+    // In the order of [ids]; ones not in it go to the end.
+    private fun <T> List<T>.inOrderOf(ids: List<String>, idOf: (T) -> String): List<T> {
+        val order = ids.withIndex().associate { (index, id) -> id to index }
+        return sortedBy { order[idOf(it)] ?: Int.MAX_VALUE }
     }
 
     fun updateCurrentProfile(profile: Profile) {
@@ -1324,6 +1328,11 @@ class ProfileManager(
 
         // 4. Just first one ever
         return candidates.firstOrNull() ?: allProfiles.firstOrNull()
+    }
+
+    /** The order of [ids], applied to the stored subscriptions as [reorderProfiles] does. */
+    fun reorderSubscriptions(ids: List<String>) {
+        scope.launch { prefs.updateSubscriptions { current -> current.inOrderOf(ids) { it.id } } }
     }
 
     fun updateAllSubscriptions(transform: (Subscription) -> Subscription) {
