@@ -275,7 +275,7 @@ qwdtt://config?peer=1.2.3.4:56000&hashes=abc123def&pass=Sup3rSecret&workers=9&na
 openflux://v1/<base64url(deflate(JSON))>
 ```
 
-Официальный формат ссылок OpenFlux (апстрим [`p1neappleXpress/OpenFlux`](https://github.com/p1neappleXpress/OpenFlux), пакет `share`) — именно такую ссылку и QR-код печатает выходной узел, запущенный с `--share`. Внутри — JSON, сжатый **сырым** DEFLATE (без zlib-заголовка, как Go `compress/flate`) и закодированный в Base64URL без паддинга; распакованный JSON не больше 16 КБ.
+Официальный формат ссылок OpenFlux (апстрим [`OpenFluxTeam/OpenFlux`](https://github.com/OpenFluxTeam/OpenFlux), пакет `share`) — именно такую ссылку и QR-код печатает выходной узел, запущенный с `--share`. Внутри — JSON, сжатый **сырым** DEFLATE (без zlib-заголовка, как Go `compress/flate`) и закодированный в Base64URL без паддинга; распакованный JSON не больше 16 КБ.
 
 | Поле | Описание |
 | :--- | :--- |

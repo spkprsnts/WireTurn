@@ -13,7 +13,7 @@ import java.util.zip.Deflater
 import java.util.zip.Inflater
 import java.util.zip.InflaterInputStream
 
-// OpenFlux (external/openflux, upstream https://github.com/p1neappleXpress/OpenFlux) - a plain
+// OpenFlux (external/openflux, upstream https://github.com/OpenFluxTeam/OpenFlux) - a plain
 // TCP tunnel with pluggable transports. Client mode only here (the app never runs --exit-node);
 // its own embedded SOCKS5 server binds cfg.socksAddr directly (see CoreService.buildCommandArgs),
 // so like olcRTC/WebDAV/qWDTT it's socks5-native and speaks no auth flags of its own.

@@ -975,8 +975,8 @@ private fun RepoLinksContent(
             item {
                 RepoLinkItem(
                     title = stringResource(R.string.openflux_core),
-                    subtitle = "p1neappleXpress/OpenFlux",
-                    url = "https://github.com/p1neappleXpress/OpenFlux",
+                    subtitle = "OpenFluxTeam/OpenFlux",
+                    url = "https://github.com/OpenFluxTeam/OpenFlux",
                     containerColor = containerColor,
                     onHaptic = { HapticUtil.perform(context, HapticUtil.Pattern.SELECTION) },
                     onOpen = { uriHandler.openUri(it) }
