@@ -78,6 +78,7 @@ import com.wireturn.app.viewmodel.MainViewModel
 import com.wireturn.app.viewmodel.XrayState
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
+import kotlin.math.sqrt
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -329,6 +330,68 @@ private val LOADING_POLYGONS by lazy {
 /** The least a shape turns on a morph before it comes to rest */
 private const val MIN_MORPH_TURN = 60f
 
+/** A morph frame's outline with the center its shapes turn about and its farthest reach from it */
+private class MorphShape(
+    val path: android.graphics.Path,
+    val centerX: Float,
+    val centerY: Float,
+    val radius: Float
+) {
+    companion object {
+        fun of(morph: Morph, progress: Float): MorphShape {
+            val path = android.graphics.Path()
+            // Points along the curves, not their control points, which reach past them
+            val xs = ArrayList<Float>()
+            val ys = ArrayList<Float>()
+            var first = true
+            morph.forEachCubic(progress) { c ->
+                if (first) {
+                    path.moveTo(c.anchor0X, c.anchor0Y)
+                    first = false
+                }
+                path.cubicTo(c.control0X, c.control0Y, c.control1X, c.control1Y, c.anchor1X, c.anchor1Y)
+                for (i in 0 until CURVE_SAMPLES) {
+                    val t = i.toFloat() / CURVE_SAMPLES
+                    val u = 1 - t
+                    val a = u * u * u
+                    val b = 3 * u * u * t
+                    val d = 3 * u * t * t
+                    val e = t * t * t
+                    xs += a * c.anchor0X + b * c.control0X + d * c.control1X + e * c.anchor1X
+                    ys += a * c.anchor0Y + b * c.control0Y + d * c.control1Y + e * c.anchor1Y
+                }
+            }
+            path.close()
+
+            // The area's centroid, not RoundedPolygon.center: MaterialShapes declare (0.5, 0.5)
+            // for shapes whose middle sits elsewhere, like the pentagon. A shape turned about its
+            // centroid by its symmetry step lands on itself
+            var area2 = 0f
+            var sumX = 0f
+            var sumY = 0f
+            for (i in xs.indices) {
+                val j = (i + 1) % xs.size
+                val cross = xs[i] * ys[j] - xs[j] * ys[i]
+                area2 += cross
+                sumX += (xs[i] + xs[j]) * cross
+                sumY += (ys[i] + ys[j]) * cross
+            }
+            val cx = if (area2 != 0f) sumX / (3 * area2) else 0.5f
+            val cy = if (area2 != 0f) sumY / (3 * area2) else 0.5f
+
+            var maxDistSq = 0f
+            for (i in xs.indices) {
+                val dx = xs[i] - cx
+                val dy = ys[i] - cy
+                maxDistSq = maxOf(maxDistSq, dx * dx + dy * dy)
+            }
+            return MorphShape(path, cx, cy, sqrt(maxDistSq).coerceAtLeast(1e-3f))
+        }
+
+        private const val CURVE_SAMPLES = 8
+    }
+}
+
 /** A button shape and the turn mapping it onto itself */
 private data class ButtonShape(
     val polygon: RoundedPolygon,
@@ -414,43 +477,29 @@ private fun CoreToggleButtonInternal(
     val morph = remember(startPolygon, endPolygon) { Morph(startPolygon, endPolygon) }
     val morphProgress = morphAnim.value.coerceIn(0f, 1f)
 
-    val morphPath = remember(morph, morphProgress) {
-        android.graphics.Path().also { path ->
-            var first = true
-            morph.forEachCubic(morphProgress) { cubic ->
-                if (first) {
-                    path.moveTo(cubic.anchor0X, cubic.anchor0Y)
-                    first = false
-                }
-                path.cubicTo(
-                    cubic.control0X, cubic.control0Y,
-                    cubic.control1X, cubic.control1Y,
-                    cubic.anchor1X, cubic.anchor1Y
-                )
-            }
-            path.close()
-        }
-    }
+    val morphShape = remember(morph, morphProgress) { MorphShape.of(morph, morphProgress) }
     val rotationDegrees = rotation.value
-    val animatedShape: Shape = shape ?: remember(morphPath, rotationDegrees) {
+    val animatedShape: Shape = shape ?: remember(morphShape, rotationDegrees) {
         object : Shape {
             override fun createOutline(
                 size: Size,
                 layoutDirection: LayoutDirection,
                 density: Density
             ): Outline {
-                val scaledPath = android.graphics.Path(morphPath)
-                val bounds = android.graphics.RectF()
-                scaledPath.computeBounds(bounds, true)
-                val matrix = android.graphics.Matrix()
-                matrix.setRectToRect(
-                    bounds,
-                    android.graphics.RectF(0f, 0f, size.width, size.height),
-                    android.graphics.Matrix.ScaleToFit.CENTER
-                )
-                matrix.postRotate(rotationDegrees, size.width / 2, size.height / 2)
-                scaledPath.transform(matrix)
-                return Outline.Generic(scaledPath.asComposePath())
+                // The shape's own center goes to the middle of the button and the farthest point
+                // of its outline to the edge: fitting the bounding box instead put lopsided shapes
+                // like the triangle off center, and turning them about the box's middle swung them
+                // further off
+                val scale = minOf(size.width, size.height) / 2 / morphShape.radius
+                val matrix = android.graphics.Matrix().apply {
+                    setTranslate(-morphShape.centerX, -morphShape.centerY)
+                    postScale(scale, scale)
+                    postRotate(rotationDegrees)
+                    postTranslate(size.width / 2, size.height / 2)
+                }
+                val path = android.graphics.Path(morphShape.path)
+                path.transform(matrix)
+                return Outline.Generic(path.asComposePath())
             }
         }
     }
