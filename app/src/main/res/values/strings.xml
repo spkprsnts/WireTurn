@@ -5,11 +5,12 @@
     <string name="app_settings_title">Settings</string>
     <string name="turn_proxy_title" translatable="false">WireTurn</string>
     <string name="info_desc">Info</string>
-    <string name="core_active">Tunnel active</string>
-    <string name="core_press_to_start">Tap to start</string>
+    <string name="core_active">Connected</string>
+    <string name="core_press_to_start">Tap to connect</string>
     <string name="core_stop">Stop</string>
-    <string name="core_active_stop">Tunnel active — tap to stop</string>
-    <string name="core_error_restart">Error — tap to restart</string>
+    <string name="core_active_stop">Connected — tap to disconnect</string>
+    <string name="direct_route_active_stop">Connected directly — tap to disconnect</string>
+    <string name="core_error_restart">Error — tap to retry</string>
     <string name="core_captcha_required">Captcha required</string>
     <string name="captcha_title">VK Check</string>
     <string name="captcha_desc">Complete the check to continue</string>
@@ -775,7 +776,7 @@
     <string name="xray_settings_profile_lock">Set by profile “%1$s” config</string>
     <string name="sub_settings_list_locked">App list set by subscription “%1$s”</string>
     <string name="error_notification_title">Startup failed</string>
-    <string name="tile_active">Active</string>
+    <string name="tile_active">Connected</string>
     <string name="tile_captcha">Captcha!</string>
     <string name="notification_restart">Restarting (%1$d/%2$d)…</string>
     <string name="notification_restart_eternal">Restarting (%1$d)…</string>
@@ -791,7 +792,7 @@
     <string name="clipboard_label_socks5">Xray SOCKS5</string>
     <string name="clipboard_label_http">Xray HTTP</string>
 
-    <string name="core_auto_launch_active">Auto-launch active</string>
+    <string name="core_auto_launch_active">Auto-launch on</string>
     <string name="settings_auto_launch_title">Auto-launch</string>
     <string name="settings_auto_launch_desc">Start tunnel only when internet is restricted</string>
     <string name="settings_auto_launch_url">Check URL</string>
@@ -855,7 +856,7 @@
     <string name="xray_uri_mux">Mux concurrency</string>
     <string name="xray_from_profile">From Xray profile</string>
     <string name="xray_uri_mux_desc">0 disables, >0 sets concurrency. Incompatible with XTLS Vision</string>
-    <string name="direct_route_active">Direct route</string>
+    <string name="direct_route_active">Connected directly</string>
 
     <!-- Warnings -->
     <string name="warn_unsupported_arch_title">Architecture not supported</string>

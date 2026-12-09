@@ -4,11 +4,12 @@
     <!-- Главный экран (Home) -->
     <string name="app_settings_title">Настройки</string>
     <string name="info_desc">Информация</string>
-    <string name="core_active">Туннель активен</string>
-    <string name="core_press_to_start">Нажмите для запуска</string>
+    <string name="core_active">Подключено</string>
+    <string name="core_press_to_start">Нажмите, чтобы подключиться</string>
     <string name="core_stop">Остановить</string>
-    <string name="core_active_stop">Туннель активен — нажмите для остановки</string>
-    <string name="core_error_restart">Ошибка — нажмите для повторного запуска</string>
+    <string name="core_active_stop">Подключено — нажмите, чтобы отключить</string>
+    <string name="direct_route_active_stop">Подключено напрямую — нажмите, чтобы отключить</string>
+    <string name="core_error_restart">Ошибка — нажмите, чтобы повторить</string>
     <string name="core_captcha_required">Требуется капча</string>
     <string name="captcha_title">Проверка VK</string>
     <string name="captcha_desc">Пройдите проверку для продолжения</string>
@@ -17,7 +18,7 @@
     <string name="repo_links">Ссылки на репозитории</string>
 
     <string name="idle">Остановлен</string>
-    <string name="starting">Запускается…</string>
+    <string name="starting">Запуск…</string>
     <string name="stopping">Остановка…</string>
     <string name="core_restarting">Перезапуск…</string>
     <string name="core_failed">Запуск не удался</string>
@@ -723,7 +724,7 @@
     <string name="xray_settings_profile_lock">Задано конфигом профиля «%1$s»</string>
     <string name="sub_settings_list_locked">Список приложений задан подпиской «%1$s»</string>
     <string name="error_notification_title">Ошибка запуска</string>
-    <string name="tile_active">Активен</string>
+    <string name="tile_active">Подключено</string>
     <string name="tile_captcha">Капча!</string>
     <string name="notification_restart">Перезапуск (%1$d/%2$d)…</string>
     <string name="notification_restart_eternal">Перезапуск (%1$d)…</string>
@@ -733,7 +734,7 @@
     <string name="clipboard_label_socks5">Xray SOCKS5</string>
     <string name="clipboard_label_http">Xray HTTP</string>
 
-    <string name="core_auto_launch_active">Автозапуск активен</string>
+    <string name="core_auto_launch_active">Автозапуск включён</string>
     <string name="settings_auto_launch_title">Автозапуск</string>
     <string name="settings_auto_launch_desc">Запуск туннеля только при ограничении интернета</string>
     <string name="settings_auto_launch_url">URL для проверки</string>
@@ -766,7 +767,7 @@
     <string name="xray_uri_mux">Mux concurrency</string>
     <string name="xray_from_profile">Из профиля Xray</string>
     <string name="xray_uri_mux_desc">0 — выключено, больше 0 — число соединений. Несовместимо с XTLS Vision</string>
-    <string name="direct_route_active">Прямой маршрут</string>
+    <string name="direct_route_active">Подключено напрямую</string>
 
     <!-- Предупреждения -->
     <string name="warn_unsupported_arch_title">Архитектура не поддерживается</string>

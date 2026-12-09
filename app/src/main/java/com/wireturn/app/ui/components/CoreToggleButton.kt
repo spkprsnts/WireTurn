@@ -462,11 +462,10 @@ private fun CoreToggleButtonInternal(
                         )
 
                         "active" -> {
-                            val icon =
-                                if (xrayState == XrayState.DirectRoute) R.drawable.ethernet_24px else R.drawable.check_24px
+                            val direct = xrayState == XrayState.DirectRoute
                             Icon(
-                                painterResource(icon),
-                                stringResource(R.string.core_active_stop),
+                                painterResource(if (direct) R.drawable.ethernet_24px else R.drawable.check_24px),
+                                stringResource(if (direct) R.string.direct_route_active_stop else R.string.core_active_stop),
                                 Modifier.size(iconSize),
                                 tint = contentColor
                             )
