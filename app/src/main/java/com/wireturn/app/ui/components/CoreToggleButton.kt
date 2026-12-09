@@ -4,16 +4,22 @@
 
 package com.wireturn.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,6 +65,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wireturn.app.CoreServiceState
 import com.wireturn.app.R
@@ -69,6 +77,8 @@ import com.wireturn.app.viewmodel.CoreState
 import com.wireturn.app.viewmodel.MainViewModel
 import com.wireturn.app.viewmodel.XrayState
 import kotlinx.coroutines.delay
+import kotlin.math.ceil
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -295,6 +305,37 @@ fun CoreToggleButton(
     }
 }
 
+/** One full turn of the button shape while connecting */
+private const val LOADING_TURN_MS = 5000
+
+/** How long each shape holds while connecting before morphing into the next */
+private const val LOADING_SHAPE_MS = 1300L
+
+/**
+ * Shapes cycled while connecting, after M3E's loading indicator. The sun is left out, it marks
+ * a connection
+ */
+private val LOADING_POLYGONS by lazy {
+    listOf(
+        MaterialShapes.SoftBurst,
+        MaterialShapes.Cookie9Sided,
+        MaterialShapes.Pentagon,
+        MaterialShapes.Pill,
+        MaterialShapes.Cookie4Sided,
+        MaterialShapes.Oval
+    )
+}
+
+/** The least a shape turns on a morph before it comes to rest */
+private const val MIN_MORPH_TURN = 60f
+
+/** A button shape and the turn mapping it onto itself */
+private data class ButtonShape(
+    val polygon: RoundedPolygon,
+    val restStep: Float,
+    val spins: Boolean = false
+)
+
 @Composable
 private fun CoreToggleButtonInternal(
     toggleState: String,
@@ -308,14 +349,53 @@ private fun CoreToggleButtonInternal(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    val targetPolygon = remember(toggleState, xrayState) {
+    val target = remember(toggleState, xrayState) {
         when (toggleState) {
-            "active" -> if (xrayState == XrayState.DirectRoute) MaterialShapes.VerySunny else MaterialShapes.Sunny
-            "loading" -> MaterialShapes.Pill
-            "error" -> MaterialShapes.Triangle
-            else -> MaterialShapes.Cookie7Sided
+            "active" -> ButtonShape(
+                if (xrayState == XrayState.DirectRoute) MaterialShapes.VerySunny else MaterialShapes.Sunny,
+                restStep = 45f
+            )
+            "loading" -> ButtonShape(LOADING_POLYGONS[0], restStep = 0f, spins = true)
+            "error" -> ButtonShape(MaterialShapes.Triangle, restStep = 120f)
+            else -> ButtonShape(MaterialShapes.Cookie7Sided, restStep = 360f / 7)
         }
     }
+    // Each connection starts the cycle at a random shape. Keyed remembers reset in the same
+    // composition the state changes, so the morph never heads for a stale shape first
+    val loadingStart = remember(target.spins) { Random.nextInt(LOADING_POLYGONS.size) }
+    var loadingStep by remember(target.spins) { mutableIntStateOf(0) }
+    LaunchedEffect(target.spins) {
+        while (target.spins) {
+            delay(LOADING_SHAPE_MS)
+            loadingStep++
+        }
+    }
+    val targetPolygon =
+        if (target.spins) LOADING_POLYGONS[(loadingStart + loadingStep) % LOADING_POLYGONS.size]
+        else target.polygon
+
+    // The shape turns along with every morph and keeps turning while connecting. Off a spin it
+    // carries its speed into a spring that stops on a turn mapping the new shape onto itself, so
+    // at rest every shape sits as drawn
+    val rotation = remember { Animatable(0f) }
+    LaunchedEffect(target) {
+        if (target.spins) {
+            while (true) {
+                rotation.animateTo(
+                    rotation.value + 360f,
+                    tween(LOADING_TURN_MS, easing = LinearEasing)
+                )
+            }
+        } else {
+            val restAngle = ceil((rotation.value + MIN_MORPH_TURN) / target.restStep) * target.restStep
+            rotation.animateTo(
+                restAngle,
+                spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow)
+            )
+            rotation.snapTo(rotation.value.mod(360f))
+        }
+    }
+
     var startPolygon by remember { mutableStateOf(targetPolygon) }
     var endPolygon by remember { mutableStateOf(targetPolygon) }
     val morphAnim = remember { Animatable(1f) }
@@ -351,7 +431,8 @@ private fun CoreToggleButtonInternal(
             path.close()
         }
     }
-    val animatedShape: Shape = shape ?: remember(morphPath) {
+    val rotationDegrees = rotation.value
+    val animatedShape: Shape = shape ?: remember(morphPath, rotationDegrees) {
         object : Shape {
             override fun createOutline(
                 size: Size,
@@ -367,6 +448,7 @@ private fun CoreToggleButtonInternal(
                     android.graphics.RectF(0f, 0f, size.width, size.height),
                     android.graphics.Matrix.ScaleToFit.CENTER
                 )
+                matrix.postRotate(rotationDegrees, size.width / 2, size.height / 2)
                 scaledPath.transform(matrix)
                 return Outline.Generic(scaledPath.asComposePath())
             }
@@ -455,35 +537,53 @@ private fun CoreToggleButtonInternal(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    when (toggleState) {
-                        "loading" -> CircularWavyProgressIndicator(
-                            modifier = Modifier.size(spinnerSize),
-                            color = contentColor
-                        )
+                    val iconKey =
+                        if (toggleState == "active" && xrayState == XrayState.DirectRoute) "direct" else toggleState
+                    val iconSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+                    val iconEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                    AnimatedContent(
+                        targetState = iconKey,
+                        transitionSpec = {
+                            (fadeIn(iconEffectsSpec) + scaleIn(iconSpatialSpec, initialScale = 0.5f)) togetherWith
+                                (fadeOut(iconEffectsSpec) + scaleOut(iconSpatialSpec, targetScale = 0.5f))
+                        },
+                        contentAlignment = Alignment.Center,
+                        label = "btn_icon"
+                    ) { key ->
+                        when (key) {
+                            "loading" -> CircularWavyProgressIndicator(
+                                modifier = Modifier.size(spinnerSize),
+                                color = contentColor
+                            )
 
-                        "active" -> {
-                            val direct = xrayState == XrayState.DirectRoute
-                            Icon(
-                                painterResource(if (direct) R.drawable.ethernet_24px else R.drawable.check_24px),
-                                stringResource(if (direct) R.string.direct_route_active_stop else R.string.core_active_stop),
+                            "active" -> Icon(
+                                painterResource(R.drawable.check_24px),
+                                stringResource(R.string.core_active_stop),
+                                Modifier.size(iconSize),
+                                tint = contentColor
+                            )
+
+                            "direct" -> Icon(
+                                painterResource(R.drawable.ethernet_24px),
+                                stringResource(R.string.direct_route_active_stop),
+                                Modifier.size(iconSize),
+                                tint = contentColor
+                            )
+
+                            "error" -> Icon(
+                                painterResource(R.drawable.error_24px),
+                                stringResource(R.string.core_error_restart),
+                                Modifier.size(iconSize),
+                                tint = contentColor
+                            )
+
+                            else -> Icon(
+                                painterResource(R.drawable.power_24px),
+                                stringResource(R.string.start_core),
                                 Modifier.size(iconSize),
                                 tint = contentColor
                             )
                         }
-
-                        "error" -> Icon(
-                            painterResource(R.drawable.error_24px),
-                            stringResource(R.string.core_error_restart),
-                            Modifier.size(iconSize),
-                            tint = contentColor
-                        )
-
-                        else -> Icon(
-                            painterResource(R.drawable.power_24px),
-                            stringResource(R.string.start_core),
-                            Modifier.size(iconSize),
-                            tint = contentColor
-                        )
                     }
                 }
             }
