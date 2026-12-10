@@ -8,8 +8,8 @@ import com.google.gson.JsonParser
  * A routing profile in the format Happ introduced and INCY took over: what goes direct, what is
  * blocked, the DNS server and the geo files, as a JSON object - shared as
  * "happ://routing/onadd/<base64 JSON>" (or incy://, or a bare "://routing/..."), as base64, or as
- * the JSON itself. Imported into the Xray settings: see [routeDirect], [routeBlock] and
- * [unsupported] for what doesn't carry over.
+ * the JSON itself. Imported as routing rules (RoutingSettings.fromProfile); see [unsupported] for
+ * what doesn't carry over.
  */
 data class RoutingProfile(
     val name: String?,
@@ -17,6 +17,10 @@ data class RoutingProfile(
     val directIp: List<String>,
     val blockSites: List<String>,
     val blockIp: List<String>,
+    val proxySites: List<String>,
+    val proxyIp: List<String>,
+    // false: only the proxied lists through the tunnel, the rest direct. Null: not set (true).
+    val globalProxy: Boolean?,
     // Plain DNS through the tunnel - the "Remote" resolver.
     val remoteDnsIp: String?,
     val fakeDns: Boolean?,
@@ -26,9 +30,10 @@ data class RoutingProfile(
     // The profile's fields WireTurn has no counterpart for, as named in the profile.
     val unsupported: List<String>
 ) {
-    /** For XraySettings.routeDirect / routeBlock: comma-separated, domains first. */
+    /** Each list comma-separated, domains first. */
     val routeDirect: String get() = (directSites + directIp).joinToString(",")
     val routeBlock: String get() = (blockSites + blockIp).joinToString(",")
+    val routeProxy: String get() = (proxySites + proxyIp).joinToString(",")
 
     companion object {
         // "<scheme>://routing/onadd/<payload>", ".../routing/add/...", "://routing/<payload>",
@@ -104,10 +109,6 @@ data class RoutingProfile(
             if (known.none { fields.containsKey(it.lowercase()) }) return null
 
             val unsupported = buildList {
-                // Proxy only the listed sites, the rest direct - the tunnel takes everything else here.
-                if (bool("GlobalProxy") == false) add("GlobalProxy: false")
-                if (list("ProxySites").isNotEmpty()) add("ProxySites")
-                if (list("ProxyIp").isNotEmpty()) add("ProxyIp")
                 if (string("RemoteDNSType").equals(
                         "DoH",
                         ignoreCase = true
@@ -134,6 +135,9 @@ data class RoutingProfile(
                 directIp = list("DirectIp"),
                 blockSites = list("BlockSites"),
                 blockIp = list("BlockIp"),
+                proxySites = list("ProxySites"),
+                proxyIp = list("ProxyIp"),
+                globalProxy = bool("GlobalProxy"),
                 remoteDnsIp = (string("RemoteDNSIP") ?: string("RemoteDns"))
                     ?.takeIf { it.none(Char::isWhitespace) },
                 fakeDns = bool("FakeDNS"),

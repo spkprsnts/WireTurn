@@ -108,13 +108,8 @@ data class SubscriptionSettings(
 
     fun applyTo(x: XraySettings): XraySettings {
         var out = x
-        // Routing off wins over a profile sent with it: everything into the tunnel.
-        if (routingEnabled == false) {
-            out = out.copy(routeDirect = "", routeBlock = "")
-        } else routing?.let { r ->
-            // As the Xray settings' own import applies one - the geo files it names stay the
-            // installed ones: switching those takes a download, not a profile switch.
-            out = out.copy(routeDirect = r.routeDirect, routeBlock = r.routeBlock)
+        // The routing profile's DNS - its rules go to the routing rules (applyTo(RoutingSettings)).
+        if (routingEnabled != false) routing?.let { r ->
             r.remoteDnsIp?.let { out = out.copy(dns = it) }
             r.fakeDns?.let { out = out.copy(fakeDns = it) }
         }
@@ -129,8 +124,24 @@ data class SubscriptionSettings(
         noisePackets?.let { out = out.copy(noisePackets = it) }
         dpiBypass?.let { out = out.copy(dpiBypass = it) }
         dpiBypassArgs?.let { out = out.copy(dpiBypassArgs = it) }
-        dpiBypassRoute?.let { out = out.copy(dpiBypassRoute = it) }
         reloadOnNetworkChange?.let { out = out.copy(reloadOnNetworkChange = it) }
+        return out
+    }
+
+    /**
+     * The routing rules while it's in effect. Routing off wins over a profile sent with it:
+     * everything into the tunnel. A profile replaces the user's rules, as the import does - the
+     * geo files it names stay the installed ones: switching those takes a download, not a
+     * profile switch. The user's ByeDPI rules stay either way, unless it sends ByeDPI's sites.
+     */
+    fun applyTo(r: com.wireturn.app.domain.RoutingSettings): com.wireturn.app.domain.RoutingSettings {
+        var out = r
+        if (routingEnabled == false) {
+            out = com.wireturn.app.domain.RoutingSettings().withDpiRulesOf(r)
+        } else routing?.let { profile ->
+            out = com.wireturn.app.domain.RoutingSettings.fromProfile(profile).withDpiRulesOf(r)
+        }
+        dpiBypassRoute?.let { out = out.withDpiRoute(it) }
         return out
     }
 

@@ -437,8 +437,7 @@ data class XraySettings(
     // General, profile-independent xray-client settings - see the "Routing (applies to
     // every mode)" section of external/vless-client/README.md.
     val dns: String = DEFAULT_DNS,
-    val routeDirect: String = "",
-    val routeBlock: String = "",
+    // The routing rules are kept apart, in RoutingSettings - their own screen saves them.
     val fakeDns: Boolean = false,
     // Splits the TLS ClientHello of direct connections to the server (vless-client's
     // -fragment, see XrayService) so DPI can't read the SNI from a single packet.
@@ -457,13 +456,11 @@ data class XraySettings(
     val noisePackets: String = NoiseParams.DEFAULT,
     // Which geoip.dat/geosite.dat variant is currently installed - see GeoAssetsManager.
     val geoVariant: String = "runetfreedom",
-    // ByeDPI next to Xray (see ByeDpi, XrayService): dpiBypassRoute is sent straight out through
-    // it instead of into the tunnel, while vless-client's check finds that path working.
+    // ByeDPI next to Xray (see ByeDpi, XrayService): what the routing rules send through it
+    // (RouteAction.DPI) goes straight out that way, while vless-client's check finds it working.
     val dpiBypass: Boolean = false,
     // ciadpi's own options (its desync strategy), as in ByeByeDPI's command-line mode.
     val dpiBypassArgs: String = com.wireturn.app.ByeDpi.DEFAULT_ARGS,
-    // vless-client -route-dpi entries, same format as routeDirect.
-    val dpiBypassRoute: String = com.wireturn.app.ByeDpi.DEFAULT_ROUTE,
     // A fixed loopback port for ByeDPI (another app may need its own); blank = a free one each start.
     val dpiBypassPort: String = "",
     // How many servers a subscription's ping check (XrayLinkTester) tests at once.
@@ -491,12 +488,8 @@ data class XraySettings(
             proxyUser = cleanedUser,
             proxyPass = cleanedPass,
             dns = dns.trim().ifBlank { DEFAULT_DNS },
-            routeDirect = (routeDirect as Any?)?.toString()?.trim() ?: "",
-            routeBlock = (routeBlock as Any?)?.toString()?.trim() ?: "",
             dpiBypassArgs = (dpiBypassArgs as Any?)?.toString()?.trim()?.ifBlank { null }
                 ?: com.wireturn.app.ByeDpi.DEFAULT_ARGS,
-            dpiBypassRoute = (dpiBypassRoute as Any?)?.toString()?.trim()
-                ?: com.wireturn.app.ByeDpi.DEFAULT_ROUTE,
             dpiBypassPort = (dpiBypassPort as Any?)?.toString()?.trim()
                 ?.takeIf { com.wireturn.app.ByeDpi.isValidPort(it) } ?: "",
             fragmentPackets = (fragmentPackets as Any?)?.toString()?.trim()?.lowercase()

@@ -1,9 +1,8 @@
 package com.wireturn.app.domain
 
 /**
- * The geosite:/geoip: entries of the comma-separated route lists (XraySettings.routeDirect,
- * routeBlock, dpiBypassRoute): Xray reads them from the downloaded geo files and won't start
- * without them - see GeoAssetsManager.
+ * The geosite:/geoip: entries of the routing rules (RoutingSettings) and of routing profiles' lists:
+ * Xray reads them from the downloaded geo files and won't start without them - see GeoAssetsManager.
  */
 object GeoRules {
 
@@ -12,6 +11,29 @@ object GeoRules {
     }
 
     fun needsGeo(routes: String): Boolean = routes.split(',').any(::isGeo)
+
+    /** Whether an enabled rule names a geo category. */
+    fun needsGeo(routing: RoutingSettings): Boolean =
+        routing.rules.any { r -> r.enabled && r.entries.any(::isGeo) }
+
+    /**
+     * [routing] without its geo entries, and how many there were. A rule left with no condition
+     * goes too - it would match everything - except a ByeDPI one, which falls back to the
+     * built-in list as a blank one does.
+     */
+    fun withoutGeo(routing: RoutingSettings): Pair<RoutingSettings, Int> {
+        var skipped = 0
+        val rules = routing.rules.mapNotNull { rule ->
+            val domains = rule.domains.filterNot(::isGeo)
+            val ips = rule.ips.filterNot(::isGeo)
+            val dropped = rule.domains.size - domains.size + rule.ips.size - ips.size
+            if (dropped == 0) return@mapNotNull rule
+            skipped += dropped
+            rule.copy(domains = domains, ips = ips)
+                .takeIf { it.hasConditions || it.action == RouteAction.DPI }
+        }
+        return routing.copy(rules = rules) to skipped
+    }
 
     /** [routes] without its geo entries, and how many there were. */
     fun withoutGeo(routes: String): Pair<String, Int> {
@@ -45,7 +67,8 @@ object GeoRules {
         return sourceFor(routing, custom)?.first
     }
 
-    private fun needsGeo(routing: RoutingProfile) = needsGeo(routing.routeDirect) || needsGeo(routing.routeBlock)
+    private fun needsGeo(routing: RoutingProfile) =
+        needsGeo(routing.routeDirect) || needsGeo(routing.routeBlock) || needsGeo(routing.routeProxy)
 
     /**
      * A download a routing profile's geo entries need: [source], [isNew] to the custom list,

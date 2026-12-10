@@ -156,8 +156,10 @@ class AppPreferences(val context: Context) {
         val XRAY_USER = stringPreferencesKey("xray_user")
         val XRAY_PASS = stringPreferencesKey("xray_pass")
         val XRAY_DNS = stringPreferencesKey("xray_dns")
+        // Legacy: the routing fields before rules (RoutingSettings.fromLegacy) - read, never written.
         val XRAY_ROUTE_DIRECT = stringPreferencesKey("xray_route_direct")
         val XRAY_ROUTE_BLOCK = stringPreferencesKey("xray_route_block")
+        val XRAY_ROUTING = stringPreferencesKey("xray_routing")
         val XRAY_FAKEDNS = booleanPreferencesKey("xray_fakedns")
         val XRAY_FRAGMENT = booleanPreferencesKey("xray_fragment")
         val XRAY_FRAGMENT_PACKETS = stringPreferencesKey("xray_fragment_packets")
@@ -172,6 +174,7 @@ class AppPreferences(val context: Context) {
         val CUSTOM_GEO_SOURCES_JSON = stringPreferencesKey("custom_geo_sources_json")
         val XRAY_DPI_BYPASS = booleanPreferencesKey("xray_dpi_bypass")
         val XRAY_DPI_BYPASS_ARGS = stringPreferencesKey("xray_dpi_bypass_args")
+        // Legacy, like XRAY_ROUTE_DIRECT: ByeDPI's sites, now its rule.
         val XRAY_DPI_BYPASS_ROUTE = stringPreferencesKey("xray_dpi_bypass_route")
         val XRAY_DPI_BYPASS_PORT = stringPreferencesKey("xray_dpi_bypass_port")
         val XRAY_PING_CHECK_CONCURRENCY = intPreferencesKey("xray_ping_check_concurrency")
@@ -423,8 +426,6 @@ class AppPreferences(val context: Context) {
                 proxyUser = p[XRAY_USER] ?: "",
                 proxyPass = p[XRAY_PASS] ?: "",
                 dns = p[XRAY_DNS] ?: XraySettings.DEFAULT_DNS,
-                routeDirect = p[XRAY_ROUTE_DIRECT] ?: "",
-                routeBlock = p[XRAY_ROUTE_BLOCK] ?: "",
                 fakeDns = p[XRAY_FAKEDNS] ?: false,
                 fragment = p[XRAY_FRAGMENT] ?: false,
                 fragmentPackets = p[XRAY_FRAGMENT_PACKETS] ?: FragmentParams.DEFAULT_PACKETS,
@@ -438,7 +439,6 @@ class AppPreferences(val context: Context) {
                 geoVariant = p[XRAY_GEO_VARIANT] ?: "runetfreedom",
                 dpiBypass = p[XRAY_DPI_BYPASS] ?: false,
                 dpiBypassArgs = p[XRAY_DPI_BYPASS_ARGS] ?: com.wireturn.app.ByeDpi.DEFAULT_ARGS,
-                dpiBypassRoute = p[XRAY_DPI_BYPASS_ROUTE] ?: com.wireturn.app.ByeDpi.DEFAULT_ROUTE,
                 dpiBypassPort = p[XRAY_DPI_BYPASS_PORT] ?: "",
                 pingCheckConcurrency = p[XRAY_PING_CHECK_CONCURRENCY]
                     ?: XraySettings.DEFAULT_PING_CHECK_CONCURRENCY,
@@ -474,6 +474,29 @@ class AppPreferences(val context: Context) {
         combine(userXraySettingsFlow, activeSubscriptionSettingsFlow) { x, sub ->
             sub?.settings?.applyTo(x) ?: x
         }.distinctUntilChanged()
+
+    // The user's routing rules. Until they're first saved: the ones the old fields make - the
+    // rules take over from those without a migration step.
+    val userRoutingSettingsFlow: Flow<com.wireturn.app.domain.RoutingSettings> =
+        appCtx.internalDataStore.data
+            .map { p ->
+                com.wireturn.app.domain.RoutingSettings.fromJson(p[XRAY_ROUTING])
+                    ?: com.wireturn.app.domain.RoutingSettings.fromLegacy(
+                        routeDirect = p[XRAY_ROUTE_DIRECT] ?: "",
+                        routeBlock = p[XRAY_ROUTE_BLOCK] ?: "",
+                        dpiRoute = p[XRAY_DPI_BYPASS_ROUTE] ?: com.wireturn.app.ByeDpi.DEFAULT_ROUTE
+                    )
+            }.distinctUntilChanged()
+
+    // What runs: the user's rules with the active subscription's routing over them.
+    val routingSettingsFlow: Flow<com.wireturn.app.domain.RoutingSettings> =
+        combine(userRoutingSettingsFlow, activeSubscriptionSettingsFlow) { r, sub ->
+            sub?.settings?.applyTo(r) ?: r
+        }.distinctUntilChanged()
+
+    suspend fun saveRoutingSettings(r: com.wireturn.app.domain.RoutingSettings) {
+        appCtx.internalDataStore.edit { it[XRAY_ROUTING] = r.toJson() }
+    }
 
     val watchdogSettingsFlow: Flow<WatchdogSettings> =
         combine(userWatchdogSettingsFlow, activeSubscriptionSettingsFlow) { w, sub ->
@@ -872,8 +895,6 @@ class AppPreferences(val context: Context) {
             it[XRAY_USER] = s.proxyUser
             it[XRAY_PASS] = s.proxyPass
             it[XRAY_DNS] = s.dns
-            it[XRAY_ROUTE_DIRECT] = s.routeDirect
-            it[XRAY_ROUTE_BLOCK] = s.routeBlock
             it[XRAY_FAKEDNS] = s.fakeDns
             it[XRAY_FRAGMENT] = s.fragment
             it[XRAY_FRAGMENT_PACKETS] = s.fragmentPackets
@@ -887,7 +908,6 @@ class AppPreferences(val context: Context) {
             it[XRAY_GEO_VARIANT] = s.geoVariant
             it[XRAY_DPI_BYPASS] = s.dpiBypass
             it[XRAY_DPI_BYPASS_ARGS] = s.dpiBypassArgs
-            it[XRAY_DPI_BYPASS_ROUTE] = s.dpiBypassRoute
             it[XRAY_DPI_BYPASS_PORT] = s.dpiBypassPort
             it[XRAY_PING_CHECK_CONCURRENCY] = s.pingCheckConcurrency
             it[XRAY_RELOAD_ON_NETWORK_CHANGE] = s.reloadOnNetworkChange

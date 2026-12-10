@@ -1,5 +1,8 @@
 package com.wireturn.app.data
 
+import com.wireturn.app.domain.RoutingSettings
+import com.wireturn.app.domain.RoutingRule
+import com.wireturn.app.domain.RouteAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -97,19 +100,28 @@ class SubscriptionSettingsTest {
     }
 
     @Test
-    fun routing_profileSetsRoutesAndDns_routingOffClearsThem() {
+    fun routing_profileSetsRulesAndDns_routingOffClearsThem_dpiRulesStay() {
         val profile = """{"Name":"P","DirectSites":["geosite:ru"],"BlockSites":["geosite:ads"],"RemoteDNSIP":"9.9.9.9"}"""
-        val user = XraySettings(routeDirect = "mine", routeBlock = "mine", dns = "1.1.1.1")
+        val user = XraySettings(dns = "1.1.1.1")
+        val dpi = RoutingRule(action = RouteAction.DPI, domains = listOf("youtube.com"))
+        val userRouting = RoutingSettings(
+            listOf(RoutingRule(action = RouteAction.DIRECT, domains = listOf("mine.example")), dpi)
+        )
 
-        val routed = SubscriptionSettings.from(mapOf("routing" to profile)).applyTo(user)
-        assertEquals("geosite:ru", routed.routeDirect)
-        assertEquals("geosite:ads", routed.routeBlock)
-        assertEquals("9.9.9.9", routed.dns)
+        val withProfile = SubscriptionSettings.from(mapOf("routing" to profile))
+        assertEquals("9.9.9.9", withProfile.applyTo(user).dns)
+        val routed = withProfile.applyTo(userRouting)
+        assertEquals(
+            listOf(RouteAction.BLOCK, RouteAction.DPI, RouteAction.DIRECT),
+            routed.rules.map { it.action }
+        )
+        assertEquals(listOf("geosite:ads"), routed.rules[0].domains)
+        assertEquals(dpi, routed.rules[1])
+        assertEquals(listOf("geosite:ru"), routed.rules[2].domains)
 
-        val off = SubscriptionSettings.from(mapOf("routing" to profile, "routing-enable" to "0")).applyTo(user)
-        assertEquals("", off.routeDirect)
-        assertEquals("", off.routeBlock)
-        assertEquals("1.1.1.1", off.dns)
+        val off = SubscriptionSettings.from(mapOf("routing" to profile, "routing-enable" to "0"))
+        assertEquals("1.1.1.1", off.applyTo(user).dns)
+        assertEquals(listOf(dpi), off.applyTo(userRouting).rules)
     }
 
     @Test

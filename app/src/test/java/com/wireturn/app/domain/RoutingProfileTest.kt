@@ -71,14 +71,19 @@ class RoutingProfileTest {
     }
 
     @Test
-    fun proxyOnlyProfile_isFlagged() {
+    fun proxyOnlyProfile_becomesProxyRuleWithDirectDefault() {
         val profile = RoutingProfile.parse(
             """{"Name":"Only listed","GlobalProxy":"false","ProxySites":["geosite:youtube"],"ProxyIp":"1.2.3.0/24"}"""
         )!!
-        assertTrue("GlobalProxy: false" in profile.unsupported)
-        assertTrue("ProxySites" in profile.unsupported)
-        assertTrue("ProxyIp" in profile.unsupported)
-        assertEquals("", profile.routeDirect)
+        assertTrue(profile.unsupported.isEmpty())
+        assertEquals(false, profile.globalProxy)
+        assertEquals("geosite:youtube,1.2.3.0/24", profile.routeProxy)
+        val routing = RoutingSettings.fromProfile(profile)
+        assertEquals(RouteAction.DIRECT, routing.defaultAction)
+        assertEquals(1, routing.rules.size)
+        assertEquals(RouteAction.PROXY, routing.rules[0].action)
+        assertEquals(listOf("geosite:youtube"), routing.rules[0].domains)
+        assertEquals(listOf("1.2.3.0/24"), routing.rules[0].ips)
     }
 
     @Test

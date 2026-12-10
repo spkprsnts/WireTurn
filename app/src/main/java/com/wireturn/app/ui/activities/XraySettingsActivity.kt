@@ -32,37 +32,27 @@ class XraySettingsActivity : ComponentActivity() {
             val xraySettings by viewModel.xraySettings.collectAsStateWithLifecycle()
             val privacyMode by viewModel.privacyMode.collectAsStateWithLifecycle()
             val geoAssetsState by viewModel.geoAssetsState.collectAsStateWithLifecycle()
-            val geoAssetsProgress by viewModel.geoAssetsProgress.collectAsStateWithLifecycle()
             val geoAssetsInstalledTick by viewModel.geoAssetsInstalledTick.collectAsStateWithLifecycle()
-            val customGeoSources by viewModel.customGeoSources.collectAsStateWithLifecycle()
             val activeSubSettings by viewModel.activeSubscriptionSettings.collectAsStateWithLifecycle()
             val activeXrayConfigProfile by viewModel.activeXrayConfigProfile.collectAsStateWithLifecycle()
             val missingGeo by viewModel.missingGeo.collectAsStateWithLifecycle()
+            val routing by viewModel.routingSettings.collectAsStateWithLifecycle()
             // Reading the tick alone doesn't help unless something derived from it is actually
             // captured by the WireturnTheme content lambda below - otherwise Compose sees that
             // lambda's captures as unchanged and skips re-invoking it, so geoAssetsInstalled()/
             // geoAssetsInstalledAt() never get re-read after a download or delete completes.
             val geoAssetsInstalled = geoAssetsInstalledTick.let { viewModel.geoAssetsInstalled() }
-            val geoAssetsInstalledAt =
-                geoAssetsInstalledTick.let { viewModel.geoAssetsInstalledAt() }
 
             WireturnTheme(themeMode = themeMode, dynamicColor = dynamicTheme) {
                 XraySettingsScreen(
                     initialXraySettings = xraySettings,
                     privacyMode = privacyMode,
                     geoAssetsState = geoAssetsState,
-                    geoAssetsProgress = geoAssetsProgress,
                     geoAssetsInstalled = geoAssetsInstalled,
-                    geoAssetsInstalledAt = geoAssetsInstalledAt,
-                    onDownloadGeoAssets = { viewModel.downloadGeoAssets(it) },
-                    onCancelGeoAssetsDownload = { viewModel.cancelGeoAssetsDownload() },
-                    onDeleteGeoAssets = { viewModel.deleteGeoAssets() },
-                    customGeoSources = customGeoSources,
-                    onSaveCustomGeoSource = { viewModel.saveCustomGeoSource(it) },
-                    onDeleteCustomGeoSource = { viewModel.deleteCustomGeoSource(it) },
                     activeSubscriptionSettings = activeSubSettings,
                     activeXrayConfigProfile = activeXrayConfigProfile,
                     missingGeo = missingGeo,
+                    routing = routing,
                     onBack = { finish() },
                     onSave = { xray ->
                         viewModel.updateXraySettings(xray)

@@ -14,6 +14,7 @@ import com.wireturn.app.data.WatchdogSettings
 import com.wireturn.app.data.WgConfig
 import com.wireturn.app.data.XrayConfig
 import com.wireturn.app.data.XraySettings
+import com.wireturn.app.domain.RouteAction
 import com.wireturn.app.domain.ServerHostMask
 import com.wireturn.app.kernel.KernelRegistry
 import com.wireturn.app.viewmodel.XrayState
@@ -153,6 +154,7 @@ class XrayService : Service() {
             // must not be written back as the user's.
             prefs.saveXraySettings(prefs.userXraySettingsFlow.first().fillDefaults())
             val xraySettings = prefs.xraySettingsFlow.first().fillDefaults()
+            val routing = prefs.routingSettingsFlow.first()
             // The geo files: the subscription's routing's own source while it's cached, else the
             // user's set (GeoAssetsManager.runDir).
             val customGeo = prefs.customGeoSourcesFlow.first()
@@ -172,6 +174,7 @@ class XrayService : Service() {
                 vless = vlessConfig,
                 client = clientConfig,
                 settings = xraySettings,
+                routing = routing,
                 vpnIpv6 = vpnIpv6,
                 geoDir = geoDir
             )
@@ -187,6 +190,7 @@ class XrayService : Service() {
         val vless: VlessConfig,
         val client: ClientConfig,
         val settings: XraySettings,
+        val routing: com.wireturn.app.domain.RoutingSettings,
         val vpnIpv6: Boolean,
         // Where the geo files it runs with are, null with none.
         val geoDir: java.io.File?
@@ -284,27 +288,10 @@ class XrayService : Service() {
             // downloaded yet (a subscription's routing that just arrived, a failed download):
             // skipped, so the connection still comes up, only without those rules.
             val geoFiles = snapshot.geoDir != null
-            fun routes(value: String): String {
-                if (geoFiles) return value
-                val (kept, skipped) = com.wireturn.app.domain.GeoRules.withoutGeo(value)
-                if (skipped > 0) AppLogsState.addLog(
-                    getString(
-                        R.string.log_xray_geo_rules_skipped,
-                        skipped
-                    )
-                )
-                return kept
-            }
-
-            val routeDirect = if (xrayJson != null) "" else routes(xraySettings.routeDirect)
-            val routeBlock = if (xrayJson != null) "" else routes(xraySettings.routeBlock)
-            if (routeDirect.isNotBlank()) {
-                cmdArgs.add("-route-direct")
-                cmdArgs.add(routeDirect)
-            }
-            if (routeBlock.isNotBlank()) {
-                cmdArgs.add("-route-block")
-                cmdArgs.add(routeBlock)
+            val routing = if (geoFiles) snapshot.routing else {
+                val (kept, skipped) = com.wireturn.app.domain.GeoRules.withoutGeo(snapshot.routing)
+                if (skipped > 0) AppLogsState.addLog(getString(R.string.log_xray_geo_rules_skipped, skipped))
+                kept
             }
             if (xraySettings.fakeDns) {
                 cmdArgs.add("-fakedns")
@@ -316,17 +303,26 @@ class XrayService : Service() {
             if (xrayJson == null) {
                 cmdArgs.addAll(xraySettings.serverConnectionArgs())
             }
-            // The DPI bypass route: vless-client sends dpiBypassRoute through ByeDPI while its own
-            // check finds that path working, and into the tunnel otherwise (see ByeDpi).
-            if (xraySettings.dpiBypass) {
-                startByeDpi(xraySettings)?.let { address ->
-                    cmdArgs.addAll(listOf("-dpi-socks", address))
-                    // Blank: vless-client's own built-in YouTube and Discord list (see ByeDpi.DEFAULT_ROUTE).
-                    // Left blank by the skipped geo entries: the built-in list, as with none set.
-                    val dpiRoute = routes(xraySettings.dpiBypassRoute)
-                    if (dpiRoute.isNotBlank()) {
-                        cmdArgs.addAll(listOf("-route-dpi", dpiRoute))
-                    }
+            // ByeDPI: vless-client sends the ByeDPI rules' traffic through it while its own check
+            // finds that path working, and on to the next rules otherwise (see ByeDpi). Not
+            // started with no such rule - it would have nothing to do.
+            val dpiAddress = if (xraySettings.dpiBypass && routing.usesDpi) {
+                startByeDpi(xraySettings)?.also { cmdArgs.addAll(listOf("-dpi-socks", it)) }
+            } else null
+            if (xrayJson == null) {
+                // The routing rules, as vless-client's -routing file.
+                val file = java.io.File(noBackupFilesDir, ROUTING_FILE)
+                val json = routing.toVlessClientJson(includeDpi = dpiAddress != null)
+                withContext(Dispatchers.IO) { file.writeText(json) }
+                cmdArgs.addAll(listOf("-routing", file.absolutePath))
+            } else if (dpiAddress != null) {
+                // A config of its own keeps its routing; vless-client only adds ByeDPI's sites to
+                // it, as one list (-route-dpi) - the ByeDPI rules' other conditions don't carry
+                // over. A rule with the built-in list makes it the built-in list.
+                val dpiRules = routing.rules.filter { it.enabled && it.action == RouteAction.DPI }
+                if (dpiRules.none { it.usesBuiltInDpiList }) {
+                    val entries = dpiRules.flatMap { it.entries }.distinct()
+                    if (entries.isNotEmpty()) cmdArgs.addAll(listOf("-route-dpi", entries.joinToString(",")))
                 }
             }
             // Xray answers the VPN's DNS itself (dns-out, see HevVpnService.buildConfigYaml). With
@@ -773,6 +769,7 @@ class XrayService : Service() {
         const val ACTION_RELOAD = "RELOAD"
         private const val MAX_RESTARTS = 3
         private const val XRAY_JSON_FILE = "xray-config.json"
+        private const val ROUTING_FILE = "xray-routing.json"
 
         // vless-client's one machine-readable line: "geo: missing geoip:bar,geosite:foo".
         private val GEO_MISSING = Regex("""geo: missing (\S+)""")

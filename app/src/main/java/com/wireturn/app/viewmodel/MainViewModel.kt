@@ -1174,6 +1174,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // The routing rules in effect (the subscription's routing over the user's) - for summaries.
+    val routingSettings: StateFlow<com.wireturn.app.domain.RoutingSettings> =
+        prefs.routingSettingsFlow.stateIn(viewModelScope, SharingStarted.Eagerly, com.wireturn.app.domain.RoutingSettings())
+
+    /** The user's own routing rules as saved - what the routing screen edits. */
+    suspend fun loadUserRoutingSettings(): com.wireturn.app.domain.RoutingSettings =
+        prefs.userRoutingSettingsFlow.first()
+
+    fun saveRoutingSettings(r: com.wireturn.app.domain.RoutingSettings) {
+        ProcessLifecycleOwner.get().lifecycleScope.launch { prefs.saveRoutingSettings(r) }
+    }
+
     fun updateXraySettings(s: XraySettings) {
         _xraySettings.value = s
         ProcessLifecycleOwner.get().lifecycleScope.launch {
@@ -1191,6 +1203,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ProcessLifecycleOwner.get().lifecycleScope.launch {
             prefs.saveVpnSettings(s.applyTo(prefs.userVpnSettingsFlow.first()))
             updateXraySettings(s.applyTo(prefs.userXraySettingsFlow.first()))
+            val userRouting = prefs.userRoutingSettingsFlow.first()
+            s.applyTo(userRouting).takeIf { it != userRouting }?.let { prefs.saveRoutingSettings(it) }
             prefs.updateWatchdogSettings(s.applyTo(prefs.userWatchdogSettingsFlow.first()))
             s.waitForNetwork?.let { prefs.setWaitForNetwork(it) }
             AppLogsState.addLog("Settings applied from a link: ${s.keys.joinToString { it.name.lowercase() }}")
