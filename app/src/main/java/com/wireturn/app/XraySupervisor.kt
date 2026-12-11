@@ -31,7 +31,8 @@ internal class XraySupervisor(private val service: Service, private val scope: C
         val vless: com.wireturn.app.data.VlessConfig,
         val wg: com.wireturn.app.data.WgConfig,
         val settings: com.wireturn.app.data.XraySettings,
-        val routing: com.wireturn.app.domain.RoutingSettings,
+        // The rules as Xray gets them: rule ids and disabled rules don't restart it.
+        val routing: String,
         // Picks Xray's DNS query strategy (see XrayService's -dns-query-strategy).
         val vpnIpv6: Boolean
     )
@@ -63,7 +64,8 @@ internal class XraySupervisor(private val service: Service, private val scope: C
                 // shouldn't restart Xray.
                 XrayConfigSignals(
                     xray, vless.fillDefaults(), wg.fillDefaults(),
-                    settings.fillDefaults().copy(reloadOnNetworkChange = true), routing, vpnSettings.ipv6
+                    settings.fillDefaults().copy(reloadOnNetworkChange = true),
+                    routing.toVlessClientJson(includeDpi = true), vpnSettings.ipv6
                 )
             }
             combine(

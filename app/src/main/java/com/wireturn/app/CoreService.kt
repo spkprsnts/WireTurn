@@ -390,7 +390,17 @@ class CoreService : Service() {
                 .description(this, KernelConfig.Xray(xrayOnly))
         } else if (xrayConfig.enabled) {
             val isXrayVless = xrayConfig.protocol == com.wireturn.app.data.XrayConfiguration.VLESS
-            "${xrayConfig.protocol.name}${if (isXrayVless && vlessConfig.isDualRoute) " (Dual-route)" else ""}"
+            val socks5Native = currentRunningCfg.get()?.kernelVariant?.isSocks5Native == true
+            // As XrayService decides: a SOCKS5 kernel's Xray reaches a server of its own only with
+            // the link in dual route or the chain - otherwise it's just the upstream to that SOCKS5.
+            val ownServer = !socks5Native || (isXrayVless && vlessConfig.vlessLink.isNotBlank() &&
+                    (vlessConfig.isDualRoute || vlessConfig.isSocks5Chain))
+            when {
+                !ownServer -> "SOCKS5 upstream"
+                isXrayVless && vlessConfig.isDualRoute -> "VLESS (Dual-route)"
+                isXrayVless && socks5Native && vlessConfig.isSocks5Chain -> "VLESS (SOCKS5 chain)"
+                else -> xrayConfig.protocol.name
+            }
         } else "Disabled"
         AppLogsState.addLog(getString(R.string.log_core_profile_summary, kernelInfo, xrayInfo))
 

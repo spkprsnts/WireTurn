@@ -1,5 +1,6 @@
 package com.wireturn.app.domain
 
+import androidx.lifecycle.lifecycleScope
 import com.google.gson.JsonParser
 import com.wireturn.app.R
 import com.wireturn.app.data.AppPreferences
@@ -246,11 +247,23 @@ fun isLocalNetworkHost(url: String): Boolean {
 // First retry after a failed subscription auto-update; doubles per failure, see ProfileManager.
 private const val AUTO_UPDATE_RETRY_BASE_MS = 5 * 60_000L
 
-class ProfileManager(
+class ProfileManager private constructor(
     private val prefs: AppPreferences,
     private val scope: CoroutineScope
 ) {
-    var autoSelectListener: ((Profile) -> Unit)? = null
+    // The screens' handlers for a background update to the profile in use - the latest one open
+    // gets it. Each screen has a view model of its own; this one manager serves them all.
+    private val autoSelectListeners = java.util.concurrent.CopyOnWriteArrayList<(Profile) -> Unit>()
+
+    fun addAutoSelectListener(listener: (Profile) -> Unit) {
+        autoSelectListeners += listener
+    }
+
+    fun removeAutoSelectListener(listener: (Profile) -> Unit) {
+        autoSelectListeners -= listener
+    }
+
+    private val autoSelectListener: ((Profile) -> Unit)? get() = autoSelectListeners.lastOrNull()
 
     val profiles: StateFlow<List<Profile>> = prefs.profilesFlow
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
@@ -295,6 +308,22 @@ class ProfileManager(
 
     companion object {
         const val PING_FAILED = -1L
+
+        @Volatile
+        private var instance: ProfileManager? = null
+
+        /**
+         * The one for the app. One per screen's view model started an auto-update loop each, on the
+         * process scope - so they outlived their screens and piled up: a failing subscription was
+         * retried every few seconds, "next try in 5 min" each time.
+         */
+        fun get(context: android.content.Context): ProfileManager =
+            instance ?: synchronized(this) {
+                instance ?: ProfileManager(
+                    AppPreferences(context.applicationContext),
+                    androidx.lifecycle.ProcessLifecycleOwner.get().lifecycleScope
+                ).also { instance = it }
+            }
 
         /**
          * Whether [sub]'s profile list leaves this profile out (Subscription.hideUnavailable): its

@@ -110,10 +110,10 @@ data class RoutingRule(
         }
 
         /** A rule for the comma- or line-separated [list] of sites and addresses, or null when it's empty. */
-        fun forList(action: RouteAction, list: String, name: String = ""): RoutingRule? {
+        fun forList(action: RouteAction, list: String, name: String = "", id: String = newId()): RoutingRule? {
             val (domains, ips) = RoutingEntries.split(RoutingEntries.parse(list))
             if (domains.isEmpty() && ips.isEmpty()) return null
-            return RoutingRule(name = name, action = action, domains = domains, ips = ips)
+            return RoutingRule(id = id, name = name, action = action, domains = domains, ips = ips)
         }
     }
 }
@@ -169,7 +169,7 @@ data class RoutingSettings(
         val (domains, ips) = RoutingEntries.split(RoutingEntries.parse(route))
         val first = dpiRules.firstOrNull()
         val rule = RoutingRule(
-            id = first?.id ?: RoutingRule.newId(),
+            id = first?.id ?: "sub-dpi",
             name = first?.name.orEmpty(),
             action = RouteAction.DPI,
             domains = domains,
@@ -209,13 +209,15 @@ data class RoutingSettings(
          * The rules the old fields made: blocked, then ByeDPI's (always there - blank is its
          * built-in list), then direct - the order vless-client applied them in.
          */
+        // Fixed ids, as fromProfile's and withDpiRoute's: these are made anew on every read of the
+        // settings, and new ids each time made them differ - Xray restarted on any write to them.
         fun fromLegacy(routeDirect: String, routeBlock: String, dpiRoute: String): RoutingSettings =
             RoutingSettings(
                 listOfNotNull(
-                    RoutingRule.forList(RouteAction.BLOCK, routeBlock),
-                    RoutingRule.forList(RouteAction.DPI, dpiRoute)
-                        ?: RoutingRule(action = RouteAction.DPI),
-                    RoutingRule.forList(RouteAction.DIRECT, routeDirect)
+                    RoutingRule.forList(RouteAction.BLOCK, routeBlock, id = "legacy-block"),
+                    RoutingRule.forList(RouteAction.DPI, dpiRoute, id = "legacy-dpi")
+                        ?: RoutingRule(id = "legacy-dpi", action = RouteAction.DPI),
+                    RoutingRule.forList(RouteAction.DIRECT, routeDirect, id = "legacy-direct")
                 )
             )
 
@@ -225,7 +227,7 @@ data class RoutingSettings(
          */
         fun fromProfile(profile: RoutingProfile): RoutingSettings {
             fun rule(action: RouteAction, domains: List<String>, ips: List<String>) =
-                RoutingRule(action = action, domains = domains, ips = ips)
+                RoutingRule(id = "sub-${action.json}", action = action, domains = domains, ips = ips)
                     .takeIf { domains.isNotEmpty() || ips.isNotEmpty() }
             return RoutingSettings(
                 rules = listOfNotNull(

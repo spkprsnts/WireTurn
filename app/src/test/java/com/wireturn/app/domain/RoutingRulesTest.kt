@@ -219,4 +219,14 @@ class RoutingRulesTest {
         assertEquals("saved:x", RoutingSettings.fromJson(r.toJson())?.preset)
         assertFalse(JsonParser.parseString(r.toVlessClientJson(includeDpi = true)).asJsonObject.has("preset"))
     }
+
+    @Test
+    fun rulesMadeOnEveryRead_areEqualEachTime() {
+        // Made anew on every read of the settings: new ids each time restarted Xray.
+        assertEquals(
+            RoutingSettings.fromLegacy("geosite:ru", "geosite:category-ads-all", ""),
+            RoutingSettings.fromLegacy("geosite:ru", "geosite:category-ads-all", "")
+        )
+        assertEquals(RoutingSettings().withDpiRoute("example.org"), RoutingSettings().withDpiRoute("example.org"))
+    }
 }

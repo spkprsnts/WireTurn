@@ -300,8 +300,13 @@ class XrayService : Service() {
             // DoH, the UDP noise (XraySettings.serverConnectionArgs). vless-client only applies them
             // to connections going straight to the server - not the kernel's local address or a
             // chained hop - and a config of its own brings its own.
-            if (xrayJson == null) {
-                cmdArgs.addAll(xraySettings.serverConnectionArgs())
+            // Only with a server to reach: as just an upstream to the kernel's SOCKS5 (no -link,
+            // no -wg-*) vless-client would only warn they're ignored.
+            val hasLink = xrayJson == null && isXrayVless && (!isSocks5Native ||
+                    ((vlessConfig.isDualRoute || vlessConfig.isSocks5Chain) && vlessConfig.vlessLink.isNotBlank()))
+            val hasWg = xrayJson == null && !isXrayVless && !isSocks5Native
+            if (hasLink || hasWg) {
+                cmdArgs.addAll(xraySettings.serverConnectionArgs(withLink = hasLink))
             }
             // ByeDPI: vless-client sends the ByeDPI rules' traffic through it while its own check
             // finds that path working, and on to the next rules otherwise (see ByeDpi). Not
@@ -371,10 +376,7 @@ class XrayService : Service() {
 
             // A full config has everything else in it.
             if (xrayJson == null && isXrayVless) {
-                val shouldAddLink = !isSocks5Native ||
-                        ((vlessConfig.isDualRoute || vlessConfig.isSocks5Chain) && vlessConfig.vlessLink.isNotBlank())
-
-                if (shouldAddLink) {
+                if (hasLink) {
                     cmdArgs.addAll(listOf("-link", vlessConfig.vlessLink))
                 }
 

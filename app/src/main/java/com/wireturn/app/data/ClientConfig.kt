@@ -532,9 +532,11 @@ data class XraySettings(
      * for a link or WireGuard, not a config of its own. A part that isn't valid is left out
      * rather than passed on - vless-client wouldn't start with it.
      */
-    fun serverConnectionArgs(): List<String> = buildList {
-        if (fragment) addAll(listOf("-fragment", fragmentArg))
-        if (serverResolve && ServerResolveParams.isValidDoh(serverResolveDoh)) {
+    // [withLink] false: Xray has only WireGuard (-wg-*) to reach the server - the noise alone
+    // applies to it, the fragmentation and the DoH lookup are -link's.
+    fun serverConnectionArgs(withLink: Boolean = true): List<String> = buildList {
+        if (fragment && withLink) addAll(listOf("-fragment", fragmentArg))
+        if (withLink && serverResolve && ServerResolveParams.isValidDoh(serverResolveDoh)) {
             addAll(listOf("-server-resolve-doh", serverResolveDoh.trim()))
             serverResolveIp.trim().takeIf { it.isNotEmpty() && ServerResolveParams.isValidIp(it) }
                 ?.let { addAll(listOf("-server-resolve-ip", it)) }

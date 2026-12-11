@@ -73,11 +73,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val coreManager = CoreManager(application)
     private val appUpdater = AppUpdater(application)
     private val geoAssetsManager = com.wireturn.app.domain.GeoAssetsManager(application)
-    private val profileManager = ProfileManager(
-        prefs = prefs,
-        scope = ProcessLifecycleOwner.get().lifecycleScope
-    ).apply {
-        autoSelectListener = { selectProfileAndRestart(it.id, it) }
+    private val profileManager = ProfileManager.get(application)
+    private val onAutoSelect: (Profile) -> Unit = { selectProfileAndRestart(it.id, it) }
+
+    init {
+        profileManager.addAutoSelectListener(onAutoSelect)
     }
 
     val coreState: StateFlow<CoreState> = coreManager.coreState
@@ -639,6 +639,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        profileManager.removeAutoSelectListener(onAutoSelect)
         coreManager.destroy()
     }
 
