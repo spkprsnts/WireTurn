@@ -64,8 +64,9 @@ import com.wireturn.app.ui.subscriptionLockNote
 @Composable
 fun VpnSettingsScreen(
     initialVpnSettings: VpnSettings,
+    initialStopOnRevoke: Boolean,
     onBack: () -> Unit,
-    onSave: (VpnSettings) -> Unit,
+    onSave: (VpnSettings, stopOnRevoke: Boolean) -> Unit,
     onOpenAppFiltering: () -> Unit,
     modifier: Modifier = Modifier,
     // The selected profile's subscription's settings in effect - a note on what it sets here.
@@ -77,6 +78,7 @@ fun VpnSettingsScreen(
     var ipv6 by remember { mutableStateOf(initialVpnSettings.ipv6) }
     var icmpReply by remember { mutableStateOf(initialVpnSettings.icmpReply) }
     var bypassLan by remember { mutableStateOf(initialVpnSettings.bypassLan) }
+    var stopOnRevoke by remember { mutableStateOf(initialStopOnRevoke) }
 
     val mtuValue = mtu.toIntOrNull()
     val mtuValid = mtuValue != null && mtuValue in VpnSettings.MIN_MTU..VpnSettings.MAX_MTU
@@ -91,7 +93,7 @@ fun VpnSettingsScreen(
             bypassLan = bypassLan
         )
     }
-    val isModified = currentVpnSettings != initialVpnSettings
+    val isModified = currentVpnSettings != initialVpnSettings || stopOnRevoke != initialStopOnRevoke
 
     val showExitDialog = remember { mutableStateOf(false) }
     val handleBack = {
@@ -115,7 +117,7 @@ fun VpnSettingsScreen(
                 TextButton(onClick = {
                     HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                     showExitDialog.value = false
-                    onSave(currentVpnSettings)
+                    onSave(currentVpnSettings, stopOnRevoke)
                 }) {
                     Text(stringResource(R.string.btn_save))
                 }
@@ -162,7 +164,7 @@ fun VpnSettingsScreen(
                     modifier = Modifier.navigationBarsPadding(),
                     onClick = {
                         HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                        onSave(currentVpnSettings)
+                        onSave(currentVpnSettings, stopOnRevoke)
                     },
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -267,6 +269,27 @@ fun VpnSettingsScreen(
                         checked = icmpReply,
                         onCheckedChange = { icmpReply = it },
                         isModified = icmpReply != initialVpnSettings.icmpReply
+                    )
+                }
+            }
+
+            SectionGroup {
+                SectionItem(
+                    position = ItemPosition.Single,
+                    onClick = {
+                        stopOnRevoke = !stopOnRevoke
+                        HapticUtil.perform(
+                            context,
+                            if (stopOnRevoke) HapticUtil.Pattern.TOGGLE_ON else HapticUtil.Pattern.TOGGLE_OFF
+                        )
+                    }
+                ) {
+                    SwitchRow(
+                        label = stringResource(R.string.vpn_settings_stop_on_revoke_label),
+                        supportingText = stringResource(R.string.vpn_settings_stop_on_revoke_desc),
+                        checked = stopOnRevoke,
+                        onCheckedChange = { stopOnRevoke = it },
+                        isModified = stopOnRevoke != initialStopOnRevoke
                     )
                 }
             }

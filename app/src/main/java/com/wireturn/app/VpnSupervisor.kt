@@ -54,7 +54,8 @@ internal class VpnSupervisor(
     private data class VpnSupervisorBundle(
         val signal: VpnTargetSignal,
         val vpnSettings: VpnSettings,
-        val vpnState: VpnState
+        val vpnState: VpnState,
+        val revoked: Boolean
     )
 
     fun start() {
@@ -154,14 +155,15 @@ internal class VpnSupervisor(
                 targetFlow,
                 nativeFlow,
                 prefs.vpnSettingsFlow,
-                VpnServiceState.state
-            ) { signal, native, vpnSettings, vpnState ->
+                VpnServiceState.state,
+                VpnServiceState.revoked
+            ) { signal, native, vpnSettings, vpnState, revoked ->
                 val effective = if (native) VpnTargetSignal(
                     null,
                     signal.terminalError,
                     native = true
                 ) else signal
-                VpnSupervisorBundle(effective, vpnSettings, vpnState)
+                VpnSupervisorBundle(effective, vpnSettings, vpnState, revoked)
             }.collect { bundle ->
                 withContext(Dispatchers.Main) {
                     val target = bundle.signal.target
@@ -176,8 +178,9 @@ internal class VpnSupervisor(
                         pendingStopJob = null
                     }
 
-                    if (!bundle.vpnSettings.enabled) {
-                        // Explicit user opt-out - stop immediately, no grace period.
+                    if (!bundle.vpnSettings.enabled || bundle.revoked) {
+                        // Explicit user opt-out, or another app holds the VPN now (the session is
+                        // on its way down) - stop immediately, no grace period, no re-establish.
                         if (bundle.vpnState != VpnState.Idle) service.startService(stopIntent())
                         return@withContext
                     }

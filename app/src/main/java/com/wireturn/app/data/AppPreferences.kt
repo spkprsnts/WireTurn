@@ -107,6 +107,7 @@ class AppPreferences(val context: Context) {
         val VPN_IPV6 = booleanPreferencesKey("vpn_ipv6")
         val VPN_ICMP_REPLY = booleanPreferencesKey("vpn_icmp_reply")
         val VPN_BYPASS_LAN = booleanPreferencesKey("vpn_bypass_lan")
+        val VPN_STOP_ON_REVOKE = booleanPreferencesKey("vpn_stop_on_revoke")
         val VPN_EXCLUDED_APPS = stringSetPreferencesKey("proxy_excluded_apps")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val PING_URL = stringPreferencesKey("ping_url")
@@ -220,6 +221,12 @@ class AppPreferences(val context: Context) {
                 bypassLan = it[VPN_BYPASS_LAN] ?: true
             )
         }.distinctUntilChanged()
+
+    // Another app taking the VPN over (HevVpnService.onRevoke) stops the whole session; off, only
+    // the VPN goes and the core stays up - for when that app uses it as its upstream. Not in
+    // VpnSettings: a change there redoes the tun, and this one has nothing to do with it.
+    val vpnStopOnRevokeFlow: Flow<Boolean> =
+        appCtx.internalDataStore.data.mapPref(VPN_STOP_ON_REVOKE, true)
 
     val batteryNotificationDismissedFlow: Flow<Boolean> =
         appCtx.internalDataStore.data.mapPref(BATTERY_NOTIFICATION_DISMISSED, false)
@@ -619,8 +626,16 @@ class AppPreferences(val context: Context) {
 
     suspend fun setVpnEnabled(v: Boolean) {
         // Turned on: a subscription's vpn-enable set aside by a stop counts again too.
-        if (v) com.wireturn.app.VpnServiceState.setSubscriptionVpnPaused(false)
+        if (v) {
+            com.wireturn.app.VpnServiceState.setSubscriptionVpnPaused(false)
+            // Turned on after another app took the VPN over: the user wants it back.
+            com.wireturn.app.VpnServiceState.setRevoked(false)
+        }
         appCtx.internalDataStore.edit { it[VPN_ENABLED] = v }
+    }
+
+    suspend fun setVpnStopOnRevoke(v: Boolean) {
+        appCtx.internalDataStore.edit { it[VPN_STOP_ON_REVOKE] = v }
     }
 
     suspend fun saveExcludedApps(s: Set<String>) {

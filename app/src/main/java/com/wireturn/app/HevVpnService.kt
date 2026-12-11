@@ -9,6 +9,7 @@ import com.wireturn.app.data.VpnSettings
 import com.wireturn.app.data.XraySettings.Companion.DEFAULT_SOCKS_BIND_ADDRESS
 import com.wireturn.app.domain.LanRoutes
 import com.wireturn.app.viewmodel.VpnState
+import com.wireturn.app.viewmodel.XrayState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -271,6 +272,7 @@ misc:
             // Always-on means the user wants the VPN - without VPN mode the supervisor would
             // just tear it down again.
             VpnServiceState.setSubscriptionVpnPaused(false)
+            VpnServiceState.setRevoked(false)
             if (!prefs.userVpnSettingsFlow.first().enabled) prefs.setVpnEnabled(true)
             val status = CoreServiceState.status.value
             if (status is CoreStatus.Idle || status is CoreStatus.Error) {
@@ -791,8 +793,28 @@ misc:
         }
     }
 
+    // Another app took the VPN over, or the user disconnected it in the system settings. The
+    // supervisor would otherwise bring the tun straight back up, fail without the consent and
+    // keep retrying. By default the whole session goes down; with stop-on-revoke off only the VPN
+    // does, as if stopped from its notification, and the core stays up for the app that took it
+    // over to use as its upstream.
     override fun onRevoke() {
+        AppLogsState.addLog(getString(R.string.log_vpn_revoked))
+        VpnServiceState.setRevoked(true)
         stopVpn()
+        val context = applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            val stopAll = runCatching { AppPreferences(context).vpnStopOnRevokeFlow.first() }
+                .getOrDefault(true)
+            val running = CoreServiceState.status.value !is CoreStatus.Idle ||
+                    XrayServiceState.state.value != XrayState.Idle
+            if (stopAll) {
+                if (running) withContext(Dispatchers.Main) { CoreService.stop(context) }
+            } else {
+                VpnServiceState.setSubscriptionVpnPaused(true)
+                disableVpnMode()
+            }
+        }
         super.onRevoke()
     }
 

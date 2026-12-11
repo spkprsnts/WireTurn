@@ -1514,6 +1514,7 @@ class CoreService : Service() {
         fun start(context: Context, cfg: ClientConfig, byUser: Boolean = true) {
             // A new start: a subscription's vpn-enable the user stopped counts again.
             if (byUser) VpnServiceState.setSubscriptionVpnPaused(false)
+            VpnServiceState.setRevoked(false)
             cfg.getValidationErrorResId()?.let { errorRes ->
                 CoreServiceState.setStatus(CoreStatus.Error(context.getString(errorRes)))
                 return

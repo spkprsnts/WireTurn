@@ -608,6 +608,7 @@
     <string name="log_vpn_start">* [VPN] Запущен (hev-socks5-tunnel)</string>
     <string name="log_vpn_error">* [VPN] Ошибка: %1$s (hev-socks5-tunnel)</string>
     <string name="log_vpn_stopped">* [VPN] TUN остановлен (hev-socks5-tunnel)</string>
+    <string name="log_vpn_revoked">* [VPN] Перехвачен другим приложением или отключён системой, остановка</string>
     <string name="log_vpn_stop_error">* [VPN] Ошибка при остановке: %1$s (hev-socks5-tunnel)</string>
     <string name="log_vpn_restarting_config">* [VPN] Перезапуск из-за изменения настроек или восстановления</string>
     <string name="log_vpn_retarget">* [VPN] Смена цели релея без пересоздания TUN, прокси=%1$s</string>
@@ -1189,6 +1190,8 @@
     <string name="vpn_settings_ipv6_desc">Пускать IPv6 через туннель. Если выключено, IPv6-трафик идёт мимо VPN</string>
     <string name="vpn_settings_bypass_lan_label">Обход локальной сети</string>
     <string name="vpn_settings_bypass_lan_desc">Локальные адреса идут мимо VPN</string>
+    <string name="vpn_settings_stop_on_revoke_label">Остановка при перехвате</string>
+    <string name="vpn_settings_stop_on_revoke_desc">Если VPN забрало другое приложение, остановить подключение. Выключено: остановится только VPN, прокси продолжит работать</string>
     <string name="vpn_settings_icmp_label">Ответы на ICMP</string>
     <string name="vpn_settings_icmp_desc">Отвечать на ping локально, чтобы приложения не считали сеть недоступной</string>
     <string name="vpn_settings_apps_desc">Выбор приложений, работающих через VPN</string>

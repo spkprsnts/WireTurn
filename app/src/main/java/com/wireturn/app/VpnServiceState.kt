@@ -21,4 +21,15 @@ object VpnServiceState {
     fun setSubscriptionVpnPaused(paused: Boolean) {
         _subscriptionVpnPaused.value = paused
     }
+
+    // Another app took the VPN over, or it was disconnected in the system settings
+    // (HevVpnService.onRevoke): VpnSupervisor must not bring the VPN back up - the consent is gone,
+    // so it would only fail and retry. Cleared by the next start (CoreService.start, an always-on
+    // start) or by VPN mode being turned on (AppPreferences.setVpnEnabled).
+    private val _revoked = MutableStateFlow(false)
+    val revoked = _revoked.asStateFlow()
+
+    fun setRevoked(revoked: Boolean) {
+        _revoked.value = revoked
+    }
 }

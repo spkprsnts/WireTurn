@@ -222,6 +222,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val effectiveVpnSettings: StateFlow<VpnSettings> =
         prefs.vpnSettingsFlow.stateIn(viewModelScope, SharingStarted.Eagerly, VpnSettings())
 
+    val vpnStopOnRevoke: StateFlow<Boolean> =
+        prefs.vpnStopOnRevokeFlow.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
     // A subscription that sends app settings the user hasn't answered about yet - the home screen asks.
     val subscriptionAskingForSettings: StateFlow<com.wireturn.app.data.Subscription?> =
         profileManager.subscriptions
@@ -1252,6 +1255,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveVpnSettings(s: VpnSettings) {
         viewModelScope.launch { prefs.saveVpnSettings(s) }
+    }
+
+    fun setVpnStopOnRevoke(v: Boolean) {
+        viewModelScope.launch { prefs.setVpnStopOnRevoke(v) }
     }
 
     fun toggleAppExclusion(p: String) {
