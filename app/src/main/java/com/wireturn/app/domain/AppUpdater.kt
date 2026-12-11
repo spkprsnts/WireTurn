@@ -12,7 +12,10 @@ import com.wireturn.app.AppLogsState
 import com.wireturn.app.R
 import com.wireturn.app.viewmodel.UpdateState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -108,7 +111,7 @@ class AppUpdater(private val context: Context) {
                     if (latestApkUrl != null) {
                         AppLogsState.addLog("Update available: $remoteVersion")
                         val changelog = release.optString("body", "").trim()
-                        _state.value = UpdateState.Available(remoteVersion, changelog)
+                        _state.value = UpdateState.Available(remoteVersion, changelog).also { available = it }
                     } else {
                         AppLogsState.addLog("Update available ($remoteVersion), but no suitable APK found")
                         _state.value = if (silent) UpdateState.Idle
@@ -135,9 +138,15 @@ class AppUpdater(private val context: Context) {
         cancelOngoingWork()
 
         withWorker {
+            val job = currentCoroutineContext()[Job]
             AppLogsState.addLog("Downloading update...")
             _state.value = UpdateState.Downloading
             _downloadProgress.value = 0
+            // A file of this download's own: one stopped a moment ago may still be closing its own.
+            // Ones left from before (the app closed mid-download) go.
+            context.cacheDir.listFiles { f -> f.name.startsWith("update-") && f.name.endsWith(".part") }
+                ?.forEach { it.delete() }
+            val partFile = File(context.cacheDir, "update-${System.nanoTime()}.part")
             try {
                 val apkFile = File(context.cacheDir, "update.apk")
                 withContext(Dispatchers.IO) {
@@ -145,41 +154,70 @@ class AppUpdater(private val context: Context) {
                     AppLogsState.addLog("Starting download from: $url" + (if (proxy != java.net.Proxy.NO_PROXY) " (via proxy)" else ""))
                     val connection = URL(url).openConnection(proxy) as HttpURLConnection
                     connection.instanceFollowRedirects = true
-                    connection.connect()
+                    // A stalled connection fails instead of hanging on forever.
+                    connection.connectTimeout = 15_000
+                    connection.readTimeout = 30_000
+                    // A blocked read doesn't see the coroutine stopped - closing the connection breaks it off.
+                    val closer = launch(start = CoroutineStart.UNDISPATCHED) {
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            connection.disconnect()
+                        }
+                    }
+                    try {
+                        connection.connect()
 
-                    val totalSize = connection.contentLength.toLong()
-                    var downloaded = 0L
+                        val totalSize = connection.contentLength.toLong()
+                        var downloaded = 0L
 
-                    connection.inputStream.use { input ->
-                        apkFile.outputStream().use { output ->
-                            val buffer = ByteArray(8192)
-                            var bytesRead: Int
-                            var lastProgress = -1
-                            while (input.read(buffer).also { bytesRead = it } != -1) {
-                                ensureActive()
-                                output.write(buffer, 0, bytesRead)
-                                downloaded += bytesRead
-                                if (totalSize > 0) {
-                                    val progress = (downloaded * 100 / totalSize).toInt()
-                                    if (progress != lastProgress) {
-                                        _downloadProgress.value = progress
-                                        lastProgress = progress
+                        connection.inputStream.use { input ->
+                            partFile.outputStream().use { output ->
+                                val buffer = ByteArray(8192)
+                                var bytesRead: Int
+                                var lastProgress = -1
+                                while (input.read(buffer).also { bytesRead = it } != -1) {
+                                    ensureActive()
+                                    output.write(buffer, 0, bytesRead)
+                                    downloaded += bytesRead
+                                    if (totalSize > 0) {
+                                        val progress = (downloaded * 100 / totalSize).toInt()
+                                        if (progress != lastProgress) {
+                                            _downloadProgress.value = progress
+                                            lastProgress = progress
+                                        }
                                     }
                                 }
                             }
                         }
+                    } finally {
+                        closer.cancel()
                     }
+                    if (!partFile.renameTo(apkFile)) throw java.io.IOException("can't save the file")
                 }
                 AppLogsState.addLog("Update downloaded successfully")
                 _state.value = UpdateState.ReadyToInstall
             } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
+                partFile.delete()
+                // Stopped: the read broken off by the closed connection fails as an IOException.
+                if (e is kotlinx.coroutines.CancellationException || job?.isActive == false) {
+                    AppLogsState.addLog("Download stopped")
+                    // Not stopped from cancelDownload (that sets the state itself) - the scope ended.
+                    if (activeJob == job) _state.value = available ?: UpdateState.Idle
+                    throw e as? kotlinx.coroutines.CancellationException ?: kotlinx.coroutines.CancellationException()
+                }
                 AppLogsState.addLog("Download failed: ${e.message}")
-                File(context.cacheDir, "update.apk").delete()
                 _state.value =
                     UpdateState.Error(context.getString(R.string.error_download_failed, e.message))
             }
         }
+    }
+
+    /** Stops the download - back to the update on offer, to download again. */
+    fun cancelDownload() {
+        if (_state.value != UpdateState.Downloading) return
+        cancelOngoingWork()
+        _state.value = available ?: UpdateState.Idle
     }
 
     /**
@@ -359,6 +397,8 @@ class AppUpdater(private val context: Context) {
         private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
         private val _downloadProgress = MutableStateFlow(0)
         private var latestApkUrl: String? = null
+        // The update last found, for a stopped download to go back to.
+        private var available: UpdateState.Available? = null
         private var lastCheckTime = 0L
         private var activeJob: Job? = null
 

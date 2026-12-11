@@ -647,6 +647,10 @@ fun SettingsScreen(
                             HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                             viewModel.downloadUpdate()
                         },
+                        onCancelDownload = {
+                            HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                            viewModel.cancelUpdateDownload()
+                        },
                         onInstall = {
                             HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
                             viewModel.installUpdate(context)

@@ -59,6 +59,7 @@ internal fun UpdateBanner(
     state: UpdateState,
     progress: Int,
     onDownload: () -> Unit,
+    onCancelDownload: () -> Unit,
     onInstall: () -> Unit,
     onCheck: () -> Unit,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -78,6 +79,7 @@ internal fun UpdateBanner(
                 progress = progress,
                 showChangelog = false,
                 onDownload = onDownload,
+                onCancelDownload = onCancelDownload,
                 onInstall = onInstall,
                 onCheck = onCheck
             )

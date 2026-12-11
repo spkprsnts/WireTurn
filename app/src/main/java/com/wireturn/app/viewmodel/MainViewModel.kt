@@ -985,8 +985,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // Past this screen's lifetime: the download goes on when it's left.
     fun downloadUpdate() {
-        viewModelScope.launch { appUpdater.downloadUpdate() }
+        ProcessLifecycleOwner.get().lifecycleScope.launch { appUpdater.downloadUpdate() }
+    }
+
+    fun cancelUpdateDownload() {
+        appUpdater.cancelDownload()
     }
 
     // launcher: the screen's Activity - see AppUpdater.installUpdate.

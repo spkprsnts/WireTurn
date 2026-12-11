@@ -529,6 +529,7 @@ fun HomeScreen(
                 state = updateState,
                 progress = updateProgress,
                 onDownload = { viewModel.downloadUpdate() },
+                onCancelDownload = { viewModel.cancelUpdateDownload() },
                 onInstall = { viewModel.installUpdate(context) },
                 onCheck = { viewModel.checkForUpdate() },
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh

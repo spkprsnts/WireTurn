@@ -52,6 +52,7 @@ fun UpdateBlock(
     modifier: Modifier = Modifier,
     showChangelog: Boolean = true,
     onDownload: (() -> Unit)? = null,
+    onCancelDownload: (() -> Unit)? = null,
     onInstall: (() -> Unit)? = null,
     onCheck: (() -> Unit)? = null
 ) {
@@ -150,6 +151,14 @@ fun UpdateBlock(
                         modifier = Modifier.padding(horizontal = 8.dp),
                         textAlign = TextAlign.End
                     )
+                    if (onCancelDownload != null) {
+                        FilledTonalIconButton(onClick = { onCancelDownload.invoke() }) {
+                            Icon(
+                                painter = painterResource(R.drawable.stop_24px),
+                                contentDescription = stringResource(R.string.cancel)
+                            )
+                        }
+                    }
                 }
 
                 is UpdateState.ReadyToInstall -> {
