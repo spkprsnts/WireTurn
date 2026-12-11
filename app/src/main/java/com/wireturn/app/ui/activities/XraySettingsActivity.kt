@@ -8,7 +8,9 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.wireturn.app.domain.GeoResourceSet
 import com.wireturn.app.ui.screens.XraySettingsScreen
+import com.wireturn.app.ui.screens.routingPresetLabel
 import com.wireturn.app.ui.theme.WireturnTheme
 import com.wireturn.app.viewmodel.MainViewModel
 
@@ -37,6 +39,8 @@ class XraySettingsActivity : ComponentActivity() {
             val activeXrayConfigProfile by viewModel.activeXrayConfigProfile.collectAsStateWithLifecycle()
             val missingGeo by viewModel.missingGeo.collectAsStateWithLifecycle()
             val routing by viewModel.routingSettings.collectAsStateWithLifecycle()
+            val routingPresets by viewModel.routingPresets.collectAsStateWithLifecycle()
+            val customGeoSources by viewModel.customGeoSources.collectAsStateWithLifecycle()
             // Reading the tick alone doesn't help unless something derived from it is actually
             // captured by the WireturnTheme content lambda below - otherwise Compose sees that
             // lambda's captures as unchanged and skips re-invoking it, so geoAssetsInstalled()/
@@ -53,6 +57,11 @@ class XraySettingsActivity : ComponentActivity() {
                     activeXrayConfigProfile = activeXrayConfigProfile,
                     missingGeo = missingGeo,
                     routing = routing,
+                    routingPresetLabel = routingPresetLabel(
+                        routing,
+                        routingPresets,
+                        GeoResourceSet.find(xraySettings.geoVariant, customGeoSources).takeIf { geoAssetsInstalled }
+                    ),
                     onBack = { finish() },
                     onSave = { xray ->
                         viewModel.updateXraySettings(xray)

@@ -212,4 +212,11 @@ class RoutingRulesTest {
         assertFalse(RoutingEntries.isValidPorts("1-2-3"))
         assertFalse(RoutingEntries.isValidPorts("https"))
     }
+
+    @Test
+    fun pickedPreset_isStoredButNotPassedOn() {
+        val r = RoutingSettings(listOf(RoutingRule(action = RouteAction.DIRECT, domains = listOf("example.org"))), preset = "saved:x")
+        assertEquals("saved:x", RoutingSettings.fromJson(r.toJson())?.preset)
+        assertFalse(JsonParser.parseString(r.toVlessClientJson(includeDpi = true)).asJsonObject.has("preset"))
+    }
 }

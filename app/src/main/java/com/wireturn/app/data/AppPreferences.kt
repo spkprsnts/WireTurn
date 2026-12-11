@@ -172,6 +172,7 @@ class AppPreferences(val context: Context) {
         val XRAY_NOISE_PACKETS = stringPreferencesKey("xray_noise_packets")
         val XRAY_GEO_VARIANT = stringPreferencesKey("xray_geo_variant")
         val CUSTOM_GEO_SOURCES_JSON = stringPreferencesKey("custom_geo_sources_json")
+        val ROUTING_PRESETS = stringPreferencesKey("routing_presets")
         val XRAY_DPI_BYPASS = booleanPreferencesKey("xray_dpi_bypass")
         val XRAY_DPI_BYPASS_ARGS = stringPreferencesKey("xray_dpi_bypass_args")
         // Legacy, like XRAY_ROUTE_DIRECT: ByeDPI's sites, now its rule.
@@ -777,6 +778,19 @@ class AppPreferences(val context: Context) {
 
     suspend fun saveCustomGeoSources(list: List<com.wireturn.app.domain.GeoResourceSet>) {
         appCtx.internalDataStore.edit { it[CUSTOM_GEO_SOURCES_JSON] = gson.toJson(list) }
+    }
+
+    /** The routing rule sets the user saved or imported, listed after the built-in presets. */
+    val routingPresetsFlow: Flow<List<com.wireturn.app.domain.SavedRoutingPreset>> =
+        appCtx.internalDataStore.data
+            .map { it[ROUTING_PRESETS] }
+            .distinctUntilChanged()
+            .map { com.wireturn.app.domain.SavedRoutingPreset.listFromJson(it) }
+
+    suspend fun saveRoutingPresets(list: List<com.wireturn.app.domain.SavedRoutingPreset>) {
+        appCtx.internalDataStore.edit {
+            it[ROUTING_PRESETS] = com.wireturn.app.domain.SavedRoutingPreset.listToJson(list)
+        }
     }
 
     // The Xray link history is gone (Xray-only profiles took its place) - its stored links,

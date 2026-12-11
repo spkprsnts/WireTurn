@@ -5,6 +5,7 @@
 
 package com.wireturn.app.ui.screens
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -36,19 +36,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallExtendedFloatingActionButton
@@ -61,9 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -74,7 +63,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -82,22 +70,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.wireturn.app.R
 import com.wireturn.app.domain.GeoResourceSet
 import com.wireturn.app.domain.GeoRules
-import com.wireturn.app.domain.ProviderLinkLoader
 import com.wireturn.app.domain.RouteAction
 import com.wireturn.app.domain.RouteProtocol
-import com.wireturn.app.domain.RoutingProfile
 import com.wireturn.app.domain.RoutingRule
 import com.wireturn.app.domain.RoutingSettings
+import com.wireturn.app.domain.SavedRoutingPreset
 import com.wireturn.app.XrayServiceState
 import com.wireturn.app.data.kernel.ActiveXrayConfigProfile
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.viewmodel.GeoAssetsState
+import com.wireturn.app.ui.activities.GeoResourcesActivity
 import com.wireturn.app.ui.activities.RuleEditActivity
 import com.wireturn.app.ui.activities.RuleEditResult
 import com.wireturn.app.ui.HapticUtil
@@ -106,15 +93,12 @@ import com.wireturn.app.ui.ItemPosition
 import com.wireturn.app.ui.LabelGroup
 import com.wireturn.app.ui.SectionHeader
 import com.wireturn.app.ui.SectionItem
-import com.wireturn.app.ui.SelectionDialog
 import com.wireturn.app.ui.StandardLeadingIcon
 import com.wireturn.app.ui.SupportingText
 import com.wireturn.app.ui.SwitchRow
 import com.wireturn.app.ui.noFlingExpandConnection
 import com.wireturn.app.ui.redact
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** DNS settings an imported routing profile carries - the Xray settings take them over. */
 data class RoutingImportedDns(val dns: String?, val fakeDns: Boolean?)
@@ -141,11 +125,13 @@ fun RoutingScreen(
     geoAssetsInstalledAt: Long,
     missingGeo: XrayServiceState.MissingGeo?,
     customGeoSources: List<GeoResourceSet>,
+    // Geo sets already downloaded: a preset on one switches to it without downloading.
+    cachedGeoIds: Set<String>,
+    savedPresets: List<SavedRoutingPreset>,
     onSaveCustomGeoSource: (GeoResourceSet) -> Unit,
-    onDeleteCustomGeoSource: (String) -> Unit,
     onDownloadGeoAssets: (GeoResourceSet) -> Unit,
-    onCancelGeoAssetsDownload: () -> Unit,
-    onDeleteGeoAssets: () -> Unit,
+    onSavePreset: (SavedRoutingPreset) -> Unit,
+    onDeletePreset: (String) -> Unit,
     onSave: (RoutingSettings, RoutingImportedDns?) -> Unit,
     onBack: () -> Unit
 ) {
@@ -175,8 +161,56 @@ fun RoutingScreen(
     val listState = rememberLazyListState()
     val showExitDialog = remember { mutableStateOf(false) }
     val showPresets = remember { mutableStateOf(false) }
-    val pendingPreset = remember { mutableStateOf<RoutingPreset?>(null) }
     val showImport = remember { mutableStateOf(false) }
+    val showSavePreset = remember { mutableStateOf(false) }
+    // What the export dialog exports: a saved preset, or the list as it is now.
+    val exporting = remember { mutableStateOf<SavedRoutingPreset?>(null) }
+    val pendingApply = remember { mutableStateOf<PendingPreset?>(null) }
+
+    val installedGeo = GeoResourceSet.find(geoVariant, customGeoSources).takeIf { geoAssetsInstalled }
+    val choices = PresetChoice.all(savedPresets)
+    val matched = PresetChoice.find(choices, shown, installedGeo)
+    val matchedLabel = matched?.label()
+
+    // The list as a preset: no ByeDPI rules; the geo files when its rules name categories.
+    fun currentAsPreset(name: String, id: String? = null): SavedRoutingPreset {
+        val own = current.copy(rules = current.rules.filter { it.action != RouteAction.DPI }, preset = null)
+        val geo = installedGeo?.takeIf { GeoRules.needsGeo(own) }
+        return if (id != null) SavedRoutingPreset(id = id, name = name, routing = own, geo = geo)
+        else SavedRoutingPreset(name = name, routing = own, geo = geo)
+    }
+
+    fun commit(p: PendingPreset) {
+        current = p.next
+        if (p.dns != null) importedDns = p.dns
+        p.geo?.let { geo ->
+            // A source not on the list yet is added to it; a cached one is switched to at once.
+            val (source, isNew) = GeoRules.sourceFor(geo.geoipUrl, geo.geositeUrl, geo.name, customGeoSources)
+            if (isNew) onSaveCustomGeoSource(source)
+            onDownloadGeoAssets(source)
+        }
+    }
+
+    // A preset takes over - asked first when it replaces own rules or changes the geo files.
+    fun requestApply(
+        name: String,
+        key: String,
+        routing: RoutingSettings,
+        presetGeo: GeoResourceSet?,
+        dns: RoutingImportedDns? = null
+    ) {
+        val next = routing.copy(rules = routing.rules.filter { it.action != RouteAction.DPI }, preset = key)
+            .withDpiRulesOf(current)
+        // Without a set of its own, its categories need whichever set - the default one when none is installed.
+        val target = presetGeo ?: GeoResourceSet.RUNETFREEDOM.takeIf {
+            installedGeo == null && GeoRules.needsGeo(next.copy(rules = next.rules.filter { r -> r.action != RouteAction.DPI }))
+        }
+        val geoChange = target?.takeIf { !GeoRules.sameFiles(it, installedGeo) }
+        val ownRules = current.rules.any { it.action != RouteAction.DPI }
+        val replacing = ownRules && matched == null && next != current
+        val pending = PendingPreset(name, next, geoChange, dns, replacing)
+        if (geoChange == null && !replacing) commit(pending) else pendingApply.value = pending
+    }
 
     val editRule = rememberLauncherForActivityResult(RuleEditActivity.Edit) { result ->
         current = when (result) {
@@ -190,10 +224,6 @@ fun RoutingScreen(
             is RuleEditResult.Deleted -> current.copy(rules = current.rules.filterNot { it.id == result.id })
             null -> current
         }
-    }
-
-    fun applyPreset(preset: RoutingPreset) {
-        current = preset.settings(current)
     }
 
     val handleBack = { if (isModified) showExitDialog.value = true else onBack() }
@@ -251,10 +281,11 @@ fun RoutingScreen(
             lockNote = lockNote,
             dpiBypassOn = dpiBypassOn,
             privacyMode = privacyMode,
-            presetLabel = RoutingPreset.matching(shown)?.let { stringResource(it.labelRes) }
-                ?: stringResource(R.string.routing_preset_custom),
+            presetLabel = matchedLabel ?: stringResource(R.string.routing_preset_custom),
             onOpenPresets = { showPresets.value = true },
+            onSavePreset = { showSavePreset.value = true },
             onOpenImport = { showImport.value = true },
+            onOpenExport = { exporting.value = currentAsPreset(matchedLabel.orEmpty()) },
             onEdit = { editRule.launch(it) },
             onToggle = { rule, on ->
                 current = current.copy(rules = current.rules.map { if (it.id == rule.id) it.copy(enabled = on) else it })
@@ -275,114 +306,109 @@ fun RoutingScreen(
                     neededNote = geoNeededNote,
                     missingGeo = missingGeo,
                     onDownload = onDownloadGeoAssets,
-                    onCancelDownload = onCancelGeoAssetsDownload,
-                    onDelete = onDeleteGeoAssets,
-                    onSaveSource = onSaveCustomGeoSource,
-                    onDeleteSource = onDeleteCustomGeoSource
+                    onOpen = { context.startActivity(Intent(context, GeoResourcesActivity::class.java)) }
                 )
             }
         )
     }
 
     if (showPresets.value) {
-        val isAvailable =
-            { preset: RoutingPreset -> installedGeoId == null || preset.supports(installedGeoId) }
-        SelectionDialog(
-            title = stringResource(R.string.routing_presets_title),
-            description = stringResource(R.string.routing_presets_desc),
-            items = RoutingPreset.entries,
-            isSelected = { it == RoutingPreset.matching(current) },
-            onSelect = { preset ->
-                if (isAvailable(preset)) {
-                    showPresets.value = false
-                    // Own rules (beyond ByeDPI's, which stay) are asked about before they go.
-                    val own = current.rules.filter { it.action != RouteAction.DPI }
-                    if (own.isEmpty() || RoutingPreset.matching(current) != null) applyPreset(preset)
-                    else pendingPreset.value = preset
-                }
+        PresetsDialog(
+            choices = choices,
+            selected = matched,
+            customGeoSources = customGeoSources,
+            onSelect = { choice ->
+                showPresets.value = false
+                requestApply(choice.labelText(context), choice.key, choice.routing(context::getString), choice.geo)
             },
-            onDismiss = { showPresets.value = false },
-            footer = if (geoAssetsInstalled) null else {
-                {
-                    // geosite:/geoip: entries need the geo files - without them Xray won't start.
-                    SupportingText(
-                        text = stringResource(R.string.routing_presets_no_geo),
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
-                }
-            }
-        ) { preset, _ ->
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-                verticalArrangement = Arrangement.Center
-            ) {
-                val available = isAvailable(preset)
-                Text(
-                    text = stringResource(preset.labelRes),
-                    color = if (available) Color.Unspecified else LocalContentColor.current.copy(alpha = 0.38f)
-                )
-                SupportingText(
-                    text = when {
-                        available -> stringResource(preset.descRes)
-                        preset.requiredGeo != null -> stringResource(
-                            R.string.routing_preset_needs_geo,
-                            geoVariantLabel(GeoResourceSet.find(preset.requiredGeo, emptyList()))
-                        )
-
-                        else -> stringResource(
-                            R.string.routing_preset_unsupported_geo,
-                            geoVariantLabel(GeoResourceSet.find(installedGeoId.orEmpty(), customGeoSources))
-                        )
-                    },
-                    color = if (available) LocalContentColor.current.copy(alpha = 0.75f) else MaterialTheme.colorScheme.error
-                )
-            }
-        }
+            onExport = { exporting.value = it },
+            onDelete = { onDeletePreset(it.id) },
+            onDismiss = { showPresets.value = false }
+        )
     }
 
-    pendingPreset.value?.let { preset ->
-        AlertDialog(
-            onDismissRequest = { pendingPreset.value = null },
-            title = { Text(stringResource(R.string.routing_preset_replace_title)) },
-            text = { Text(stringResource(R.string.routing_preset_replace_desc, stringResource(preset.labelRes))) },
-            confirmButton = {
-                TextButton(onClick = {
-                    HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                    applyPreset(preset)
-                    pendingPreset.value = null
-                }) { Text(stringResource(R.string.routing_preset_replace)) }
+    pendingApply.value?.let { p ->
+        ApplyPresetDialog(
+            name = p.name,
+            replacing = p.replacing,
+            geo = p.geo,
+            geoCached = p.geo != null && cachedGeoIds.any { id ->
+                GeoRules.sameFiles(GeoResourceSet.find(id, customGeoSources), p.geo)
             },
-            dismissButton = {
-                TextButton(onClick = { pendingPreset.value = null }) { Text(stringResource(R.string.cancel)) }
-            }
+            onConfirm = {
+                commit(p)
+                pendingApply.value = null
+            },
+            onDismiss = { pendingApply.value = null }
+        )
+    }
+
+    if (showSavePreset.value) {
+        // A user's preset the list is now keeps its name: saving again updates it.
+        val matchedSaved = (matched as? PresetChoice.Saved)?.preset
+        SavePresetDialog(
+            initialName = matchedSaved?.name.orEmpty(),
+            onSave = { name ->
+                val preset = currentAsPreset(name, matchedSaved?.id?.takeIf { matchedSaved.name == name })
+                onSavePreset(preset)
+                // The list is that preset now, whichever else has the same rules.
+                current = current.copy(preset = PresetChoice.savedKey(preset.id))
+                showSavePreset.value = false
+            },
+            onDismiss = { showSavePreset.value = false }
         )
     }
 
     if (showImport.value) {
-        RoutingProfileImportDialog(
-            installedGeoId = installedGeoId,
+        RoutingImportDialog(
+            installedGeoId = installedGeo?.id,
             customGeoSources = customGeoSources,
-            onApply = { profile ->
+            onImport = { imported ->
                 HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                current = RoutingSettings.fromProfile(profile).withDpiRulesOf(current)
-                if (profile.remoteDnsIp != null || profile.fakeDns != null) {
-                    importedDns = RoutingImportedDns(profile.remoteDnsIp, profile.fakeDns)
-                }
-                // The profile's geo files: a known source is reused, others are added to the list.
-                // Downloaded right away - the rules need them.
-                GeoRules.sourceFor(profile, customGeoSources)?.let { (source, isNew) ->
-                    if (isNew) onSaveCustomGeoSource(source)
-                    if (!geoAssetsInstalled || installedGeoId != source.id) onDownloadGeoAssets(source)
-                }
                 showImport.value = false
+                val ip = imported.geoipUrl
+                val site = imported.geositeUrl
+                val geo = if (ip != null && site != null) {
+                    GeoRules.sourceFor(ip, site, imported.name.orEmpty(), customGeoSources).first
+                } else null
+                // Saved to the presets right away, then applied like one.
+                val preset = SavedRoutingPreset(
+                    name = imported.name ?: context.getString(R.string.routing_import_default_name),
+                    routing = imported.routing,
+                    geo = geo
+                )
+                onSavePreset(preset)
+                val dns = RoutingImportedDns(imported.dns, imported.fakeDns)
+                    .takeIf { imported.dns != null || imported.fakeDns != null }
+                requestApply(preset.name, PresetChoice.savedKey(preset.id), preset.routing, geo, dns)
             },
             onDismiss = { showImport.value = false }
         )
     }
+
+    exporting.value?.let { preset ->
+        RoutingExportDialog(
+            name = preset.name,
+            routing = preset.routing,
+            geo = preset.geo,
+            onDismiss = { exporting.value = null }
+        )
+    }
+}
+
+// A preset waiting for the user's go-ahead: [next] the list it makes, [geo] the geo files it
+// switches to (null: no change), [dns] an imported profile's DNS.
+private data class PendingPreset(
+    val name: String,
+    val next: RoutingSettings,
+    val geo: GeoResourceSet?,
+    val dns: RoutingImportedDns?,
+    val replacing: Boolean
+)
+
+private fun PresetChoice.labelText(context: android.content.Context): String = when (this) {
+    is PresetChoice.BuiltIn -> context.getString(preset.labelRes)
+    is PresetChoice.Saved -> preset.name.ifBlank { context.getString(R.string.routing_import_default_name) }
 }
 
 private val RoutingSettingsSaver = Saver<RoutingSettings, String>(
@@ -420,6 +446,35 @@ private fun SaveFab(visible: Boolean, text: String? = null, onClick: () -> Unit)
 }
 
 @Composable
+private fun SetsItem(
+    position: ItemPosition,
+    icon: Int,
+    label: String,
+    supporting: String,
+    chevron: Boolean,
+    privacyMode: Boolean,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    SectionItem(
+        position = position,
+        chevron = chevron,
+        onClick = {
+            if (privacyMode) return@SectionItem
+            HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+            onClick()
+        }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StandardLeadingIcon {
+                Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+            LabelGroup(label = label, supportingText = supporting, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
 private fun GroupHeader(title: String, hint: String? = null) {
     Column(Modifier.padding(start = 8.dp, end = 8.dp)) {
         SectionHeader(title = title)
@@ -440,7 +495,9 @@ private fun RuleList(
     privacyMode: Boolean,
     presetLabel: String,
     onOpenPresets: () -> Unit,
+    onSavePreset: () -> Unit,
     onOpenImport: () -> Unit,
+    onOpenExport: () -> Unit,
     onEdit: (RoutingRule) -> Unit,
     onToggle: (RoutingRule, Boolean) -> Unit,
     onMove: (from: Int, to: Int) -> Unit,
@@ -529,56 +586,48 @@ private fun RuleList(
         if (lockNote == null) {
             item(key = "sets_header") { GroupHeader(stringResource(R.string.routing_group_sets)) }
             item(key = "presets") {
-                SectionItem(
+                SetsItem(
                     position = ItemPosition.Top,
+                    icon = R.drawable.route_24px,
+                    label = stringResource(R.string.routing_presets_choose),
+                    supporting = presetLabel,
                     chevron = true,
-                    onClick = {
-                        if (privacyMode) return@SectionItem
-                        HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                        onOpenPresets()
-                    }
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StandardLeadingIcon {
-                            Icon(
-                                painterResource(R.drawable.route_24px),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        LabelGroup(
-                            label = stringResource(R.string.routing_presets_title),
-                            supportingText = presetLabel,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
+                    privacyMode = privacyMode,
+                    onClick = onOpenPresets
+                )
+            }
+            item(key = "save_preset") {
+                SetsItem(
+                    position = ItemPosition.Middle,
+                    icon = R.drawable.save_24px,
+                    label = stringResource(R.string.routing_preset_save),
+                    supporting = stringResource(R.string.routing_preset_save_desc),
+                    chevron = false,
+                    privacyMode = privacyMode,
+                    onClick = onSavePreset
+                )
             }
             item(key = "import") {
-                SectionItem(
-                    position = ItemPosition.Bottom,
+                SetsItem(
+                    position = ItemPosition.Middle,
+                    icon = R.drawable.content_paste_24px,
+                    label = stringResource(R.string.routing_import_title),
+                    supporting = stringResource(R.string.routing_import_desc),
                     chevron = true,
-                    onClick = {
-                        if (privacyMode) return@SectionItem
-                        HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
-                        onOpenImport()
-                    }
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StandardLeadingIcon {
-                            Icon(
-                                painterResource(R.drawable.content_paste_24px),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        LabelGroup(
-                            label = stringResource(R.string.routing_import_title),
-                            supportingText = stringResource(R.string.routing_import_desc),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
+                    privacyMode = privacyMode,
+                    onClick = onOpenImport
+                )
+            }
+            item(key = "export") {
+                SetsItem(
+                    position = ItemPosition.Bottom,
+                    icon = R.drawable.share_24px,
+                    label = stringResource(R.string.routing_export_title),
+                    supporting = stringResource(R.string.routing_export_desc),
+                    chevron = true,
+                    privacyMode = privacyMode,
+                    onClick = onOpenExport
+                )
             }
             item(key = "sets_gap") { Spacer(Modifier.height(11.dp)) }
         }
@@ -853,10 +902,9 @@ internal fun actionColor(action: RouteAction): Color = when (action) {
     RouteAction.DPI -> MaterialTheme.colorScheme.secondary
 }
 
-/** A summary of [routing] for the Xray settings: the preset it is, or how many rules and where the rest goes. */
+/** How many rules [routing] has and where the rest goes. */
 @Composable
 fun routingSummary(routing: RoutingSettings): String {
-    RoutingPreset.matching(routing)?.let { return stringResource(it.labelRes) }
     val count = routing.rules.count { it.enabled }
     val rest = stringResource(
         if (routing.defaultAction == RouteAction.DIRECT) R.string.routing_summary_rest_direct
@@ -869,263 +917,4 @@ fun routingSummary(routing: RoutingSettings): String {
         )
     }
     return pluralStringResource(R.plurals.routing_rules_count, count, count) + " · " + rest
-}
-
-/**
- * Ready-made rule sets, like v2rayNG's routing presets (issue #45). Choosing one replaces the
- * list - ByeDPI's rules stay; saving the screen applies it. Every category used here is in all
- * three built-in geo sources (runetfreedom, v2fly, Loyalsoldier) unless [requiredGeo] says otherwise.
- */
-private enum class RoutingPreset(
-    val labelRes: Int,
-    val descRes: Int,
-    val direct: String,
-    val block: String = "",
-    // The installed geo source it needs (a GeoResourceSet id), or null: any with its categories.
-    val requiredGeo: String? = null,
-    // Geo sources it can't run on - Xray won't start on a missing category.
-    val unsupportedGeo: Set<String> = emptySet()
-) {
-    // v2rayNG's "Russia whitelist".
-    RUSSIA(
-        R.string.routing_preset_russia,
-        R.string.routing_preset_russia_desc,
-        "geosite:private,geoip:private,geosite:category-ru,geoip:ru",
-        // category-ads is in every built-in source, RoscomVPN's too.
-        block = "geosite:category-ads",
-        // RoscomVPN's geoip.dat has no geoip:ru.
-        unsupportedGeo = setOf(GeoResourceSet.ROSCOMVPN.id)
-    ),
-
-    // The same on RoscomVPN's files: its geoip:direct holds RU and BY CIDRs (in place of
-    // geoip:ru), and the whitelist categories are RU services and hosting outside category-ru.
-    ROSCOMVPN_RUSSIA(
-        R.string.routing_preset_roscomvpn_russia,
-        R.string.routing_preset_roscomvpn_russia_desc,
-        "geosite:private,geosite:category-ru,geosite:whitelist,geoip:private,geoip:direct,geoip:whitelist",
-        block = "geosite:category-ads",
-        requiredGeo = GeoResourceSet.ROSCOMVPN.id
-    ),
-
-    // hydraponique/roscomvpn-routing's DEFAULT profile, with its own geo files. Its "proxy" list
-    // (YouTube, Telegram, GitHub, Google Play, Twitch ads) is left to the default - checked against
-    // these files, of those only Twitch ads also falls under a direct category (twitch).
-    ROSCOMVPN(
-        R.string.routing_preset_roscomvpn,
-        R.string.routing_preset_roscomvpn_desc,
-        "geosite:private,geosite:category-ru,geosite:whitelist,geosite:microsoft,geosite:apple," +
-                "geosite:epicgames,geosite:riot,geosite:escapefromtarkov,geosite:steam,geosite:twitch," +
-                "geosite:pinterest,geosite:faceit,geoip:private,geoip:direct",
-        block = "geosite:win-spy,geosite:torrent,geosite:category-ads",
-        requiredGeo = GeoResourceSet.ROSCOMVPN.id
-    ),
-
-    // Its WHITELIST profile, for whitelist-only mobile internet: only what those lists let
-    // through goes direct - Microsoft, Steam and the like from the one above don't work there.
-    ROSCOMVPN_WHITELIST(
-        R.string.routing_preset_roscomvpn_whitelist,
-        R.string.routing_preset_roscomvpn_whitelist_desc,
-        "geosite:private,geosite:whitelist,geoip:private,geoip:whitelist",
-        block = "geosite:win-spy,geosite:torrent,geosite:category-ads",
-        requiredGeo = GeoResourceSet.ROSCOMVPN.id
-    ),
-    LOCAL(
-        R.string.routing_preset_local,
-        R.string.routing_preset_local_desc,
-        "geosite:private,geoip:private",
-        block = "geosite:category-ads"
-    ),
-
-    // No rules but ByeDPI's: runs without the geo files.
-    ALL_TUNNEL(
-        R.string.routing_preset_all_tunnel,
-        R.string.routing_preset_all_tunnel_desc,
-        ""
-    );
-
-    private val rules: List<RoutingRule>
-        get() = listOfNotNull(
-            RoutingRule.forList(RouteAction.BLOCK, block),
-            RoutingRule.forList(RouteAction.DIRECT, direct)
-        )
-
-    /** The list after choosing it in place of [current]: its rules, [current]'s ByeDPI ones kept. */
-    fun settings(current: RoutingSettings): RoutingSettings =
-        RoutingSettings(rules, RouteAction.PROXY).withDpiRulesOf(current)
-
-    /** Whether it can run on the installed geo source [geoId]. */
-    fun supports(geoId: String): Boolean =
-        (requiredGeo == null || requiredGeo == geoId) && geoId !in unsupportedGeo
-
-    companion object {
-        // What a rule does, without its id and name - order of entries aside.
-        private fun shape(r: RoutingRule) =
-            listOf(r.enabled, r.action, r.domains.toSet(), r.ips.toSet(), r.ports, r.networks, r.protocols)
-
-        /** The preset [settings] are as they are (ByeDPI's rules aside), or null for a custom list. */
-        fun matching(settings: RoutingSettings): RoutingPreset? {
-            if (settings.defaultAction != RouteAction.PROXY) return null
-            val own = settings.rules.filter { it.action != RouteAction.DPI }.map(::shape)
-            return entries.find { preset -> preset.rules.map(::shape) == own }
-        }
-    }
-}
-
-// A pasted link's profile: [done] once it answered, [profile] null if not with one.
-private data class FetchedRoutingProfile(
-    val link: String,
-    val done: Boolean,
-    val profile: RoutingProfile?
-)
-
-/**
- * Imports a Happ/INCY routing profile (see [RoutingProfile]) as the rules: pasted as a link (to
- * the profile or with it), base64 or JSON, with what it will change listed before applying. Like
- * the presets, nothing is kept until the screen is saved - only the geo files download right away.
- */
-@Composable
-private fun RoutingProfileImportDialog(
-    installedGeoId: String?,
-    customGeoSources: List<GeoResourceSet>,
-    onApply: (RoutingProfile) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
-    val textState = rememberTextFieldState()
-    val text = textState.text.toString()
-    // A link to the profile (INCY's): fetched once pasted.
-    val link = remember(text) { RoutingProfile.linkOf(text) }
-    val fetched by produceState<FetchedRoutingProfile?>(null, link) {
-        if (link == null) return@produceState
-        value = FetchedRoutingProfile(link, done = false, profile = null)
-        val profile = withContext(Dispatchers.IO) { ProviderLinkLoader.fetchRoutingProfile(link) }
-            ?.let(RoutingProfile::parse)
-        value = FetchedRoutingProfile(link, done = true, profile = profile)
-    }
-    // The previous link's answer counts as still loading until this one's starts.
-    val fetchedNow = fetched?.takeIf { it.link == link }
-    val loading = link != null && fetchedNow?.done != true
-    val profile = remember(text, fetchedNow) {
-        if (link != null) fetchedNow?.profile else RoutingProfile.parse(text)
-    }
-    val invalid = text.isNotBlank() && !loading && profile == null
-    // Remembered: a new custom source gets a fresh id each time it's made.
-    val geo = remember(profile, customGeoSources) {
-        profile?.let { GeoRules.sourceFor(it, customGeoSources) }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.routing_import_title)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedTextField(
-                    state = textState,
-                    label = { Text(stringResource(R.string.routing_import_field_label)) },
-                    supportingText = {
-                        Text(
-                            stringResource(
-                                when {
-                                    loading -> R.string.routing_import_loading
-                                    invalid && link != null -> R.string.routing_import_load_failed
-                                    invalid -> R.string.routing_import_invalid
-                                    else -> R.string.routing_import_hint
-                                }
-                            )
-                        )
-                    },
-                    isError = invalid,
-                    trailingIcon = {
-                        IconButton(onClick = {
-                            scope.launch {
-                                val clip = runCatching {
-                                    clipboard.getClipEntry()?.clipData
-                                        ?.takeIf { it.itemCount > 0 }
-                                        ?.getItemAt(0)?.text?.toString()
-                                }.getOrNull()
-                                if (!clip.isNullOrBlank()) textState.setTextAndPlaceCursorAtEnd(clip.trim())
-                            }
-                        }) {
-                            Icon(
-                                painter = painterResource(R.drawable.content_paste_24px),
-                                contentDescription = stringResource(R.string.routing_import_paste)
-                            )
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 4),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (profile != null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val lines = buildList {
-                            profile.name?.let { add(stringResource(R.string.routing_import_name, it)) }
-                            add(
-                                stringResource(
-                                    R.string.routing_import_direct,
-                                    profile.directSites.size + profile.directIp.size
-                                )
-                            )
-                            add(
-                                stringResource(
-                                    R.string.routing_import_proxy,
-                                    profile.proxySites.size + profile.proxyIp.size
-                                )
-                            )
-                            add(
-                                stringResource(
-                                    R.string.routing_import_block,
-                                    profile.blockSites.size + profile.blockIp.size
-                                )
-                            )
-                            if (profile.globalProxy == false) add(stringResource(R.string.routing_import_default_direct))
-                            profile.remoteDnsIp?.let { add(stringResource(R.string.routing_import_dns, it)) }
-                            profile.fakeDns?.let {
-                                add(
-                                    stringResource(
-                                        if (it) R.string.routing_import_fakedns_on
-                                        else R.string.routing_import_fakedns_off
-                                    )
-                                )
-                            }
-                            geo?.let { (source, _) ->
-                                add(
-                                    stringResource(
-                                        if (source.id == installedGeoId) R.string.routing_import_geo_installed
-                                        else R.string.routing_import_geo_download,
-                                        geoVariantLabel(source)
-                                    )
-                                )
-                            }
-                        }
-                        lines.forEach { line ->
-                            Text(text = line, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        if (profile.unsupported.isNotEmpty()) {
-                            SupportingText(
-                                text = stringResource(
-                                    R.string.routing_import_unsupported,
-                                    profile.unsupported.joinToString(", ")
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { profile?.let(onApply) }, enabled = profile != null) {
-                Text(stringResource(R.string.routing_import_apply))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        }
-    )
 }

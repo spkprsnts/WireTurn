@@ -21,8 +21,8 @@ data class RoutingProfile(
     val proxyIp: List<String>,
     // false: only the proxied lists through the tunnel, the rest direct. Null: not set (true).
     val globalProxy: Boolean?,
-    // Plain DNS through the tunnel - the "Remote" resolver.
-    val remoteDnsIp: String?,
+    // DNS through the tunnel - the "Remote" resolver: its DoH URL, or else its address.
+    val remoteDns: String?,
     val fakeDns: Boolean?,
     // Both or neither - one file alone can't make a geo source.
     val geoipUrl: String?,
@@ -108,22 +108,22 @@ data class RoutingProfile(
             // Not a routing profile at all (some other JSON) - nothing of the format in it.
             if (known.none { fields.containsKey(it.lowercase()) }) return null
 
+            // A DoH resolver goes to Xray as its URL, in place of the plain one's address.
+            val doh = string("RemoteDNSDomain")
+                ?.takeIf { string("RemoteDNSType").equals("DoH", ignoreCase = true) }
+                ?.takeIf { it.startsWith("https://", ignoreCase = true) && it.none(Char::isWhitespace) }
             val unsupported = buildList {
-                if (string("RemoteDNSType").equals(
-                        "DoH",
-                        ignoreCase = true
-                    ) && string("RemoteDNSDomain") != null
-                ) {
-                    add("RemoteDNSDomain (DoH)")
-                }
                 if (string("DomesticDNSIP") != null || string("DomesticDns") != null ||
                     string("DomesticDNSDomain") != null
                 ) add("DomesticDNS")
                 if (fields["dnshosts"]?.let { it.isJsonObject && it.asJsonObject.size() > 0 } == true) {
                     add("DnsHosts")
                 }
-                string("DomainStrategy")?.takeIf { !it.equals("AsIs", ignoreCase = true) }
-                    ?.let { add("DomainStrategy: $it") }
+                // IPIfNonMatch is what vless-client sets itself once a rule has addresses (and
+                // without one it changes nothing) - only IPOnDemand and the like are left out.
+                string("DomainStrategy")?.takeIf {
+                    !it.equals("AsIs", ignoreCase = true) && !it.equals("IPIfNonMatch", ignoreCase = true)
+                }?.let { add("DomainStrategy: $it") }
             }
 
             val geoipUrl = url("Geoipurl")
@@ -138,7 +138,7 @@ data class RoutingProfile(
                 proxySites = list("ProxySites"),
                 proxyIp = list("ProxyIp"),
                 globalProxy = bool("GlobalProxy"),
-                remoteDnsIp = (string("RemoteDNSIP") ?: string("RemoteDns"))
+                remoteDns = doh ?: (string("RemoteDNSIP") ?: string("RemoteDns"))
                     ?.takeIf { it.none(Char::isWhitespace) },
                 fakeDns = bool("FakeDNS"),
                 geoipUrl = geoipUrl.takeIf { hasGeo },

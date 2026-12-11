@@ -124,7 +124,9 @@ data class RoutingRule(
  */
 data class RoutingSettings(
     val rules: List<RoutingRule> = emptyList(),
-    val defaultAction: RouteAction = RouteAction.PROXY
+    val defaultAction: RouteAction = RouteAction.PROXY,
+    // The preset last picked (its key), told apart this way from another one with the same rules.
+    val preset: String? = null
 ) {
     val dpiRules: List<RoutingRule> get() = rules.filter { it.action == RouteAction.DPI }
 
@@ -142,6 +144,7 @@ data class RoutingSettings(
 
     private fun toJsonObject(withIds: Boolean, includeDpi: Boolean) = JsonObject().apply {
         addProperty("default", defaultAction.json)
+        if (withIds) preset?.let { addProperty("preset", it) }
         add("rules", JsonArray().apply {
             for (rule in rules) {
                 if (!withIds && !rule.enabled) continue
@@ -197,7 +200,8 @@ data class RoutingSettings(
             val seen = HashSet<String>()
             return RoutingSettings(
                 rules = rules.map { if (seen.add(it.id)) it else it.copy(id = RoutingRule.newId()) },
-                defaultAction = default
+                defaultAction = default,
+                preset = obj.string("preset")
             )
         }
 

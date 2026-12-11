@@ -50,16 +50,28 @@ object GeoRules {
     fun sourceFor(
         profile: RoutingProfile,
         custom: List<GeoResourceSet>
-    ): Pair<GeoResourceSet, Boolean>? {
-        val geoip = profile.geoipUrl ?: return null
-        val geosite = profile.geositeUrl ?: return null
-        fun same(a: String, b: String) =
-            a.trim().trimEnd('/').equals(b.trim().trimEnd('/'), ignoreCase = true)
+    ): Pair<GeoResourceSet, Boolean>? =
+        sourceFor(profile.geoipUrl ?: return null, profile.geositeUrl ?: return null, profile.name.orEmpty(), custom)
+
+    /** The source with these files: a known one, or a new custom source named [name] (true). */
+    fun sourceFor(
+        geoipUrl: String,
+        geositeUrl: String,
+        name: String,
+        custom: List<GeoResourceSet>
+    ): Pair<GeoResourceSet, Boolean> {
         (GeoResourceSet.BUILT_IN + custom)
-            .find { same(it.geoipUrl, geoip) && same(it.geositeUrl, geosite) }
+            .find { sameUrl(it.geoipUrl, geoipUrl) && sameUrl(it.geositeUrl, geositeUrl) }
             ?.let { return it to false }
-        return GeoResourceSet.custom(profile.name.orEmpty(), geoip, geosite) to true
+        return GeoResourceSet.custom(name, geoipUrl, geositeUrl) to true
     }
+
+    /** Whether [a] and [b] are the same files - a custom source's id is new each time it's made. */
+    fun sameFiles(a: GeoResourceSet?, b: GeoResourceSet?): Boolean =
+        a != null && b != null && sameUrl(a.geoipUrl, b.geoipUrl) && sameUrl(a.geositeUrl, b.geositeUrl)
+
+    private fun sameUrl(a: String, b: String) =
+        a.trim().trimEnd('/').equals(b.trim().trimEnd('/'), ignoreCase = true)
 
     /** The source [routing] names, when its geo entries need one - null otherwise. */
     fun namedSource(routing: RoutingProfile?, custom: List<GeoResourceSet>): GeoResourceSet? {

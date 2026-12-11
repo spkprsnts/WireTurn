@@ -100,7 +100,9 @@ fun XraySettingsScreen(
     // Categories the last run's rules named but the installed geo files lack.
     missingGeo: com.wireturn.app.XrayServiceState.MissingGeo? = null,
     // The routing rules in effect (edited on their own screen).
-    routing: RoutingSettings = RoutingSettings()
+    routing: RoutingSettings = RoutingSettings(),
+    // The preset they are, if any.
+    routingPresetLabel: String? = null
 ) {
     val context = LocalContext.current
 
@@ -331,7 +333,7 @@ fun XraySettingsScreen(
             }
             // A routing profile's DNS and FakeDNS, when it carries them.
             val dnsLock = profileLock?.takeIf { activeXrayConfigProfile.hasDns }
-                ?: subscriptionLockNote(activeSubscriptionSettings) { it.effectiveRouting?.remoteDnsIp != null }
+                ?: subscriptionLockNote(activeSubscriptionSettings) { it.effectiveRouting?.remoteDns != null }
             val fakeDnsLock =
                 subscriptionLockNote(activeSubscriptionSettings) { it.effectiveRouting?.fakeDns != null }
             val reloadLock =
@@ -581,7 +583,7 @@ fun XraySettingsScreen(
                                     activeXrayConfigProfile.profileName
                                 )
 
-                                else -> routingSummary(routing)
+                                else -> routingPresetLabel ?: routingSummary(routing)
                             },
                             supportingColor = if (geoNeeded || missingNow.isNotEmpty()) MaterialTheme.colorScheme.error
                             else MaterialTheme.colorScheme.onSurfaceVariant,

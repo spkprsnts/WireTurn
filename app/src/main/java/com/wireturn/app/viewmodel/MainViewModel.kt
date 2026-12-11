@@ -998,21 +998,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         appUpdater.resumePendingInstall(launcher)
     }
 
+    // Past this screen's own scope: the download goes on after leaving the geo screen.
     fun downloadGeoAssets(variant: com.wireturn.app.domain.GeoResourceSet) {
-        viewModelScope.launch { downloadGeoAssetsNow(variant) }
+        ProcessLifecycleOwner.get().lifecycleScope.launch { downloadGeoAssetsNow(variant) }
     }
 
     // The user's set: another source already cached is switched to at once; the current one is
     // downloaded again (its update), one not cached downloaded.
     private suspend fun downloadGeoAssetsNow(variant: com.wireturn.app.domain.GeoResourceSet) {
         if (!geoAssetsManager.isActive(variant) && geoAssetsManager.activate(variant)) {
-            updateXraySettings(xraySettings.value.copy(geoVariant = variant.id))
+            setGeoVariant(variant.id)
             return
         }
         geoAssetsManager.download(variant)
-        if (geoAssetsManager.state.value is GeoAssetsState.Success) {
-            updateXraySettings(xraySettings.value.copy(geoVariant = variant.id))
-        }
+        if (geoAssetsManager.state.value is GeoAssetsState.Success) setGeoVariant(variant.id)
+    }
+
+    // Read fresh: this screen may be gone by then, its copy of the settings stale.
+    private suspend fun setGeoVariant(id: String) {
+        updateXraySettings(prefs.userXraySettingsFlow.first().copy(geoVariant = id))
     }
 
     val customGeoSources: StateFlow<List<com.wireturn.app.domain.GeoResourceSet>> =
@@ -1153,6 +1157,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Only removes it from the list: files already downloaded from it stay installed. */
+    val routingPresets: StateFlow<List<com.wireturn.app.domain.SavedRoutingPreset>> =
+        prefs.routingPresetsFlow.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Saves [preset] - in place of the one with its id, or of one with its name. */
+    fun saveRoutingPreset(preset: com.wireturn.app.domain.SavedRoutingPreset) {
+        ProcessLifecycleOwner.get().lifecycleScope.launch {
+            val current = prefs.routingPresetsFlow.first()
+            val at = current.indexOfFirst { it.id == preset.id }.takeIf { it != -1 }
+                ?: current.indexOfFirst { it.name.equals(preset.name, ignoreCase = true) }.takeIf { it != -1 }
+            val updated = if (at != null) current.toMutableList().apply { this[at] = preset } else current + preset
+            prefs.saveRoutingPresets(updated)
+        }
+    }
+
+    fun deleteRoutingPreset(id: String) {
+        ProcessLifecycleOwner.get().lifecycleScope.launch {
+            prefs.saveRoutingPresets(prefs.routingPresetsFlow.first().filter { it.id != id })
+        }
+    }
+
     fun deleteCustomGeoSource(id: String) {
         viewModelScope.launch { prefs.saveCustomGeoSources(customGeoSources.value.filter { it.id != id }) }
     }
@@ -1165,6 +1189,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun geoAssetsInstalledAt(): Long = geoAssetsManager.installedUpdatedAt()
     fun geoAssetsInstalled(): Boolean = geoAssetsManager.installedFilesExist()
+    fun geoAssetsCached(source: com.wireturn.app.domain.GeoResourceSet): Boolean = geoAssetsManager.has(source)
 
     fun updateWgConfig(c: WgConfig) {
         _wgConfig.value = c

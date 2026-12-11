@@ -15,6 +15,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wireturn.app.R
 import com.wireturn.app.data.SubscriptionSettings
+import com.wireturn.app.domain.GeoResourceSet
 import com.wireturn.app.domain.RoutingSettings
 import com.wireturn.app.ui.screens.RoutingImportedDns
 import com.wireturn.app.ui.screens.RoutingScreen
@@ -55,6 +56,10 @@ class RoutingActivity : ComponentActivity() {
             // Derived from the tick so the content below re-reads them after a download or delete.
             val geoAssetsInstalled = geoAssetsInstalledTick.let { viewModel.geoAssetsInstalled() }
             val geoAssetsInstalledAt = geoAssetsInstalledTick.let { viewModel.geoAssetsInstalledAt() }
+            val cachedGeoIds = geoAssetsInstalledTick.let {
+                (GeoResourceSet.BUILT_IN + customGeoSources).filter(viewModel::geoAssetsCached).map { it.id }.toSet()
+            }
+            val routingPresets by viewModel.routingPresets.collectAsStateWithLifecycle()
 
             WireturnTheme(themeMode = themeMode, dynamicColor = dynamicTheme) {
                 // A profile's own Xray config runs its routing instead; a subscription's routing
@@ -79,11 +84,12 @@ class RoutingActivity : ComponentActivity() {
                     geoAssetsInstalledAt = geoAssetsInstalledAt,
                     missingGeo = missingGeo,
                     customGeoSources = customGeoSources,
+                    cachedGeoIds = cachedGeoIds,
+                    savedPresets = routingPresets,
                     onSaveCustomGeoSource = { viewModel.saveCustomGeoSource(it) },
-                    onDeleteCustomGeoSource = { viewModel.deleteCustomGeoSource(it) },
                     onDownloadGeoAssets = { viewModel.downloadGeoAssets(it) },
-                    onCancelGeoAssetsDownload = { viewModel.cancelGeoAssetsDownload() },
-                    onDeleteGeoAssets = { viewModel.deleteGeoAssets() },
+                    onSavePreset = { viewModel.saveRoutingPreset(it) },
+                    onDeletePreset = { viewModel.deleteRoutingPreset(it) },
                     onSave = { rules, dns ->
                         viewModel.saveRoutingSettings(rules)
                         if (dns != null) {

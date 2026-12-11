@@ -110,7 +110,7 @@ data class SubscriptionSettings(
         var out = x
         // The routing profile's DNS - its rules go to the routing rules (applyTo(RoutingSettings)).
         if (routingEnabled != false) routing?.let { r ->
-            r.remoteDnsIp?.let { out = out.copy(dns = it) }
+            r.remoteDns?.let { out = out.copy(dns = it) }
             r.fakeDns?.let { out = out.copy(fakeDns = it) }
         }
         fragment?.let { out = out.copy(fragment = it) }

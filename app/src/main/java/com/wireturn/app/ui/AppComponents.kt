@@ -257,9 +257,26 @@ fun SupportingText(
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     textAlign: TextAlign? = null,
     contentAlignment: Alignment = Alignment.CenterStart,
-    singleLine: Boolean = false
+    singleLine: Boolean = false,
+    // Off for text that changes too often for the slide to finish (a progress percentage).
+    animated: Boolean = true
 ) {
     if (text.isNullOrBlank()) return
+
+    if (!animated) {
+        Box(modifier = modifier, contentAlignment = contentAlignment) {
+            Text(
+                text = text,
+                style = style,
+                color = color,
+                textAlign = textAlign,
+                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                softWrap = !singleLine,
+                overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip
+            )
+        }
+        return
+    }
 
     VerticalAnimatedText(
         text = text,
@@ -301,7 +318,8 @@ fun LabelGroup(
     labelMarquee: Boolean = false,
     labelPrefix: String? = null,
     supportingSingleLine: Boolean = false,
-    labelMaxLines: Int = 1
+    labelMaxLines: Int = 1,
+    animateSupporting: Boolean = true
 ) {
     // In a locked item: why, in place of the description (see LocalSectionLock).
     val supportingText = LocalSectionLock.current ?: supportingText
@@ -321,7 +339,8 @@ fun LabelGroup(
                 text = supportingText,
                 style = supportingStyle,
                 color = supportingColor,
-                singleLine = supportingSingleLine
+                singleLine = supportingSingleLine,
+                animated = animateSupporting
             )
         }
     }

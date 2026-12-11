@@ -217,6 +217,10 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".ui.activities.GeoResourcesActivity"
+            android:theme="@style/Theme.wireturn" />
+
+        <activity
             android:name=".ui.activities.ByeDpiTestActivity"
             android:exported="false"
             android:theme="@style/Theme.wireturn" />

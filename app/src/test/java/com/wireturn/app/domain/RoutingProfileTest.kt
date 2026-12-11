@@ -60,12 +60,12 @@ class RoutingProfileTest {
         assertEquals("RoscomVPN", profile.name)
         assertEquals("geosite:ru,domain:example.org,geoip:ru,10.0.0.0/8", profile.routeDirect)
         assertEquals("geosite:category-ads-all", profile.routeBlock)
-        assertEquals("1.1.1.1", profile.remoteDnsIp)
+        assertEquals("https://cloudflare-dns.com/dns-query", profile.remoteDns)
         assertEquals(false, profile.fakeDns)
         assertEquals(GeoResourceSet.ROSCOMVPN.geoipUrl, profile.geoipUrl)
         assertEquals(GeoResourceSet.ROSCOMVPN.geositeUrl, profile.geositeUrl)
         assertEquals(
-            listOf("RemoteDNSDomain (DoH)", "DomesticDNS", "DnsHosts", "DomainStrategy: IPIfNonMatch"),
+            listOf("DomesticDNS", "DnsHosts"),
             profile.unsupported
         )
     }
