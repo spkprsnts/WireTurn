@@ -198,6 +198,36 @@ class CoreService : Service() {
 
         override fun openAsset(path: String) = runCatching { assets.open(path) }.getOrNull()
 
+        override fun processBuilder(args: List<String>, cfg: ClientConfig): ProcessBuilder {
+            val builder = ProcessBuilder(args)
+                .directory(filesDir)
+                .redirectErrorStream(true)
+            val env = builder.environment()
+            val nativeLibDir = applicationInfo.nativeLibraryDir
+
+            // Lets the spawned binary find shared libraries bundled as jniLibs.
+            env["LD_LIBRARY_PATH"] = nativeLibDir
+
+            // Add native libs to PATH just in case
+            val currentPath = env["PATH"] ?: ""
+            if (!currentPath.contains(nativeLibDir)) {
+                env["PATH"] = "$nativeLibDir:$currentPath"
+            }
+
+            // Force Go-based binaries to use internal resolver (often avoids IPv6 issues)
+            if (cfg.goDnsGo) {
+                env["GODEBUG"] = "netdns=go"
+            }
+
+            // Bundled CA store so TLS verification doesn't depend on the device's
+            // (possibly stale) system trust store — see ensureCaBundle().
+            if (cfg.useCustomCerts) {
+                caBundlePath?.let { env["SSL_CERT_FILE"] = it }
+            }
+            env.putAll(KernelRegistry.get(cfg.kernelVariant).environment(this, cfg))
+            return builder
+        }
+
         override val webUserAgent: String
             get() = runCatching {
                 android.webkit.WebSettings.getDefaultUserAgent(this@CoreService)
@@ -858,32 +888,7 @@ class CoreService : Service() {
             )
 
             val proc = withContext(Dispatchers.IO) {
-                val builder = ProcessBuilder(cmdArgs)
-                    .directory(filesDir)
-                    .redirectErrorStream(true)
-                val env = builder.environment()
-                val nativeLibDir = applicationInfo.nativeLibraryDir
-
-                // Lets the spawned binary find shared libraries bundled as jniLibs.
-                env["LD_LIBRARY_PATH"] = nativeLibDir
-
-                // Add native libs to PATH just in case
-                val currentPath = env["PATH"] ?: ""
-                if (!currentPath.contains(nativeLibDir)) {
-                    env["PATH"] = "$nativeLibDir:$currentPath"
-                }
-
-                // Force Go-based binaries to use internal resolver (often avoids IPv6 issues)
-                if (cfg.goDnsGo) {
-                    env["GODEBUG"] = "netdns=go"
-                }
-
-                // Bundled CA store so TLS verification doesn't depend on the device's
-                // (possibly stale) system trust store — see ensureCaBundle().
-                if (cfg.useCustomCerts) {
-                    caBundlePath?.let { env["SSL_CERT_FILE"] = it }
-                }
-                env.putAll(kernel.environment(commandContext, cfg))
+                val builder = commandContext.processBuilder(cmdArgs, cfg)
 
                 // Same non-suspending stretch as start() - a suspension point in between risks
                 // cancellation orphaning the freshly-spawned process with no reference to clean it up.

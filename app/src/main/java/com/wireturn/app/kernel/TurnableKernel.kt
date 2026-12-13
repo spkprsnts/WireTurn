@@ -9,10 +9,12 @@ import com.wireturn.app.R
 import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.KernelVariant
+import com.wireturn.app.data.kernel.OpenFluxCookieStore
 import com.wireturn.app.data.kernel.TurnableConfig
+import com.wireturn.app.data.kernel.TurnableRoute
 import com.wireturn.app.ui.activities.kernel.TurnableConfigActivity
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runInterruptible
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -43,9 +45,10 @@ object TurnableKernel : Kernel {
 
     override fun profileSummaryExtra(context: Context, cfg: KernelConfig): List<String> {
         val config = (cfg as KernelConfig.Turnable).config
-        val cloaks = config.candidates.map { it.server.cloakName }.distinct()
-            .filter { it != "none" }.map { it.uppercase() }
-        return config.platformNames + cloaks
+        val candidates = config.candidates
+        val platforms = candidates.map { TurnableConfig.platformDisplayName(it.platform.platform) }
+        val cloaks = candidates.map { it.server.cloak }.filter { it.isNotBlank() }.map { it.uppercase() }
+        return (platforms + cloaks).distinct()
     }
 
     // VK and VK Teams alike: it's VK either way.
@@ -53,8 +56,8 @@ object TurnableKernel : Kernel {
 
     // The route's socket decides what runs over it: tcp -> VLESS/Trojan, udp -> WireGuard/Hysteria2.
     override fun requiredTransport(cfg: KernelConfig): String? =
-        (cfg as KernelConfig.Turnable).config.selectedRoute?.socket?.lowercase()
-            ?.takeIf { it == "tcp" || it == "udp" }
+        (cfg as KernelConfig.Turnable).config.selectedRoute?.socket
+            ?.takeIf { it == TurnableRoute.SOCKET_TCP || it == TurnableRoute.SOCKET_UDP }
 
     override val defaultProfileName: String = "Turnable Server"
 
@@ -79,7 +82,8 @@ object TurnableKernel : Kernel {
         val config = (cfg.kernelConfig as KernelConfig.Turnable).config
         if (!config.mayUseVkAccount) return cfg
         val cookie = loginCookie(ctx.vkCookies)
-        val account = if (cookie == null) VkAccount.Missing else withContext(Dispatchers.IO) {
+        // Interruptible: a stop during the login kills it rather than waiting it out.
+        val account = if (cookie == null) VkAccount.Missing else runInterruptible(Dispatchers.IO) {
             ensureVkAccount(ctx, cfg, cookie)
         }
         if (account == VkAccount.Ready) return cfg
@@ -144,11 +148,11 @@ object TurnableKernel : Kernel {
             lower.contains("failed to start vpn client") ||
             lower.contains("second shutdown signal received")
         ) {
-            fail(ctx, state, line.substringAfter("] ").trim().ifBlank { line })
+            failRun(line.substringAfter("] ").trim().ifBlank { line }, state, ctx)
             return true
         }
         if (lower.contains("server rejected authorization")) {
-            fail(ctx, state, ctx.getString(R.string.error_turnable_auth_rejected))
+            failRun(ctx.getString(R.string.error_turnable_auth_rejected), state, ctx)
             return true
         }
         // The VK account is gone bad (signed out elsewhere, cookie expired): with VK the only way
@@ -156,20 +160,20 @@ object TurnableKernel : Kernel {
         if ((lower.contains("vk: no accounts logged in") || lower.contains("accounts are marked bad")) &&
             (cfg.kernelConfig as KernelConfig.Turnable).config.needsVkAccount
         ) {
-            fail(ctx, state, ctx.getString(R.string.error_turnable_vk_rejected))
+            failRun(ctx.getString(R.string.error_turnable_vk_rejected), state, ctx)
             return true
         }
 
         // 2. Connected: the session's first peer, or a session that lost all its peers resumed.
         if (lower.contains("first peer connected") || lower.contains("session resumed")) {
-            setConnected(ctx)
+            markConnected(ctx)
             state.startupEmitted = true
             return false
         }
         // "active peers changed from=N to=M wanted=K" - at 0 the session is about to be rebuilt.
-        PEERS_CHANGED.find(lower)?.groupValues?.get(1)?.toIntOrNull()?.let { peers ->
+        if (lower.contains("active peers changed")) PEERS_CHANGED.find(lower)?.groupValues?.get(1)?.toIntOrNull()?.let { peers ->
             if (peers > 0) {
-                if (CoreServiceState.status.value is CoreStatus.Connecting) setConnected(ctx)
+                if (CoreServiceState.status.value is CoreStatus.Connecting) markConnected(ctx)
             } else if (CoreServiceState.status.value is CoreStatus.Connected) {
                 markConnecting()
             }
@@ -202,31 +206,14 @@ object TurnableKernel : Kernel {
         return false
     }
 
-    private fun setConnected(ctx: KernelLogContext) {
-        if (CoreServiceState.status.value is CoreStatus.Suppressed) return
-        CoreServiceState.setStatus(CoreStatus.Connected)
-        ctx.updateNotification(ctx.getString(R.string.core_active))
-    }
-
-    private fun fail(ctx: KernelLogContext, state: BinaryOutputState, reason: String) {
-        if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
-            CoreServiceState.setStatus(CoreStatus.Error(reason))
-            ctx.setLastFailureReason(reason)
-            ctx.updateNotification(ctx.getString(R.string.error_connecting))
-        }
-        state.startupFailed = true
-    }
-
     private enum class VkAccount { Ready, Missing, Rejected, Failed }
 
     private fun dataDir(ctx: KernelCommandContext): File =
         File(ctx.filesDir, "turnable").apply { mkdirs() }
 
     /** The "p" cookie of [cookies] (the Cookie header login.vk.ru gets), or null if it has none. */
-    internal fun loginCookie(cookies: String): String? = cookies.split(';')
-        .map { it.trim() }
-        .firstOrNull { it.startsWith("p=") }
-        ?.substringAfter('=')?.trim()?.takeIf { it.isNotEmpty() }
+    internal fun loginCookie(cookies: String): String? =
+        OpenFluxCookieStore.parseHeader(cookies)["p"]?.ifEmpty { null }
 
     /**
      * Turnable's vk.json holding the account of [cookie] alone: as it is when it already does
@@ -245,14 +232,17 @@ object TurnableKernel : Kernel {
         ) return VkAccount.Ready
 
         store.writeText("""{"accounts":[]}""")
-        val builder = ProcessBuilder(
+        val args = listOf(
             "${ctx.nativeLibraryDir}/libturnable.so", "platform", "vk", "login",
             "-f", "data_path=${dir.absolutePath},non_interactive"
-        ).directory(ctx.filesDir).redirectErrorStream(true)
-        builder.environment()["LD_LIBRARY_PATH"] = ctx.nativeLibraryDir
-        if (cfg.goDnsGo) builder.environment()["GODEBUG"] = "netdns=go"
+        )
+        val proc = try {
+            ctx.processBuilder(args, cfg).start()
+        } catch (e: java.io.IOException) {
+            AppLogsState.addLog("Turnable: couldn't add the VK account: ${e.message}")
+            return VkAccount.Failed
+        }
         return try {
-            val proc = builder.start()
             proc.outputStream.bufferedWriter().use { it.write(cookie + "\n") }
             val output = StringBuilder()
             val reader = Thread {
@@ -264,7 +254,7 @@ object TurnableKernel : Kernel {
             val done = proc.waitFor(LOGIN_TIMEOUT_S, TimeUnit.SECONDS)
             if (!done) proc.destroyForcibly()
             reader.join(1_000)
-            val text = output.toString().replace(ANSI, "")
+            val text = AppLogsState.stripAnsi(output.toString())
             when {
                 done && proc.exitValue() == 0 -> {
                     AppLogsState.addLog("Turnable: VK account added")
@@ -283,13 +273,14 @@ object TurnableKernel : Kernel {
                     VkAccount.Failed
                 }
             }
-        } catch (e: Exception) {
+        } catch (e: java.io.IOException) {
             AppLogsState.addLog("Turnable: couldn't add the VK account: ${e.message}")
             VkAccount.Failed
+        } finally {
+            if (proc.isAlive) proc.destroyForcibly()
         }
     }
 
     private const val LOGIN_TIMEOUT_S = 45L
-    private val ANSI = Regex("""\u001B\[[0-9;]*m""")
     private val PEERS_CHANGED = Regex("""active peers changed\b.*\bto=(\d+)""")
 }

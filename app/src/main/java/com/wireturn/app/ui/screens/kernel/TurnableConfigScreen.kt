@@ -39,8 +39,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -57,8 +57,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -79,6 +77,7 @@ import com.wireturn.app.ui.HapticUtil
 import com.wireturn.app.ui.IconTextButton
 import com.wireturn.app.ui.ItemPosition
 import com.wireturn.app.ui.LabelGroup
+import com.wireturn.app.ui.SupportingText
 import com.wireturn.app.ui.LabeledButtonGroup
 import com.wireturn.app.ui.LargeLeadingIcon
 import com.wireturn.app.ui.ModifiedIndicator
@@ -100,15 +99,15 @@ import com.wireturn.app.ui.showExclusiveToast
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** A new profile's starting point: one server, reached as a VK Teams guest - no account needed. */
-private val TEMPLATE_SERVER = TurnableServer(
-    id = "main",
-    cloak = "srtp",
-    platforms = listOf(
-        TurnablePlatform(id = TurnableConfig.PLATFORM_VKTEAMS, platform = TurnableConfig.PLATFORM_VKTEAMS)
-            .withPeers(10)
-    )
-)
+/** A new platform: VK Teams, as a guest - no account needed. */
+private val NEW_PLATFORM =
+    TurnablePlatform(id = TurnableConfig.PLATFORM_VKTEAMS, platform = TurnableConfig.PLATFORM_VKTEAMS).withPeers(10)
+
+/** A new profile's starting point: one server, reached through [NEW_PLATFORM]. */
+private val TEMPLATE_SERVER = TurnableServer(id = "main", cloak = "srtp", platforms = listOf(NEW_PLATFORM))
+
+private fun TurnableConfig.withServer(index: Int, server: TurnableServer) =
+    copy(servers = servers.toMutableList().also { it[index] = server })
 
 @Composable
 fun TurnableConfigScreen(
@@ -121,8 +120,7 @@ fun TurnableConfigScreen(
 ) {
     val isPrivacyActive = privacyMode && isEditMode
     // A profile from before Turnable 0.10 (or a new one) starts from the template: nothing of
-    // the old one carries over, see TurnableConfig.isLegacy.
-    val wasLegacy = initialConfig.isLegacy
+    // the old one carries over but its UUID, see TurnableConfig.isLegacy.
     var config by remember(initialConfig) {
         mutableStateOf(
             if (initialConfig.servers.isEmpty()) TurnableConfig(
@@ -192,8 +190,11 @@ fun TurnableConfigScreen(
         }
     )
 
-    // The link to share; Turnable's JSON if the link can't hold it (a malformed key).
-    val shareText = remember(config) { runCatching { config.toUri() }.getOrElse { config.toJson() } }
+    // The link to share, built only while shown; Turnable's JSON if the link can't hold it (a malformed key).
+    val shareText = if (isEditMode && (showMenu.value || showQrDialog.value)) {
+        remember(config) { runCatching { config.toUri() }.getOrElse { config.toJson() } }
+    } else ""
+
 
     if (showExitDialog.value) {
         AlertDialog(
@@ -354,7 +355,7 @@ fun TurnableConfigScreen(
                 ScreenSubtitle(profileName)
             }
 
-            if (wasLegacy) {
+            if (initialConfig.isLegacy) {
                 SectionGroup {
                     SectionItem(position = ItemPosition.Single) {
                         LabelGroup(
@@ -462,9 +463,6 @@ fun TurnableConfigScreen(
 
             config.servers.forEachIndexed { index, server ->
                 val initial = initialConfig.servers.find { it.id == server.id }
-                fun update(s: TurnableServer) {
-                    config = config.copy(servers = config.servers.toMutableList().also { it[index] = s })
-                }
                 ServerSection(
                     server = server,
                     initial = initial,
@@ -472,7 +470,7 @@ fun TurnableConfigScreen(
                     isPrivacyActive = isPrivacyActive,
                     needsKey = config.type != TurnableConfig.TYPE_DIRECT,
                     canDelete = config.servers.size > 1,
-                    onChange = ::update,
+                    onChange = { config = config.withServer(index, it) },
                     onOpenPlatforms = { platformsOfServer.value = index },
                     onDelete = {
                         config = config.copy(servers = config.servers.filterIndexed { i, _ -> i != index })
@@ -555,7 +553,7 @@ fun TurnableConfigScreen(
             title = stringResource(R.string.turnable_platform_choice_label),
             description = stringResource(R.string.turnable_platform_choice_desc),
             items = items,
-            isSelected = { it?.key.orEmpty() == (config.chosen?.key ?: "") },
+            isSelected = { it == config.chosen },
             onSelect = { config = config.copy(platformChoice = it?.key.orEmpty()) },
             onDismiss = { showChoiceDialog.value = false }
         ) { choice, _ ->
@@ -569,13 +567,18 @@ fun TurnableConfigScreen(
                         contentDescription = null
                     )
                 }
-                LabelGroup(
-                    label = choice?.let { choiceLabel(it, config) }
-                        ?: stringResource(R.string.turnable_platform_auto),
-                    supportingText = if (choice == null) stringResource(R.string.turnable_platform_auto_desc)
-                    else stringResource(R.string.turnable_priority_value, choice.platform.priority),
-                    modifier = Modifier.weight(1f)
-                )
+                // The item's content color, not LabelGroup's fixed ones: it follows the selected pill.
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = choice?.let { choiceLabel(it, config) }
+                            ?: stringResource(R.string.turnable_platform_auto)
+                    )
+                    SupportingText(
+                        text = if (choice == null) stringResource(R.string.turnable_platform_auto_desc)
+                        else stringResource(R.string.turnable_priority_value, choice.platform.priority),
+                        color = LocalContentColor.current.copy(alpha = 0.75f)
+                    )
+                }
             }
         }
     }
@@ -597,11 +600,7 @@ fun TurnableConfigScreen(
                 },
                 onDelete = { i ->
                     val s = server.copy(platforms = server.platforms.filterIndexed { j, _ -> j != i })
-                    config = config.copy(
-                        servers = config.servers.toMutableList().also { it[serverIndex] = s }
-                    ).let { c ->
-                        c.copy(platformChoice = c.platformChoice.takeIf { key -> c.choices.any { it.key == key } }.orEmpty())
-                    }
+                    config = config.withServer(serverIndex, s).withValidChoice()
                 },
                 onDismiss = { platformsOfServer.value = null }
             )
@@ -624,13 +623,11 @@ fun TurnableConfigScreen(
                     val old = server.platforms.getOrNull(platformIndex)
                     val platforms = if (old == null) server.platforms + p
                     else server.platforms.toMutableList().also { it[platformIndex] = p }
-                    val oldKey = old?.let { "${server.id}/${it.id}" }
-                    config = config.copy(
-                        servers = config.servers.toMutableList()
-                            .also { it[serverIndex] = server.copy(platforms = platforms) },
+                    val updated = server.copy(platforms = platforms)
+                    config = config.withServer(serverIndex, updated).copy(
                         // A renamed platform stays picked.
-                        platformChoice = if (oldKey != null && config.platformChoice == oldKey) {
-                            "${server.id}/${p.id}"
+                        platformChoice = if (old != null && config.platformChoice == TurnableChoice(server, old).key) {
+                            TurnableChoice(updated, p).key
                         } else config.platformChoice
                     )
                     reopen()
@@ -698,7 +695,7 @@ private fun ServerSection(
                     readOnly = isPrivacyActive,
                     supportingText = stringResource(R.string.pub_key_desc),
                     isModified = isEditMode && server.pubKey != initial?.pubKey,
-                    isError = server.pubKey.isBlank(),
+                    isError = !server.hasValidKey,
                     privacyMode = isPrivacyActive,
                     singleLine = false,
                     minLines = 1,
@@ -771,16 +768,11 @@ private fun ServerSection(
 }
 
 @Composable
-private fun RouteSummary(route: TurnableRoute, color: Color = Color.Unspecified) {
-    Text(
-        text = route.socket.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        color = color.takeOrElse { LocalContentColor.current },
-        maxLines = 1
-    )
+private fun RouteSummary(route: TurnableRoute) {
+    Text(text = route.socket.uppercase(), style = MaterialTheme.typography.labelSmall, maxLines = 1)
 }
 
-private fun routeIcon(route: TurnableRoute): Int = when (route.socket.lowercase()) {
+private fun routeIcon(route: TurnableRoute): Int = when (route.socket) {
     TurnableRoute.SOCKET_TCP -> R.drawable.compare_arrows_24px
     TurnableRoute.SOCKET_UDP -> R.drawable.arrow_forward_24px
     else -> R.drawable.route_24px
@@ -1000,7 +992,7 @@ private fun PlatformsDialog(
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = p.displayName, maxLines = 1)
                 Text(
-                    text = listOfNotNull(
+                    text = listOf(
                         TurnableConfig.platformDisplayName(p.platform),
                         stringResource(R.string.turnable_peers_value, p.peers.coerceAtLeast(1)),
                         stringResource(R.string.turnable_priority_value, p.priority)
@@ -1026,7 +1018,7 @@ private fun PlatformEditDialog(
     onSave: (TurnablePlatform) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val start = platform ?: TurnablePlatform(platform = TurnableConfig.PLATFORM_VKTEAMS).withPeers(10)
+    val start = remember { platform ?: NEW_PLATFORM }
     var kind by remember { mutableStateOf(start.platform) }
     val idState = rememberTextFieldState(platform?.id ?: kind)
     val nameState = rememberTextFieldState(start.name)

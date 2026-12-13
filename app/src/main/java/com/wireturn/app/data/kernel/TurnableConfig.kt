@@ -6,9 +6,11 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 import java.util.Base64
 import java.util.UUID
 import java.util.zip.Deflater
+import java.util.zip.DeflaterOutputStream
 import java.util.zip.Inflater
 
 /**
@@ -22,7 +24,8 @@ import java.util.zip.Inflater
  */
 data class TurnableConfig(
     @SerializedName("type") val type: String = TYPE_RELAY,
-    @SerializedName("uuid") val uuid: String = "",
+    // user_uuid: the field's name before 0.10.
+    @SerializedName(value = "uuid", alternate = ["user_uuid"]) val uuid: String = "",
     @SerializedName("name") val name: String = "",
     @SerializedName("servers") val servers: List<TurnableServer> = emptyList(),
     @SerializedName("routes") val routes: List<TurnableRoute> = emptyList(),
@@ -57,10 +60,10 @@ data class TurnableConfig(
     val isLegacy: Boolean
         get() = servers.isEmpty() && (legacyCallId != null || legacyPlatformId != null)
 
-    fun isValid(): Boolean = !isLegacy && uuid.isNotBlank() && routes.isNotEmpty() &&
+    fun isValid(): Boolean = uuid.isNotBlank() && routes.isNotEmpty() &&
             servers.isNotEmpty() && servers.all { s ->
         s.gateway.isNotBlank() && dataPlatforms(s).isNotEmpty() &&
-                (type == TYPE_DIRECT || s.pubKey.isNotBlank())
+                if (s.pubKey.isBlank()) type == TYPE_DIRECT else s.hasValidKey
     }
 
     /** The route the run carries: the chosen one, or the first if it's gone. */
@@ -87,26 +90,22 @@ data class TurnableConfig(
     val mayUseVkAccount: Boolean
         get() = candidates.any { it.platform.isVk }
 
-    /** The display names of the platforms a run may use, each once. */
-    val platformNames: List<String>
-        get() = candidates.map { platformDisplayName(it.platform.platform) }.distinct()
-
     /** Without its VK platforms (a run with no VK account), and the servers left with nothing else. */
     fun withoutVk(): TurnableConfig {
         val kept = servers.map { s -> s.copy(platforms = s.platforms.filterNot { it.isVk }) }
             .filter { dataPlatforms(it).isNotEmpty() }
-        return copy(servers = kept).let { c ->
-            c.copy(platformChoice = platformChoice.takeIf { key -> c.choices.any { it.key == key } }.orEmpty())
-        }
+        return copy(servers = kept).withValidChoice()
     }
+
+    /** Without a platformChoice that no longer names one of its platforms. */
+    fun withValidChoice(): TurnableConfig =
+        copy(platformChoice = platformChoice.takeIf { key -> choices.any { it.key == key } }.orEmpty())
 
     /** This config with what's set on this device (route, platform) taken from [old], where it still applies. */
     fun withLocalSettingsOf(old: TurnableConfig): TurnableConfig = copy(
-        selectedRouteId = old.selectedRouteId.takeIf { id -> routes.any { it.id == id } }
-            ?: selectedRouteId.takeIf { id -> routes.any { it.id == id } }
-            ?: routes.firstOrNull()?.id.orEmpty(),
-        platformChoice = old.platformChoice.takeIf { key -> choices.any { it.key == key } }.orEmpty()
-    )
+        selectedRouteId = old.selectedRouteId.takeIf { id -> routes.any { it.id == id } } ?: selectedRouteId,
+        platformChoice = old.platformChoice
+    ).withValidChoice()
 
     /**
      * The config as the binary reads it (its JSON), with [onlyRoute] the only route if given -
@@ -175,7 +174,7 @@ data class TurnableConfig(
             }
         }
 
-        private fun fromJson(o: JsonObject): TurnableConfig = TurnableConfig(
+        private fun fromJson(o: JsonObject) = TurnableConfig(
             type = o.str("type").ifBlank { TYPE_RELAY },
             uuid = o.str("uuid"),
             name = o.str("name"),
@@ -187,24 +186,25 @@ data class TurnableConfig(
                 TurnableRoute(id, r.str("socket"), r.int("port_hint"), r.str("name"))
             }.sortedBy { it.id }
         )
-
-        internal fun JsonObject.str(key: String): String =
-            get(key)?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
-
-        internal fun JsonObject.int(key: String): Int =
-            get(key)?.takeIf { it.isJsonPrimitive }?.asInt ?: 0
-
-        internal fun JsonObject.bool(key: String): Boolean =
-            get(key)?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false
-
-        internal fun JsonObject.obj(key: String): JsonObject? =
-            get(key)?.takeIf { it.isJsonObject }?.asJsonObject
-
-        @Suppress("USELESS_CAST")
-        internal fun text(value: String?, max: Int): String =
-            ((value as Any?)?.toString() ?: "").take(max)
     }
 }
+
+private fun JsonObject.str(key: String): String =
+    get(key)?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+
+private fun JsonObject.int(key: String): Int =
+    get(key)?.takeIf { it.isJsonPrimitive }?.asInt ?: 0
+
+private fun JsonObject.bool(key: String): Boolean =
+    get(key)?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false
+
+private fun JsonObject.obj(key: String): JsonObject? =
+    get(key)?.takeIf { it.isJsonObject }?.asJsonObject
+
+/** [value] (which Gson may leave null) cut to [max] chars. */
+@Suppress("USELESS_CAST")
+private fun text(value: String?, max: Int): String =
+    ((value as Any?)?.toString() ?: "").take(max)
 
 /** One way of reaching a server: [server] through [platform]. */
 data class TurnableChoice(val server: TurnableServer, val platform: TurnablePlatform) {
@@ -222,10 +222,10 @@ data class TurnableRoute(
     val displayName: String get() = name.ifBlank { id }
 
     fun sanitize(): TurnableRoute = TurnableRoute(
-        id = TurnableConfig.text(id, 100).trim(),
-        socket = TurnableConfig.text(socket, 10).lowercase().ifBlank { SOCKET_UDP },
+        id = text(id, 100).trim(),
+        socket = text(socket, 10).lowercase().ifBlank { SOCKET_UDP },
         portHint = portHint.coerceIn(0, 65535),
-        name = TurnableConfig.text(name, 100)
+        name = text(name, 100)
     )
 
     internal fun toJson(): JsonObject = JsonObject().apply {
@@ -254,12 +254,16 @@ data class TurnableServer(
     /** The cloak in effect: none when blank. */
     val cloakName: String get() = cloak.ifBlank { "none" }
 
+    /** Whether pubKey is an ML-KEM-768 public key, as the link and the binary need it. */
+    val hasValidKey: Boolean
+        get() = runCatching { Base64.getDecoder().decode(pubKey).size == PUB_KEY_SIZE }.getOrDefault(false)
+
     @Suppress("USELESS_CAST")
     fun sanitize(): TurnableServer = copy(
-        id = TurnableConfig.text(id, 100).trim(),
-        gateway = TurnableConfig.text(gateway, 300).trim(),
-        pubKey = TurnableConfig.text(pubKey, 4096).trim(),
-        cloak = TurnableConfig.text(cloak, 20).trim().takeIf { it != "none" }.orEmpty(),
+        id = text(id, 100).trim(),
+        gateway = text(gateway, 300).trim(),
+        pubKey = text(pubKey, 4096).trim(),
+        cloak = text(cloak, 20).trim().takeIf { it != "none" }.orEmpty(),
         retries = retries.coerceAtLeast(-1),
         platforms = ((platforms as List<TurnablePlatform?>?) ?: emptyList()).filterNotNull()
             .map { it.sanitize() }.filter { it.id.isNotBlank() }
@@ -278,10 +282,12 @@ data class TurnableServer(
         })
     }
 
-    internal companion object {
-        fun fromJson(id: String, o: JsonObject): TurnableServer = with(TurnableConfig) {
+    companion object {
+        const val PUB_KEY_SIZE = 1184
+
+        internal fun fromJson(id: String, o: JsonObject): TurnableServer {
             val fallback = o.obj("fallback")
-            TurnableServer(
+            return TurnableServer(
                 id = id,
                 gateway = o.str("gateway"),
                 pubKey = o.str("pub_key"),
@@ -342,9 +348,9 @@ data class TurnablePlatform(
 
     @Suppress("USELESS_CAST")
     fun sanitize(): TurnablePlatform = copy(
-        id = TurnableConfig.text(id, 100).trim(),
-        platform = TurnableConfig.text(platform, 50).trim(),
-        name = TurnableConfig.text(name, 100),
+        id = text(id, 100).trim(),
+        platform = text(platform, 50).trim(),
+        name = text(name, 100),
         sections = ((sections as Map<String, String>?) ?: emptyMap())
             .filter { (k, v) -> (k as String?) != null && (v as String?) != null }
     )
@@ -364,7 +370,7 @@ data class TurnablePlatform(
         const val SECTION_TURN = "turn"
         private val ENTRY_KEYS = setOf("platform", "public", "signaling_only", "name", "priority")
 
-        internal fun fromJson(id: String, o: JsonObject): TurnablePlatform = with(TurnableConfig) {
+        internal fun fromJson(id: String, o: JsonObject) =
             TurnablePlatform(
                 id = id,
                 platform = o.str("platform"),
@@ -375,7 +381,6 @@ data class TurnablePlatform(
                 sections = o.entrySet().filter { it.key !in ENTRY_KEYS }
                     .associate { (k, v: JsonElement) -> k to v.toString() }
             )
-        }
     }
 }
 
@@ -389,7 +394,6 @@ internal object TurnableLinkCodec {
     private const val FLAG_SIGNALING_ONLY = 2
     private const val UUID_TEXT = 0
     private const val UUID_RAW = 1
-    private const val PUB_KEY_SIZE = 1184
     private const val MAX_BODY = 1 shl 20
 
     fun encode(c: TurnableConfig): ByteArray {
@@ -420,7 +424,7 @@ internal object TurnableLinkCodec {
         w.uvarint(servers.size.toLong())
         for (s in servers) {
             val key = if (s.pubKey.isBlank()) ByteArray(0) else Base64.getDecoder().decode(s.pubKey)
-            require(key.isEmpty() || key.size == PUB_KEY_SIZE) { "server ${s.id}: invalid public key size" }
+            require(key.isEmpty() || key.size == TurnableServer.PUB_KEY_SIZE) { "server ${s.id}: invalid public key size" }
             w.str(s.id)
             w.byte(if (key.isEmpty()) 0 else 1)
             keys.write(key)
@@ -445,13 +449,13 @@ internal object TurnableLinkCodec {
             }
         }
 
-        val deflater = Deflater(Deflater.BEST_COMPRESSION, true)
-        deflater.setInput(w.bytes())
-        deflater.finish()
         val body = ByteArrayOutputStream()
-        val buf = ByteArray(4096)
-        while (!deflater.finished()) body.write(buf, 0, deflater.deflate(buf))
-        deflater.end()
+        val deflater = Deflater(Deflater.BEST_COMPRESSION, true)
+        try {
+            DeflaterOutputStream(body, deflater).use { it.write(w.bytes()) }
+        } finally {
+            deflater.end()
+        }
 
         val out = Writer()
         out.byte(VERSION)
@@ -464,7 +468,8 @@ internal object TurnableLinkCodec {
         require(data.isNotEmpty() && data[0].toInt() == VERSION) { "unsupported config format" }
         val outer = Reader(data, 1)
         val compressed = outer.blob()
-        var keys = data.copyOfRange(outer.pos, data.size)
+        // The servers' keys follow, in order.
+        val keys = outer
 
         val inflater = Inflater(true)
         inflater.setInput(compressed)
@@ -491,9 +496,7 @@ internal object TurnableLinkCodec {
             val id = r.str()
             var pubKey = ""
             if (r.byte() != 0) {
-                require(keys.size >= PUB_KEY_SIZE) { "truncated public key" }
-                pubKey = Base64.getEncoder().encodeToString(keys.copyOfRange(0, PUB_KEY_SIZE))
-                keys = keys.copyOfRange(PUB_KEY_SIZE, keys.size)
+                pubKey = Base64.getEncoder().encodeToString(keys.bytes(TurnableServer.PUB_KEY_SIZE))
             }
             val gateway = r.str()
             val cloak = r.str()
@@ -520,17 +523,12 @@ internal object TurnableLinkCodec {
             }
             TurnableServer(id, gateway, pubKey, cloak, retries, randomize, platforms)
         }
-        require(r.pos == r.data.size && keys.isEmpty()) { "unexpected trailing data" }
+        require(r.atEnd && keys.atEnd) { "unexpected trailing data" }
         return TurnableConfig(type = type, uuid = uuid, name = name, servers = servers, routes = routes)
     }
 
-    private fun uuidOf(b: ByteArray): String {
-        var hi = 0L
-        var lo = 0L
-        for (i in 0 until 8) hi = (hi shl 8) or (b[i].toLong() and 0xff)
-        for (i in 8 until 16) lo = (lo shl 8) or (b[i].toLong() and 0xff)
-        return UUID(hi, lo).toString()
-    }
+    private fun uuidOf(b: ByteArray): String =
+        ByteBuffer.wrap(b).let { UUID(it.long, it.long) }.toString()
 
     private class Writer {
         private val out = ByteArrayOutputStream()
@@ -560,6 +558,8 @@ internal object TurnableLinkCodec {
     }
 
     private class Reader(val data: ByteArray, var pos: Int) {
+        val atEnd: Boolean get() = pos == data.size
+
         fun byte(): Int {
             require(pos < data.size) { "unexpected end of data" }
             return data[pos++].toInt() and 0xff

@@ -47,6 +47,12 @@ interface KernelCommandContext {
 
     // A file the app bundles in its assets (OpenFlux's JS transports), or null if it has none.
     fun openAsset(path: String): java.io.InputStream? = null
+
+    // One of the app's binaries set up as the kernel's own run is: native libraries, DNS and CA
+    // settings, the kernel's environment().
+    fun processBuilder(args: List<String>, cfg: ClientConfig): ProcessBuilder =
+        ProcessBuilder(args).directory(filesDir).redirectErrorStream(true)
+            .apply { environment()["LD_LIBRARY_PATH"] = nativeLibraryDir }
 }
 
 /**
@@ -297,15 +303,26 @@ fun stopOnVkAnonymousBlocked(
     if (!lower.contains("anonymous calls are disabled") && line.trim() != "ANON_BLOCKED" &&
         !line.startsWith("VK_ANON_DISABLED|")
     ) return false
-    val status = CoreServiceState.status.value
-    if (status is CoreStatus.Connected) return false
-    if (status !is CoreStatus.Suppressed) {
-        val reason = ctx.getString(messageRes)
+    if (CoreServiceState.status.value is CoreStatus.Connected) return false
+    failRun(ctx.getString(messageRes), state, ctx)
+    return true
+}
+
+/** A run that can't get anywhere until the user does something - a restart wouldn't help. */
+fun failRun(reason: String, state: BinaryOutputState, ctx: KernelLogContext) {
+    if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
         CoreServiceState.setStatus(CoreStatus.Error(reason))
         ctx.setLastFailureReason(reason)
         ctx.updateNotification(ctx.getString(R.string.error_connecting))
     }
     state.startupFailed = true
+}
+
+/** Connected, unless the run is suppressed - whether it was set. */
+fun markConnected(ctx: KernelLogContext): Boolean {
+    if (CoreServiceState.status.value is CoreStatus.Suppressed) return false
+    CoreServiceState.setStatus(CoreStatus.Connected)
+    ctx.updateNotification(ctx.getString(R.string.core_active))
     return true
 }
 

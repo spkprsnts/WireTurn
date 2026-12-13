@@ -88,8 +88,17 @@ class TurnableConfigTest {
         ).sanitize()
         assertTrue(old.isLegacy)
         assertFalse(old.isValid())
+        assertEquals("u", old.uuid)
         assertFalse(parsed.isLegacy)
         assertTrue(parsed.isValid())
+    }
+
+    @Test
+    fun aKeyOfTheWrongSize_isInvalid() {
+        val bad = parsed.servers[0].copy(pubKey = java.util.Base64.getEncoder().encodeToString(ByteArray(32)))
+        assertFalse(bad.hasValidKey)
+        assertFalse(parsed.copy(servers = listOf(bad) + parsed.servers.drop(1)).isValid())
+        assertTrue(parsed.servers.filter { it.pubKey.isNotBlank() }.all { it.hasValidKey })
     }
 
     @Test

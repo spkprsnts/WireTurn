@@ -205,18 +205,18 @@ object FreeTurnKernel : Kernel {
         // VK_SESSION_EXPIRED, or its session file had no cookies at all) - a sign-in fixes it, a
         // restart doesn't.
         if (VK_SESSION_ERRORS.any { lower.contains(it) }) {
-            fail(ctx.getString(R.string.error_vk_signin_needed), state, ctx)
+            failRun(ctx.getString(R.string.error_vk_signin_needed), state, ctx)
             return true
         }
         // VK WorkSpace asked for a CAPTCHA: only the core's mobile library can show one (in its
         // own WebView), the CLI run here gives up on the link for good - a restart asks again.
         if (lower.contains(WORKSPACE_CAPTCHA_ERROR)) {
-            fail(ctx.getString(R.string.error_workspace_captcha), state, ctx)
+            failRun(ctx.getString(R.string.error_workspace_captcha), state, ctx)
             return true
         }
         // The link's call is over, or it never was a guest link.
         if (WORKSPACE_LINK_ERRORS.any { lower.contains(it) }) {
-            fail(ctx.getString(R.string.error_workspace_link), state, ctx)
+            failRun(ctx.getString(R.string.error_workspace_link), state, ctx)
             return true
         }
 
@@ -255,7 +255,7 @@ object FreeTurnKernel : Kernel {
         val tcpActiveMatch = TCP_ACTIVE_REGEX.matcher(line)
         if (tcpActiveMatch.find()) {
             state.freeTurnTcpActive = tcpActiveMatch.group(1)?.toIntOrNull() ?: 0
-            if (state.freeTurnTcpActive > 0) markConnected(state, ctx) else onTunnelLost()
+            if (state.freeTurnTcpActive > 0) onConnected(state, ctx) else onTunnelLost()
         }
 
         // UDP mode: "TURN allocation up" only means VK's relay handed out an allocation - a wrong
@@ -265,7 +265,7 @@ object FreeTurnKernel : Kernel {
         // got established, so the count stays balanced).
         if (DTLS_ESTABLISHED_REGEX.containsMatchIn(line)) {
             state.freeTurnDtlsOpen++
-            markConnected(state, ctx)
+            onConnected(state, ctx)
         } else if (DTLS_CLOSED_REGEX.containsMatchIn(line)) {
             state.freeTurnDtlsOpen = (state.freeTurnDtlsOpen - 1).coerceAtLeast(0)
             if (state.freeTurnDtlsOpen == 0) onTunnelLost()
@@ -304,25 +304,11 @@ object FreeTurnKernel : Kernel {
         return false
     }
 
-    // A run that can't get anywhere until the user does something - a restart wouldn't help.
-    private fun fail(reason: String, state: BinaryOutputState, ctx: KernelLogContext) {
-        if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
-            CoreServiceState.setStatus(CoreStatus.Error(reason))
-            ctx.setLastFailureReason(reason)
-            ctx.updateNotification(ctx.getString(R.string.error_connecting))
-        }
-        state.startupFailed = true
-    }
-
     private fun tunnelAlive(state: BinaryOutputState) =
         state.freeTurnDtlsOpen > 0 || state.freeTurnTcpActive > 0
 
-    private fun markConnected(state: BinaryOutputState, ctx: KernelLogContext) {
-        if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
-            CoreServiceState.setStatus(CoreStatus.Connected)
-            ctx.updateNotification(ctx.getString(R.string.core_active))
-            state.startupEmitted = true
-        }
+    private fun onConnected(state: BinaryOutputState, ctx: KernelLogContext) {
+        if (markConnected(ctx)) state.startupEmitted = true
     }
 
     // The last stream went down.
