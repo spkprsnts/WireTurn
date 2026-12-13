@@ -27,9 +27,6 @@ data class CaptchaSession(
     val sessionId: Long,
     val needsResultToken: Boolean = false,
     val partial: Boolean = false,
-    // Turnable's manual captcha: [url] is the VK call page, and this its userscript (served by
-    // the core on localhost) - shown in TurnableCaptchaDialog, not CaptchaWebViewDialog.
-    val userScriptUrl: String? = null,
     // OpenFlux's Yandex check on this carrier: [url] is its document, passed in YandexCheckDialog.
     // It outlives its run - see kernel/OpenFluxChecks.
     val yandexCheckTransport: String? = null

@@ -39,15 +39,7 @@ class CaptchaActivity : AppCompatActivity() {
             WireturnTheme(themeMode = themeMode, dynamicColor = dynamicTheme) {
                 androidx.compose.runtime.key(captchaSession?.sessionId) {
                     val session = captchaSession
-                    val userScriptUrl = session?.userScriptUrl
-                    if (session != null && userScriptUrl != null) {
-                        // Turnable's manual captcha: the VK call page with its userscript.
-                        com.wireturn.app.ui.screens.TurnableCaptchaDialog(
-                            callUrl = session.url,
-                            userScriptUrl = userScriptUrl,
-                            onDismiss = { finish() }
-                        )
-                    } else if (session?.yandexCheckTransport != null) {
+                    if (session?.yandexCheckTransport != null) {
                         // OpenFlux's Yandex check: the carrier's document page.
                         com.wireturn.app.ui.screens.YandexCheckDialog(
                             docUrl = session.url,

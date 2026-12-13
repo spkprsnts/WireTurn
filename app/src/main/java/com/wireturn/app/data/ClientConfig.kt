@@ -342,11 +342,9 @@ data class ClientConfig(
 
     /**
      * This config with the kernel's blank VK call field taken from [defaultVkCalls]: all of the
-     * IDs where the kernel takes several at once (FreeTurn's links, qWDTT's and CSQTT's hashes),
-     * the first where it takes one (Turnable's call, on VK only); and a blank token, where the
-     * profile runs on one (CSQTT's account mode, qWDTT's "by token"), from [defaultVkToken]. What
-     * runs and what's checked - never saved, so the profile itself stays blank and follows the
-     * settings.
+     * IDs (FreeTurn's links, qWDTT's and CSQTT's hashes); and a blank token, where the profile
+     * runs on one (CSQTT's account mode, qWDTT's "by token"), from [defaultVkToken]. What runs and
+     * what's checked - never saved, so the profile itself stays blank and follows the settings.
      */
     fun withVkDefaults(): ClientConfig {
         val token = ((defaultVkToken as String?) ?: "").trim()
@@ -381,11 +379,6 @@ data class ClientConfig(
             is KernelConfig.Csqtt ->
                 if (k.config.vkHashes.isBlank()) KernelConfig.Csqtt(k.config.copy(vkHashes = all)) else k
 
-            is KernelConfig.Turnable ->
-                if (k.config.platformId == TurnableConfig.PLATFORM_VK && k.config.callId.isBlank()) {
-                    KernelConfig.Turnable(k.config.copy(callId = ids.first()))
-                } else k
-
             else -> k
         }
         return if (filled === kernelConfig) this else copy(kernelConfig = filled)
@@ -393,7 +386,11 @@ data class ClientConfig(
 
     // On withVkDefaults: a profile that leaves its call IDs to the setting is complete.
     fun getValidationErrorResId(): Int? = when (val k = withVkDefaults().kernelConfig) {
-        is KernelConfig.Turnable -> if (!k.config.isValid()) R.string.error_settings_empty else null
+        is KernelConfig.Turnable -> when {
+            k.config.isLegacy -> R.string.error_turnable_legacy_config
+            !k.config.isValid() -> R.string.error_settings_empty
+            else -> null
+        }
         is KernelConfig.Olcrtc -> socksNativeValidationError(k.config.isValid())
         is KernelConfig.Webdav -> if (!k.config.isValid()) R.string.error_settings_empty else null
         is KernelConfig.FreeTurn -> if (!k.config.isValid()) R.string.error_settings_empty else null

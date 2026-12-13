@@ -3,6 +3,9 @@ package com.wireturn.app.data
 import com.wireturn.app.data.kernel.CsqttConfig
 import com.wireturn.app.data.kernel.FreeTurnConfig
 import com.wireturn.app.data.kernel.QwdttConfig
+import com.wireturn.app.data.kernel.TurnableConfig
+import com.wireturn.app.data.kernel.TurnablePlatform
+import com.wireturn.app.data.kernel.TurnableServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -59,6 +62,20 @@ class VkSignInNeedTest {
             cfg(KernelConfig.Csqtt(CsqttConfig(vkAccount = true, vkToken = "own"))).vkSignInNeed(signedIn = false)
         )
         assertNull(cfg(KernelConfig.Csqtt(CsqttConfig(vkAccount = false))).vkSignInNeed(signedIn = false))
+    }
+
+    @Test
+    fun turnable_needsTheSessionOnlyWithNothingButVk() {
+        fun turnable(vararg platforms: String) = KernelConfig.Turnable(
+            TurnableConfig(
+                servers = listOf(
+                    TurnableServer(id = "s", platforms = platforms.map { TurnablePlatform(id = it, platform = it) })
+                )
+            )
+        )
+        assertEquals(VkSignInNeed.Session, cfg(turnable("vk")).vkSignInNeed(signedIn = false))
+        assertNull(cfg(turnable("vk")).vkSignInNeed(signedIn = true))
+        assertNull(cfg(turnable("vk", "vkteams")).vkSignInNeed(signedIn = false))
     }
 
     @Test

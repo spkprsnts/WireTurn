@@ -176,26 +176,16 @@
     <string name="route_id_label">Route ID</string>
     <string name="route_name_label">Route Name</string>
     <string name="route_socket_label">Socket</string>
-    <string name="route_transport_label">Transport</string>
     <string name="user_uuid_label">User UUID</string>
     <string name="user_uuid_desc">User authorization on the Turnable server</string>
-    <string name="call_id_label">Call ID</string>
-    <string name="call_id_desc">VK: «https://vk.com/call/join/[ID]»</string>
     <string name="connection_type_label">Connection type</string>
     <string name="connection_type_desc">Direct mode is highly discouraged</string>
-    <string name="encryption_label">Encryption mode</string>
-    <string name="encryption_desc">Encryption scope</string>
-    <string name="turnable_mask_label">Masking</string>
-    <string name="turnable_mask_desc">Cheap masking instead of the outer DTLS/SRTP encryption - faster</string>
-    <string name="turnable_mask_help">The traffic inside is already encrypted. If the server doesn\'t support masking, the outer layer stays fully encrypted</string>
     <string name="pub_key_label">Public key</string>
     <string name="pub_key_desc">Key for a secure connection with the server</string>
     <string name="peers_label">Parallel connections</string>
     <string name="peers_desc">Higher value can improve speed</string>
     <string name="gateway_label">Server address</string>
     <string name="gateway_desc">IP and port of the server</string>
-    <string name="proto_label">Transport protocol</string>
-    <string name="proto_desc">Required for Relay type. SRTP is highly recommended</string>
     <string name="kernel_turnable" translatable="false">Turnable</string>
     <string name="kernel_olcrtc" translatable="false">olcRTC</string>
     <string name="kernel_webdav" translatable="false">WebDAV</string>
@@ -303,7 +293,6 @@
     <string name="olcrtc_dns_help">Resolves the signaling provider before the tunnel is up, so it must stay reachable under allow-list-only restrictions. Blank: the global DNS server from Connection Settings</string>
     <string name="olcrtc_dns_placeholder" translatable="false">77.88.8.8:53</string>
     <string name="olcrtc_carrier_label">Carrier</string>
-    <string name="turnable_carrier_label">Carrier</string>
     <string name="olcrtc_transport_label">Transport</string>
     <string name="olcrtc_restart_on_connection_errors_label">Restart on errors</string>
     <string name="olcrtc_restart_on_connection_errors_desc">Restart the connection after repeated \"remote not ready\" errors</string>
@@ -404,7 +393,6 @@
     <string name="qwdtt_vk_by_token">By token</string>
     <string name="qwdtt_vk_by_token_desc">Instead of the VK sign-in. A token doesn\'t expire and is easy to swap</string>
     <string name="qwdtt_vk_signin_done">Signed in to VK</string>
-    <string name="error_vk_anon_blocked">VK blocked anonymous join - no account mode in this kernel</string>
     <string name="error_vk_anon_blocked_account">VK blocked anonymous join - turn on \"VK account\"</string>
     <string name="error_vk_signin_needed">Sign in to VK in the profile</string>
     <string name="error_creds_service_denied">Subscription expired</string>
@@ -669,15 +657,36 @@
 
     <string name="error_invalid_auth_key">Invalid authorization key</string>
     <string name="log_core_slow_network_watchdog">* [Core] SLOW NETWORK DETECTED — increasing watchdog delay</string>
-    <string name="error_turnable_failed">Turnable error: %1$s</string>
     <string name="error_room_not_found">Room not found</string>
-    <string name="error_turnable_vk_captcha_failed">VK captcha failed</string>
     <string name="yandex_check_title">Yandex check</string>
     <string name="yandex_check_hint">Pass the check - this closes on its own</string>
-    <string name="turnable_captcha_title">VK captcha</string>
-    <string name="turnable_captcha_hint">Pass the VK check - Turnable will continue on its own</string>
-    <string name="turnable_captcha_script_failed">Could not get the captcha script from Turnable. Restart the connection and try again.</string>
-    <string name="error_turnable_vk_flood">VK flood limit</string>
+    <string name="error_turnable_legacy_config">Old Turnable format: a new link is needed</string>
+    <string name="error_turnable_vk_rejected">VK refused the sign-in: sign in again</string>
+    <string name="error_turnable_vk_login_failed">Couldn\'t hand the VK account to Turnable</string>
+    <string name="turnable_legacy_title">Old-format profile</string>
+    <string name="turnable_legacy_desc">Turnable 0.10 doesn\'t read the old links. Import a new link from the server</string>
+    <string name="turnable_platform_choice_label">Platform</string>
+    <string name="turnable_platform_choice_desc">How to reach the server</string>
+    <string name="turnable_platform_auto">Automatic</string>
+    <string name="turnable_platform_auto_desc">By priority, the next one on failures</string>
+    <string name="turnable_priority_value">Priority %1$d</string>
+    <string name="turnable_peers_value">%1$d peers</string>
+    <string name="turnable_vk_signin_desc">For the VK platform. The account may get banned, better use a spare one</string>
+    <string name="turnable_server_title">Server %1$s</string>
+    <string name="turnable_server_add">Add server</string>
+    <string name="turnable_server_delete">Delete server</string>
+    <string name="turnable_platforms_label">Platforms</string>
+    <string name="turnable_platform_add">Add platform</string>
+    <string name="turnable_platform_edit">Edit platform</string>
+    <string name="turnable_platform_delete">Delete platform</string>
+    <string name="turnable_platform_type_label">Platform</string>
+    <string name="turnable_platform_name_label">Name</string>
+    <string name="turnable_platform_id_label">Platform ID</string>
+    <string name="turnable_priority_label">Priority</string>
+    <string name="turnable_cloak_label">Cloak</string>
+    <string name="turnable_cloak_desc">SRTP looks like a video call, recommended</string>
+    <string name="turnable_retries_label">Retries per platform</string>
+    <string name="turnable_retries_desc">Then the next platform. -1 never switches</string>
     <string name="error_turnable_auth_rejected">Server rejected authorization</string>
     <string name="error_freeturn_server_outdated">Update the FreeTurn server</string>
     <string name="error_workspace_captcha">WorkSpace asks for a CAPTCHA</string>
@@ -834,7 +843,6 @@
          same as other short jargon-y kernel tags (e.g. xray_uri_socks5_chain_short above). -->
     <string name="kernel_tag_call_count" translatable="false">×%1$d</string>
     <string name="kernel_tag_legacy_codec" translatable="false">Legacy Codec</string>
-    <string name="kernel_tag_full_encryption" translatable="false">Full Enc</string>
     <string name="kernel_tag_no_auto_restart" translatable="false">No Auto-Restart</string>
     <string name="kernel_tag_encrypted" translatable="false">Encrypted</string>
     <string name="kernel_tag_bond" translatable="false">Bond</string>

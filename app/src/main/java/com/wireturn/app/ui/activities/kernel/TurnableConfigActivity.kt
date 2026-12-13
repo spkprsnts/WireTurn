@@ -64,7 +64,6 @@ class TurnableConfigActivity : ComponentActivity() {
                     initialConfig = initialConfig,
                     profileName = profileName.ifBlank { null },
                     privacyMode = privacyMode,
-                    defaultVkCalls = clientConfig.defaultVkCallIds,
                     onBack = { finish() },
                     onSave = { config ->
                         if (isEditMode) {
@@ -97,10 +96,7 @@ class TurnableConfigActivity : ComponentActivity() {
                             }
                             finish()
                         } else {
-                            val selectedRoute =
-                                config.routes.find { it.routeId == config.selectedRouteId }
-                                    ?: config.routes.firstOrNull()
-                            val isTcp = selectedRoute?.socket?.lowercase() == "tcp"
+                            val isTcp = config.selectedRoute?.socket?.lowercase() == "tcp"
 
                             val intent = Intent(this, XraySetupActivity::class.java).apply {
                                 putExtra("EXTRA_PROFILE_NAME", profileName)

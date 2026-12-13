@@ -6,7 +6,7 @@ package com.wireturn.app.data
  * or a subscription says so before the first connect fails on it.
  */
 enum class VkSignInNeed {
-    /** The app WebViews' VK session: qWDTT's account mode, FreeTurn 5.0+ over VK Calls. */
+    /** The app WebViews' VK session: qWDTT's account mode, FreeTurn 5.0+ over VK Calls, Turnable's VK platform. */
     Session,
 
     /** An access token: CSQTT's account mode or qWDTT's "by token", none in the profile or the settings. */
@@ -34,6 +34,9 @@ fun ClientConfig.vkSignInNeed(signedIn: Boolean): VkSignInNeed? = when (val k = 
                 (withVkDefaults().kernelConfig as KernelConfig.Csqtt).config.profileToken()
                     .isEmpty()
     }
+
+    // Only VK's platforms to go through: it's VK with the user's account, or nothing.
+    is KernelConfig.Turnable -> VkSignInNeed.Session.takeIf { k.config.needsVkAccount && !signedIn }
 
     else -> null
 }

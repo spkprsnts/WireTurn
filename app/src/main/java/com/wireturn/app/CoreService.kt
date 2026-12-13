@@ -1228,7 +1228,7 @@ class CoreService : Service() {
 
     // Bridges the UI-solved captcha token back into the core's stdin. Only QwdttKernel and
     // CsqttKernel call ctx.setPendingCaptchaSessionId(), so this is a no-op for any other
-    // captcha session (Turnable's manual captcha goes through its own userscript page).
+    // captcha session.
     private fun observeQwdttCaptchaResult() {
         serviceScope.launch {
             CoreServiceState.captchaResult.collect { (sessionId, token) ->

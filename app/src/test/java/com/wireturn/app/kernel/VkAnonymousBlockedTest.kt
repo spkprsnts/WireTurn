@@ -7,7 +7,6 @@ import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.kernel.CsqttConfig
 import com.wireturn.app.data.kernel.QwdttConfig
-import com.wireturn.app.data.kernel.TurnableConfig
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,7 +24,6 @@ class VkAnonymousBlockedTest {
 
     private val ctx = object : KernelLogContext {
         override fun getString(resId: Int, vararg args: Any) = when (resId) {
-            R.string.error_vk_anon_blocked -> "no-account"
             R.string.error_vk_anon_blocked_account -> "account"
             else -> ""
         }
@@ -59,10 +57,6 @@ class VkAnonymousBlockedTest {
 
     @Test
     fun everyVkKernel_endsTheRunWithItsWayOut() {
-        assertStopsWith(
-            "no-account", TurnableKernel, KernelConfig.Turnable(TurnableConfig()),
-            "2026-12-03 02:52:46.305 [WARN] vk authorize anonymous flow failed error=vk api error 9005: Call requires auth: anonymous calls are disabled"
-        )
         assertStopsWith("account", QwdttKernel, KernelConfig.Qwdtt(QwdttConfig()), "VK_ANON_DISABLED|")
         assertStopsWith(
             "account", QwdttKernel, KernelConfig.Qwdtt(QwdttConfig()),
