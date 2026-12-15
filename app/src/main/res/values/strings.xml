@@ -314,8 +314,8 @@
     <string name="olcrtc_video_tile_module">Tile Module</string>
     <string name="olcrtc_video_tile_rs">Tile RS</string>
     <string name="freeturn_links_label">Call IDs</string>
-    <string name="freeturn_links_desc">VK or VK WorkSpace call links</string>
-    <string name="freeturn_links_help">VK: «https://vk.com/call/join/[ID]». VK WorkSpace: the whole «https://calls.myteam.mail.ru/join/[code]» link, no VK sign-in needed. Several can be separated by commas, but not mixed</string>
+    <string name="freeturn_links_desc">VK or VK Teams (WorkSpace) call links</string>
+    <string name="freeturn_links_help">VK: «https://vk.com/call/join/[ID]». VK Teams (WorkSpace): the whole «https://calls.myteam.mail.ru/join/[code]» link, no VK sign-in needed. Several can be separated by commas, but not mixed</string>
     <string name="freeturn_vk_signin_desc">Shared by every profile. VK may ban the account - better use a spare one</string>
     <string name="freeturn_sub_label">Subscription URL</string>
     <string name="freeturn_sub_desc">URL to fetch servers automatically</string>
@@ -379,7 +379,7 @@
     <string name="qwdtt_account_per_hash_desc">VK gives an account up to 10 per call link; 8 leaves room for reconnects</string>
     <string name="qwdtt_vk_mode_label">Joining calls</string>
     <string name="qwdtt_vk_mode_anonymous">Anonymous</string>
-    <string name="qwdtt_vk_mode_teams_desc">No account or call links needed</string>
+    <string name="qwdtt_vk_mode_teams_desc">A VK Teams (WorkSpace) guest: no account or call links needed</string>
     <string name="qwdtt_vk_mode_anonymous_desc">By call links, no account</string>
     <string name="qwdtt_vk_mode_account_desc">As you. VK may ban the account - better use a spare one</string>
     <string name="qwdtt_vk_mode_teams" translatable="false">VK Teams</string>
@@ -668,7 +668,7 @@
     <string name="turnable_platform_choice_label">Platform</string>
     <string name="turnable_platform_choice_desc">How to reach the server</string>
     <string name="turnable_platform_auto">Automatic</string>
-    <string name="turnable_platform_auto_desc">By priority, the next one on failures</string>
+    <string name="turnable_platform_auto_desc">VK Teams first, then by priority; the next one on failures</string>
     <string name="turnable_priority_value">Priority %1$d</string>
     <string name="turnable_peers_value">%1$d peers</string>
     <string name="turnable_vk_signin_desc">For the VK platform. The account may get banned, better use a spare one</string>
@@ -689,8 +689,8 @@
     <string name="turnable_retries_desc">Then the next platform. -1 never switches</string>
     <string name="error_turnable_auth_rejected">Server rejected authorization</string>
     <string name="error_freeturn_server_outdated">Update the FreeTurn server</string>
-    <string name="error_workspace_captcha">WorkSpace asks for a CAPTCHA</string>
-    <string name="error_workspace_link">WorkSpace link is invalid</string>
+    <string name="error_workspace_captcha">VK Teams asks for a CAPTCHA</string>
+    <string name="error_workspace_link">VK Teams link is invalid</string>
 
     <string name="error_release_info_failed">Could not get release information</string>
     <string name="error_process_no_output">Process finished with no output (code: %1$d)</string>
@@ -847,7 +847,6 @@
     <string name="kernel_tag_encrypted" translatable="false">Encrypted</string>
     <string name="kernel_tag_bond" translatable="false">Bond</string>
     <string name="kernel_tag_direct" translatable="false">Direct</string>
-    <string name="kernel_tag_workspace" translatable="false">WorkSpace</string>
     <string name="kernel_tag_no_tls" translatable="false">No TLS</string>
     <string name="kernel_tag_turn_tcp" translatable="false">TURN-TCP</string>
     <string name="kernel_tag_native_tun" translatable="false">TUN</string>

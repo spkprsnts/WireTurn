@@ -46,7 +46,7 @@ object FreeTurnKernel : Kernel {
         val callCount = config.links.split(",").count { it.isNotBlank() }
         return listOfNotNull(
             context.getString(R.string.kernel_tag_direct).takeIf { config.isDirect },
-            context.getString(R.string.kernel_tag_workspace).takeIf { config.usesWorkspace },
+            context.getString(R.string.kernel_tag_vk_teams).takeIf { config.usesWorkspace },
             config.obfProfile.takeIf { it.isNotBlank() && it != "none" }
                 ?.replaceFirstChar(Char::uppercase),
             context.getString(R.string.kernel_tag_bond)

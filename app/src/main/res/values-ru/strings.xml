@@ -268,8 +268,8 @@
     <string name="olcrtc_video_tile_module">Tile Module</string>
     <string name="olcrtc_video_tile_rs">Tile RS</string>
     <string name="freeturn_links_label">ID звонков</string>
-    <string name="freeturn_links_desc">Ссылки на звонки VK или VK WorkSpace</string>
-    <string name="freeturn_links_help">VK: «https://vk.com/call/join/[ID]». VK WorkSpace: ссылка «https://calls.myteam.mail.ru/join/[код]» целиком, вход в ВК не нужен. Можно указать несколько через запятую, но не вперемешку</string>
+    <string name="freeturn_links_desc">Ссылки на звонки VK или VK Teams (WorkSpace)</string>
+    <string name="freeturn_links_help">VK: «https://vk.com/call/join/[ID]». VK Teams (WorkSpace): ссылка «https://calls.myteam.mail.ru/join/[код]» целиком, вход в ВК не нужен. Можно указать несколько через запятую, но не вперемешку</string>
     <string name="freeturn_vk_signin_desc">Общий для всех профилей. Аккаунт могут забанить — лучше взять запасной</string>
     <string name="freeturn_sub_label">URL подписки</string>
     <string name="freeturn_sub_desc">Ссылка для авто-обновления серверов</string>
@@ -330,7 +330,7 @@
     <string name="qwdtt_account_per_hash_desc">ВК даёт аккаунту до 10 на каждую ссылку; 8 оставляют запас на переподключения</string>
     <string name="qwdtt_vk_mode_label">Вход в звонки</string>
     <string name="qwdtt_vk_mode_anonymous">Анонимно</string>
-    <string name="qwdtt_vk_mode_teams_desc">Без аккаунта и ссылок на звонки</string>
+    <string name="qwdtt_vk_mode_teams_desc">Гостем VK Teams (WorkSpace): без аккаунта и ссылок на звонки</string>
     <string name="qwdtt_vk_mode_anonymous_desc">По ссылкам на звонки, без аккаунта</string>
     <string name="qwdtt_vk_mode_account_desc">От вашего имени. Аккаунт могут забанить — лучше запасной</string>
     <string name="qwdtt_teams_workers_desc">Каждые 9 — отдельный гость VK Teams</string>
@@ -619,7 +619,7 @@
     <string name="turnable_platform_choice_label">Платформа</string>
     <string name="turnable_platform_choice_desc">Через что подключаться к серверу</string>
     <string name="turnable_platform_auto">Автоматически</string>
-    <string name="turnable_platform_auto_desc">По приоритету, при сбоях — следующая</string>
+    <string name="turnable_platform_auto_desc">Сначала VK Teams, затем по приоритету; при сбоях — следующая</string>
     <string name="turnable_priority_value">Приоритет %1$d</string>
     <string name="turnable_peers_value">Пиров: %1$d</string>
     <string name="turnable_vk_signin_desc">Для платформы VK. Аккаунт могут забанить — лучше взять запасной</string>
@@ -640,8 +640,8 @@
     <string name="turnable_retries_desc">Затем следующая платформа. -1 — без смены</string>
     <string name="error_turnable_auth_rejected">Сервер отклонил авторизацию</string>
     <string name="error_freeturn_server_outdated">Обновите сервер FreeTurn</string>
-    <string name="error_workspace_captcha">WorkSpace просит капчу</string>
-    <string name="error_workspace_link">Ссылка WorkSpace недействительна</string>
+    <string name="error_workspace_captcha">VK Teams просит капчу</string>
+    <string name="error_workspace_link">Ссылка VK Teams недействительна</string>
 
     <string name="error_release_info_failed">Не удалось получить информацию о релизе</string>
     <string name="error_process_no_output">Процесс завершился без вывода (код: %1$d)</string>

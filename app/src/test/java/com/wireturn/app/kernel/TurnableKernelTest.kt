@@ -60,6 +60,15 @@ class TurnableKernelTest {
     fun tearDown() = CoreServiceState.setStatus(CoreStatus.Idle)
 
     @Test
+    fun automatic_putsVkTeamsFirstAndKeepsTheRest() {
+        assertEquals("main/vkteams,@", config("vk", "vkteams").autoPlatformSpec)
+        // Nothing to reorder, or a platform picked by hand.
+        assertNull(config("vkteams").autoPlatformSpec)
+        assertNull(config("vk").autoPlatformSpec)
+        assertNull(config("vk", "vkteams").copy(platformChoice = "main/vk").autoPlatformSpec)
+    }
+
+    @Test
     fun loginCookie_isThePCookieOfTheHeader() {
         assertEquals("abc.def", TurnableKernel.loginCookie("remixlang=0; p=abc.def; l=1"))
         assertNull(TurnableKernel.loginCookie("remixsid=x; pp=y"))

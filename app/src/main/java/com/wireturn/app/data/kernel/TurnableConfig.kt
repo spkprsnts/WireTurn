@@ -82,6 +82,19 @@ data class TurnableConfig(
     val candidates: List<TurnableChoice>
         get() = chosen?.let(::listOf) ?: choices
 
+    /**
+     * With no platform chosen, Turnable's --platform spec that puts VK Teams first - a guest, no
+     * account needed - and then the rest by priority ("<server>/<entry>,...,@", CONFIG.md);
+     * null when there's nothing to put ahead of the rest.
+     */
+    val autoPlatformSpec: String?
+        get() {
+            if (chosen != null) return null
+            val teams = choices.filter { it.platform.platform == PLATFORM_VKTEAMS }
+            if (teams.isEmpty() || teams.size == choices.size) return null
+            return (teams.sortedByDescending { it.platform.priority }.map { it.key } + "@").joinToString(",")
+        }
+
     /** Whether a run needs the VK account: every platform it may use is VK's. */
     val needsVkAccount: Boolean
         get() = candidates.isNotEmpty() && candidates.all { it.platform.isVk }

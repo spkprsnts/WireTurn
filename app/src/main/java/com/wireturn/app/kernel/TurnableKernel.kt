@@ -122,6 +122,11 @@ object TurnableKernel : Kernel {
                 add("--platform")
                 add(it.platform.id)
             }
+            // Automatic: VK Teams first all the same, VK and the rest after it.
+            config.autoPlatformSpec?.let {
+                add("--platform")
+                add(it)
+            }
             add(configFile.absolutePath)
         }
     }
