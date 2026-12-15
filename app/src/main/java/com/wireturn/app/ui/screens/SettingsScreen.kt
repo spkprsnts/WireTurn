@@ -957,8 +957,8 @@ private fun RepoLinksContent(
             item {
                 RepoLinkItem(
                     title = stringResource(R.string.olcrtc_core),
-                    subtitle = "openlibrecommunity/olcrtc",
-                    url = "https://github.com/openlibrecommunity/olcrtc",
+                    subtitle = "ghostlane-project/olcrtc",
+                    url = "https://github.com/ghostlane-project/olcrtc",
                     containerColor = containerColor,
                     onHaptic = { HapticUtil.perform(context, HapticUtil.Pattern.SELECTION) },
                     onOpen = { uriHandler.openUri(it) }

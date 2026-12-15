@@ -4,7 +4,7 @@
 
 # WireTurn — Android WebRTC & WebDAV Tunnel
 
-Android-клиент для [Turnable](https://github.com/TheAirBlow/Turnable), [olcRTC](https://github.com/openlibrecommunity/olcrtc), [WebDAV](https://github.com/spkprsnts/webdav-tunnel), [FreeTurn](https://github.com/hackdiaz-dev/free-turn-proxy), [qWDTT](https://github.com/SpaceNeuroX/proxy-turn-vk-android), [OpenFlux](https://github.com/OpenFluxTeam/OpenFlux) и [CSQTT](https://github.com/Afteroid/csqttr) — туннелирование трафика через WebRTC и WebDAV.
+Android-клиент для [Turnable](https://github.com/TheAirBlow/Turnable), [olcRTC](https://github.com/ghostlane-project/olcrtc), [WebDAV](https://github.com/spkprsnts/webdav-tunnel), [FreeTurn](https://github.com/hackdiaz-dev/free-turn-proxy), [qWDTT](https://github.com/SpaceNeuroX/proxy-turn-vk-android), [OpenFlux](https://github.com/OpenFluxTeam/OpenFlux) и [CSQTT](https://github.com/Afteroid/csqttr) — туннелирование трафика через WebRTC и WebDAV.
 
 > **Disclaimer:** Проект предназначен исключительно для образовательных и исследовательских целей.
 
@@ -73,8 +73,6 @@ WireTurn упаковывает трафик в стандартные прот�
 
 ### Настройка
 - **[WT Panel](https://github.com/spkprsnts/wt-panel)** — панель для создания и управления серверами
-- **[Настройка сервера Turnable](docs/guides/turnable.md)**
-- **[Настройка сервера olcRTC](docs/guides/olcrtc.md)**
 - **[Спецификация подписок и профилей](docs/subscriptions.md)**
 - **[Многокадровый QR для длинных конфигов](docs/qr-transfer.md)**
 
@@ -83,7 +81,7 @@ WireTurn упаковывает трафик в стандартные прот�
 **Kotlin** + **Jetpack Compose** (Material 3 Expressive). Нативные компоненты (C/Go/Rust) собираются из исходников через Git-субмодули:
 
 - `libturnable.so` — [TheAirBlow/Turnable](https://github.com/TheAirBlow/Turnable)
-- `libolcrtc.so` — [openlibrecommunity/olcrtc](https://github.com/openlibrecommunity/olcrtc)
+- `libolcrtc.so` — [ghostlane-project/olcrtc](https://github.com/ghostlane-project/olcrtc)
 - `libwebdav.so` — [spkprsnts/webdav-tunnel](https://github.com/spkprsnts/webdav-tunnel)
 - `libfreeturn.so` — [hackdiaz-dev/free-turn-proxy](https://github.com/hackdiaz-dev/free-turn-proxy)
 - `libqwdtt.so` — [SpaceNeuroX/proxy-turn-vk-android](https://github.com/SpaceNeuroX/proxy-turn-vk-android) (`go_client`)
@@ -114,7 +112,7 @@ git clone --recursive https://github.com/spkprsnts/WireTurn.git
 ## Упоминания
 
 - [TheAirBlow/Turnable](https://github.com/TheAirBlow/Turnable) — проект Turnable.
-- [openlibrecommunity/olcrtc](https://github.com/openlibrecommunity/olcrtc) — проект olcRTC.
+- [ghostlane-project/olcrtc](https://github.com/ghostlane-project/olcrtc) — olcRTC (форк заархивированного [openlibrecommunity/olcrtc](https://github.com/openlibrecommunity/olcrtc)).
 - [spkprsnts/webdav-tunnel](https://github.com/spkprsnts/webdav-tunnel) — проект WebDAV Tunnel.
 - [hackdiaz-dev/free-turn-proxy](https://github.com/hackdiaz-dev/free-turn-proxy) — проект FreeTurn.
 - [hackdiaz-dev/turn-proxy-android](https://github.com/hackdiaz-dev/turn-proxy-android) — база UI и логики.
