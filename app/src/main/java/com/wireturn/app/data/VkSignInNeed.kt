@@ -30,7 +30,7 @@ fun ClientConfig.vkSignInNeed(signedIn: Boolean): VkSignInNeed? = when (val k = 
     }
     // withVkDefaults: a blank token runs with the settings' one.
     is KernelConfig.Csqtt -> VkSignInNeed.Token.takeIf {
-        k.config.vkAccount &&
+        k.config.accountMode() &&
                 (withVkDefaults().kernelConfig as KernelConfig.Csqtt).config.profileToken()
                     .isEmpty()
     }

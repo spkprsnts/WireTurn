@@ -349,7 +349,7 @@ data class ClientConfig(
     fun withVkDefaults(): ClientConfig {
         val token = ((defaultVkToken as String?) ?: "").trim()
         val k0 = kernelConfig
-        if (k0 is KernelConfig.Csqtt && k0.config.vkAccount && k0.config.profileToken()
+        if (k0 is KernelConfig.Csqtt && k0.config.accountMode() && k0.config.profileToken()
                 .isEmpty() && token.isNotEmpty()
         ) {
             return copy(kernelConfig = KernelConfig.Csqtt(k0.config.copy(vkToken = token)))

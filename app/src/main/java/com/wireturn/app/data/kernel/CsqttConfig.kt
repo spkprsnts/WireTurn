@@ -41,10 +41,36 @@ data class CsqttConfig(
     @SerializedName("vk_account") val vkAccount: Boolean = true,
     // The account's token - typed in, got by signing in (VkLoginActivity), or a link's "token"
     // (the official app's Auto JS links). A whole OAuth redirect address is taken too.
-    @SerializedName("vk_token") val vkToken: String = ""
+    @SerializedName("vk_token") val vkToken: String = "",
+    // "-provider vk_workspace": every stream takes its TURN server from a VK Teams (Workspace)
+    // guest's own call - no account, no call IDs (rust-client/teams.rs). Takes the place of
+    // [vkAccount] when on. Null = a profile from before it, kept in the mode it had; new profiles,
+    // and links without a token, get true - as qWDTT's QwdttConfig.vkTeams.
+    @SerializedName("vk_teams") val vkTeams: Boolean? = null
 ) {
     fun isValid(): Boolean = peer.isNotBlank() && password.isNotBlank() &&
-            if (vkAccount) profileToken().isNotEmpty() else hashList().isNotEmpty()
+            when (vkMode()) {
+                VkMode.TEAMS -> true
+                VkMode.ACCOUNT -> profileToken().isNotEmpty()
+                VkMode.ANONYMOUS -> hashList().isNotEmpty()
+            }
+
+    /** The profile's way into VK: VK Teams, its call IDs (ANONYMOUS), or its VK account. */
+    fun vkMode(): VkMode = when {
+        vkTeams == true -> VkMode.TEAMS
+        vkAccount -> VkMode.ACCOUNT
+        else -> VkMode.ANONYMOUS
+    }
+
+    /** This profile in [mode] - VK Teams keeps [vkAccount] for when it's switched off again. */
+    fun withVkMode(mode: VkMode): CsqttConfig = when (mode) {
+        VkMode.TEAMS -> copy(vkTeams = true)
+        VkMode.ANONYMOUS -> copy(vkTeams = false, vkAccount = false)
+        VkMode.ACCOUNT -> copy(vkTeams = false, vkAccount = true)
+    }
+
+    /** Auto JS with the account's token - see [vkAccount]. */
+    fun accountMode(): Boolean = vkMode() == VkMode.ACCOUNT
 
     /** [vkToken] as the client gets it: the access_token of a pasted redirect, or as is. */
     fun profileToken(): String = cleanVkToken(vkToken)
@@ -97,7 +123,7 @@ data class CsqttConfig(
             // its call IDs, not nothing.
             val hashes = hashList()
             val token = profileToken()
-            if (vkAccount && token.isNotEmpty()) {
+            if (accountMode() && token.isNotEmpty()) {
                 append("&token=").append(Uri.encode(token))
             } else if (hashes.isNotEmpty()) {
                 append("&hashes=").append(hashes.joinToString("+") { Uri.encode(it) })
@@ -152,15 +178,16 @@ data class CsqttConfig(
                         uri.getQueryParameter("power") ?: uri.getQueryParameter("workers")
                     )
                     // A token switches the profile to its VK account mode; hashes only replace its
-                    // call IDs - the mode stays (account, for a new profile), as anonymous joining
+                    // call IDs - the mode stays (VK Teams, for a new profile), as anonymous joining
                     // through them no longer works.
                     val token = uri.getQueryParameter("token")?.trim()?.takeIf { it.isNotEmpty() }
                     val base = current.copy(
                         peer = "${bracketed(host)}:$port", password = password,
-                        workers = power ?: current.workers
+                        workers = power ?: current.workers,
+                        vkTeams = current.vkTeams ?: true
                     )
                     when {
-                        token != null -> base.copy(vkAccount = true, vkToken = token)
+                        token != null -> base.copy(vkAccount = true, vkToken = token, vkTeams = false)
                         hashes != null -> base.copy(vkHashes = hashes)
 
                         else -> base
@@ -169,7 +196,10 @@ data class CsqttConfig(
                     val host = uri.host?.takeIf { it.isNotBlank() } ?: return null
                     val port = uri.port.takeIf { it in 1..65535 } ?: return null
                     val password = uri.userInfo?.takeIf { it.isNotBlank() } ?: return null
-                    current.copy(peer = "${bracketed(host)}:$port", password = password)
+                    current.copy(
+                        peer = "${bracketed(host)}:$port", password = password,
+                        vkTeams = current.vkTeams ?: true
+                    )
                 }
             } catch (_: Exception) {
                 null

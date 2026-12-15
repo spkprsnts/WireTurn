@@ -55,7 +55,8 @@ class CsqttConfigActivity : ComponentActivity() {
                 } else if (isEditMode) {
                     (clientConfig.kernelConfig as? KernelConfig.Csqtt)?.config ?: CsqttConfig()
                 } else {
-                    CsqttConfig()
+                    // A new profile joins as a VK Teams guest (CsqttConfig.vkTeams).
+                    CsqttConfig(vkTeams = true)
                 }
             }
 

@@ -14,6 +14,7 @@ import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.KernelVariant
 import com.wireturn.app.data.kernel.CsqttConfig
+import com.wireturn.app.data.kernel.VkMode
 import com.wireturn.app.ui.activities.kernel.CsqttConfigActivity
 
 // CSQTT (external/csqtt/rust-client): raw IP over VK TURN, and nothing but a TUN on the client
@@ -75,9 +76,10 @@ object CsqttKernel : Kernel {
             context.getString(R.string.kernel_tag_video_obfs).takeIf { config.obfsMode == "video" },
             context.getString(R.string.kernel_tag_turn_tcp).takeIf { config.turnTcp },
             context.getString(R.string.kernel_tag_manual_captcha).takeIf { config.manualCaptcha },
-            context.getString(R.string.kernel_tag_vk_account).takeIf { config.vkAccount },
+            context.getString(R.string.kernel_tag_vk_teams).takeIf { config.vkMode() == VkMode.TEAMS },
+            context.getString(R.string.kernel_tag_vk_account).takeIf { config.accountMode() },
             context.getString(R.string.kernel_tag_call_count, callCount)
-                .takeIf { callCount > 1 && !config.vkAccount }
+                .takeIf { callCount > 1 && config.vkMode() == VkMode.ANONYMOUS }
         )
     }
 
@@ -106,13 +108,14 @@ object CsqttKernel : Kernel {
             // The password goes in CSQTT_PASSWORD (see environment) - since 2.5.0 the client
             // refuses -password, and -device-id with it: a password is no longer bound to a device.
             addAll(listOf("-peer", o.peer))
-            if (o.vkAccount) {
+            when (o.vkMode()) {
+                // A VK Teams guest per stream, with a call of its own: nothing else to pass.
+                VkMode.TEAMS -> addAll(listOf("-provider", "vk_workspace"))
                 // Auto JS (see CsqttConfig.vkAccount): both modes, as the official app passes them
                 // - its hash mode alone would still join the call it creates anonymously. The token
                 // goes over stdin (initialStdin), never on the command line.
-                addAll(listOf("-vk-hash-mode", "auto_js", "-vk-auth-mode", "auto_js"))
-            } else {
-                addAll(listOf("-vk", o.hashList().joinToString(",")))
+                VkMode.ACCOUNT -> addAll(listOf("-vk-hash-mode", "auto_js", "-vk-auth-mode", "auto_js"))
+                VkMode.ANONYMOUS -> addAll(listOf("-vk", o.hashList().joinToString(",")))
             }
             addAll(listOf("-n", o.normalizedWorkers().toString()))
             // The VPN's TUN, or socks2tun's end of the socketpair - see buildSidecarCommand.
@@ -150,7 +153,7 @@ object CsqttKernel : Kernel {
     // it in its own log.
     override fun initialStdin(ctx: KernelCommandContext, cfg: ClientConfig): List<String> {
         val o = (cfg.kernelConfig as KernelConfig.Csqtt).config
-        if (!o.vkAccount) return emptyList()
+        if (!o.accountMode()) return emptyList()
         val json = JsonObject().apply { addProperty("token", o.profileToken()) }.toString()
         return listOf(
             "VK_JS_BOOTSTRAP:" +

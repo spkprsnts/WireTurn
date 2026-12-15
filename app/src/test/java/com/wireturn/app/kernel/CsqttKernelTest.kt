@@ -3,7 +3,9 @@ package com.wireturn.app.kernel
 import com.wireturn.app.data.ClientConfig
 import com.wireturn.app.data.KernelConfig
 import com.wireturn.app.data.kernel.CsqttConfig
+import com.wireturn.app.data.kernel.VkMode
 import com.wireturn.app.data.kernel.VkOAuth
+import com.wireturn.app.data.vkSignInNeed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -98,9 +100,25 @@ class CsqttKernelTest {
         assertEquals("abc", hashes.vkHashes)
         assertFalse(CsqttConfig.parse("$link&hashes=abc", current = local)!!.vkAccount)
 
-        // A new profile - from a link with hashes too - is in account mode.
-        assertTrue(CsqttConfig().vkAccount)
-        assertTrue(CsqttConfig.parse("$link&hashes=abc")!!.vkAccount)
+        // A new profile from a link - with hashes too - joins as a VK Teams guest; a profile
+        // from before VK Teams keeps its mode.
+        assertEquals(VkMode.TEAMS, CsqttConfig.parse("$link&hashes=abc")!!.vkMode())
+        assertEquals(VkMode.ACCOUNT, CsqttConfig().vkMode())
+        assertEquals(VkMode.ACCOUNT, CsqttConfig.parse("$link&token=t")!!.vkMode())
+    }
+
+    @Test
+    fun teams_runsAsAWorkspaceGuestWithNothingElse() {
+        val c = base.copy(vkToken = "t").withVkMode(VkMode.TEAMS)
+        val cmd = CsqttKernel.buildCommand(ctx, cfg(c))
+        assertEquals("vk_workspace", cmd[cmd.indexOf("-provider") + 1])
+        assertFalse("-vk" in cmd)
+        assertFalse("-vk-hash-mode" in cmd)
+        assertTrue(CsqttKernel.initialStdin(ctx, cfg(c)).isEmpty())
+        // No call IDs, no token needed - and switching back finds the mode it had.
+        assertTrue(base.withVkMode(VkMode.TEAMS).isValid())
+        assertNull(cfg(base.withVkMode(VkMode.TEAMS).copy(vkAccount = true)).vkSignInNeed(false))
+        assertEquals(VkMode.ACCOUNT, base.copy(vkAccount = true).withVkMode(VkMode.TEAMS).copy(vkTeams = false).vkMode())
     }
 
     @Test

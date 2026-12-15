@@ -57,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.wireturn.app.R
 import com.wireturn.app.data.kernel.CsqttConfig
+import com.wireturn.app.data.kernel.VkMode
 import com.wireturn.app.ui.AppDropdownMenu
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.ExpandableSection
@@ -341,31 +342,39 @@ fun CsqttConfigScreen(
                 }
                 SectionItem {
                     // The button group's items aren't composable: their labels, read here.
-                    val accountModeLabel = stringResource(R.string.csqtt_vk_mode_account)
-                    val otherModeLabel = stringResource(R.string.csqtt_vk_mode_hashes)
+                    val labels = mapOf(
+                        VkMode.TEAMS to stringResource(R.string.qwdtt_vk_mode_teams),
+                        VkMode.ANONYMOUS to stringResource(R.string.csqtt_vk_mode_hashes),
+                        VkMode.ACCOUNT to stringResource(R.string.csqtt_vk_mode_account)
+                    )
                     LabeledButtonGroup(
                         label = stringResource(R.string.csqtt_vk_mode_label),
                         supportingText = stringResource(
-                            if (config.vkAccount) R.string.csqtt_vk_mode_account_desc
-                            else R.string.csqtt_vk_mode_hashes_desc
+                            when (config.vkMode()) {
+                                VkMode.TEAMS -> R.string.qwdtt_vk_mode_teams_desc
+                                VkMode.ANONYMOUS -> R.string.csqtt_vk_mode_hashes_desc
+                                VkMode.ACCOUNT -> R.string.csqtt_vk_mode_account_desc
+                            }
                         ),
-                        isModified = isEditMode && config.vkAccount != initialConfig.vkAccount
+                        isModified = isEditMode && config.vkMode() != initialConfig.vkMode()
                     ) {
-                        val options = listOf(false, true)
-                        options.forEachIndexed { index, account ->
+                        val options = VkMode.entries
+                        options.forEachIndexed { index, mode ->
                             selectableButtonItem(
-                                selected = config.vkAccount == account,
-                                onSelect = { config = config.copy(vkAccount = account) },
-                                label = if (account) accountModeLabel else otherModeLabel,
+                                selected = config.vkMode() == mode,
+                                onSelect = { config = config.withVkMode(mode) },
+                                label = labels.getValue(mode),
                                 index = index,
                                 count = options.size
                             )
                         }
                     }
                 }
-                // The account's token - typed in, or got by signing in to VK (VkLoginActivity).
-                if (config.vkAccount) {
-                    VkTokenItems(
+                when (config.vkMode()) {
+                    // VK Teams needs neither: its guests start calls of their own.
+                    VkMode.TEAMS -> Unit
+                    // The account's token - typed in, or got by signing in to VK (VkLoginActivity).
+                    VkMode.ACCOUNT -> VkTokenItems(
                         token = config.vkToken,
                         onTokenChange = { config = config.copy(vkToken = it) },
                         cleanToken = config.profileToken(),
@@ -373,26 +382,28 @@ fun CsqttConfigScreen(
                         isModified = isEditMode && config.vkToken != initialConfig.vkToken,
                         isPrivacyActive = isPrivacyActive
                     )
-                } else SectionItem {
-                    TextFieldRow(
-                        label = stringResource(R.string.qwdtt_hashes_label),
-                        value = config.vkHashes.redact(isPrivacyActive),
-                        onValueChange = {
-                            if (!isPrivacyActive) config = config.copy(vkHashes = it)
-                        },
-                        readOnly = isPrivacyActive,
-                        isError = config.hashList().isEmpty() && defaultVkCalls.isEmpty(),
-                        placeholder = defaultVkCalls.joinToString(", ").redact(isPrivacyActive),
-                        isModified = isEditMode && config.vkHashes != initialConfig.vkHashes,
-                        privacyMode = isPrivacyActive,
-                        singleLine = false,
-                        minLines = 1,
-                        maxLines = 5,
-                        supportingText = stringResource(
-                            R.string.csqtt_hashes_desc,
-                            CsqttConfig.MAX_HASHES
+
+                    VkMode.ANONYMOUS -> SectionItem {
+                        TextFieldRow(
+                            label = stringResource(R.string.qwdtt_hashes_label),
+                            value = config.vkHashes.redact(isPrivacyActive),
+                            onValueChange = {
+                                if (!isPrivacyActive) config = config.copy(vkHashes = it)
+                            },
+                            readOnly = isPrivacyActive,
+                            isError = config.hashList().isEmpty() && defaultVkCalls.isEmpty(),
+                            placeholder = defaultVkCalls.joinToString(", ").redact(isPrivacyActive),
+                            isModified = isEditMode && config.vkHashes != initialConfig.vkHashes,
+                            privacyMode = isPrivacyActive,
+                            singleLine = false,
+                            minLines = 1,
+                            maxLines = 5,
+                            supportingText = stringResource(
+                                R.string.csqtt_hashes_desc,
+                                CsqttConfig.MAX_HASHES
+                            )
                         )
-                    )
+                    }
                 }
                 SectionItem(position = ItemPosition.Bottom) {
                     TextFieldRow(
