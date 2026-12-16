@@ -1,0 +1,25 @@
+<!--
+  ~ Monochrome mark for the SaluteJazz olcRTC carrier, redrawn from the colour ic_jazz.png
+  ~ removed in 944e45a: an outer ring with two short gaps, the dot at its top right, the lens
+  ~ (rim, glass, highlight) in the middle. Proportions measured off that 240px raster, scaled
+  ~ into Material's 24x24 box with 2 units of padding like every other platform mark.
+  -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:strokeColor="@android:color/white"
+        android:strokeWidth="1.2"
+        android:strokeLineCap="round"
+        android:pathData="M4.256,6.842A9.243,9.243 0 0,0 17.644,19.328M19.21,17.707A9.243,9.243 0 0,0 5.763,5.168" />
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M18.687,3.679a1.654,1.654 0 1,0 3.308,0a1.654,1.654 0 1,0 -3.308,0z" />
+    <path
+        android:fillColor="@android:color/white"
+        android:fillType="evenOdd"
+        android:pathData="M6.087,12.144a5.741,5.741 0 1,0 11.481,0a5.741,5.741 0 1,0 -11.481,0zM7.464,12.144a4.363,4.363 0 1,0 8.726,0a4.363,4.363 0 1,0 -8.726,0zM8.67,12.144a3.157,3.157 0 1,0 6.315,0a3.157,3.157 0 1,0 -6.315,0zM9.703,10.996a0.976,0.976 0 1,0 1.952,0a0.976,0.976 0 1,0 -1.952,0z" />
+</vector>

@@ -288,6 +288,9 @@
     <string name="webdav_backend_url_label">WebDAV URL</string>
     <string name="olcrtc_id_label">Room ID</string>
     <string name="olcrtc_key_label">Auth Key</string>
+    <string name="olcrtc_token_label">Token</string>
+    <string name="olcrtc_token_desc_optional">Optional: WB account token. Blank: join as a guest</string>
+    <string name="olcrtc_token_desc_max">MAX calls session key or token</string>
     <string name="olcrtc_dns_label">DNS Server</string>
     <string name="olcrtc_dns_desc">For the signaling server before the tunnel is up. Blank: the shared DNS</string>
     <string name="olcrtc_dns_help">Resolves the signaling provider before the tunnel is up, so it must stay reachable under allow-list-only restrictions. Blank: the global DNS server from Connection Settings</string>
@@ -658,6 +661,12 @@
     <string name="error_invalid_auth_key">Invalid authorization key</string>
     <string name="log_core_slow_network_watchdog">* [Core] SLOW NETWORK DETECTED — increasing watchdog delay</string>
     <string name="error_room_not_found">Room not found</string>
+    <string name="error_olcrtc_room_link">Invalid room link</string>
+    <string name="error_olcrtc_guests_refused">The room does not admit guests</string>
+    <string name="error_olcrtc_token_required">Token required</string>
+    <string name="error_olcrtc_token_rejected">Token rejected</string>
+    <string name="error_vk_anon_blocked">VK blocked anonymous join</string>
+    <string name="error_vk_captcha">VK asks for a CAPTCHA</string>
     <string name="yandex_check_title">Yandex check</string>
     <string name="yandex_check_hint">Pass the check - this closes on its own</string>
     <string name="error_turnable_legacy_config">Old Turnable format: a new link is needed</string>
@@ -1262,8 +1271,6 @@
     <string name="profile_import_link_hint">Supports links, JSON or kernel config text</string>
     <string name="profile_import_name_title">Profile name</string>
     <string name="guide_wt_panel">WT Panel — server creation &amp; management</string>
-    <string name="guide_turnable">Server setup guide: Turnable</string>
-    <string name="guide_olcrtc">Server setup guide: olcRTC</string>
     <string name="vpn_settings_title">VPN Settings</string>
     <string name="vpn_settings_desc">MTU, IPv6, ICMP and app routing</string>
     <string name="vpn_settings_mtu_label">MTU</string>

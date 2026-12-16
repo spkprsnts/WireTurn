@@ -161,34 +161,12 @@ fun CreateProfileScreen(
                 modifier = Modifier
                     .padding(top = 8.dp, bottom = 24.dp)
             ) {
-                val versionName = remember {
-                    try {
-                        context.packageManager.getPackageInfo(context.packageName, 0).versionName
-                            ?: ""
-                    } catch (_: Exception) {
-                        ""
-                    }
-                }
-                val branch =
-                    if (versionName.contains("unstable", ignoreCase = true)) "unstable" else "main"
                 val uriHandler = LocalUriHandler.current
 
                 GuideLinkItem(
                     text = stringResource(R.string.guide_wt_panel),
                     onClick = {
                         uriHandler.openUri("https://github.com/spkprsnts/wt-panel")
-                    }
-                )
-                GuideLinkItem(
-                    text = stringResource(R.string.guide_turnable),
-                    onClick = {
-                        uriHandler.openUri("https://github.com/spkprsnts/WireTurn/blob/$branch/docs/guides/turnable.md")
-                    }
-                )
-                GuideLinkItem(
-                    text = stringResource(R.string.guide_olcrtc),
-                    onClick = {
-                        uriHandler.openUri("https://github.com/spkprsnts/WireTurn/blob/$branch/docs/guides/olcrtc.md")
                     }
                 )
             }

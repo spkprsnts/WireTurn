@@ -65,6 +65,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.wireturn.app.R
 import com.wireturn.app.data.kernel.OlcrtcConfig
+import com.wireturn.app.kernel.OlcrtcKernel
 import com.wireturn.app.ui.AppDropdownMenu
 import com.wireturn.app.ui.AppTopAppBar
 import com.wireturn.app.ui.DigitsInput
@@ -446,6 +447,25 @@ fun OlcRtcConfigScreen(
                         isSecret = true
                     )
                 }
+                val tokenRequired = config.provider in OlcrtcConfig.TOKEN_REQUIRED
+                if (tokenRequired || config.provider in OlcrtcConfig.TOKEN_OPTIONAL) {
+                    SectionItem {
+                        TextFieldRow(
+                            label = stringResource(R.string.olcrtc_token_label),
+                            value = config.token.redact(isPrivacyActive),
+                            onValueChange = { if (!isPrivacyActive) config = config.copy(token = it) },
+                            readOnly = isPrivacyActive,
+                            isError = tokenRequired && config.token.isBlank(),
+                            supportingText = stringResource(
+                                if (tokenRequired) R.string.olcrtc_token_desc_max
+                                else R.string.olcrtc_token_desc_optional
+                            ),
+                            isModified = isEditMode && config.token != initialConfig.token,
+                            privacyMode = isPrivacyActive,
+                            isSecret = true
+                        )
+                    }
+                }
                 SectionItem {
                     TextFieldRow(
                         label = stringResource(R.string.olcrtc_dns_label),
@@ -765,16 +785,18 @@ private fun getCompatibility(provider: String, transport: String): Compatibility
             else -> Compatibility.UNSTABLE
         }
 
+        // One transport each (docs/providers.md).
+        "vkcalls", "mtslink", "dion" ->
+            if (transport == "vp8channel") Compatibility.SUPPORTED else Compatibility.UNSUPPORTED
+
+        "ktalk", "max" -> if (transport == "datachannel") Compatibility.SUPPORTED else Compatibility.UNSUPPORTED
+
         else -> Compatibility.SUPPORTED
     }
 }
 
-private fun getProviderIcon(provider: String): Int = when (provider) {
-    "wbstream" -> R.drawable.ic_wbstream
-    "telemost" -> R.drawable.ic_telemost
-    "jitsi" -> R.drawable.ic_jitsi
-    else -> R.drawable.call_quality_24px
-}
+private fun getProviderIcon(provider: String): Int =
+    OlcrtcKernel.providerIconRes(provider) ?: R.drawable.call_quality_24px
 
 private fun getTransportIcon(transport: String): Int = when (transport) {
     "datachannel" -> R.drawable.data_array_24px
@@ -790,11 +812,7 @@ fun OlcrtcProviderDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val providers = listOf(
-        "wbstream" to "WB Stream",
-        "telemost" to "Telemost",
-        "jitsi" to "Jitsi"
-    )
+    val providers = OlcrtcConfig.PROVIDERS.toList()
 
     SelectionDialog(
         title = stringResource(R.string.olcrtc_carrier_label),

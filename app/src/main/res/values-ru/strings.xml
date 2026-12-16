@@ -202,6 +202,9 @@
     <string name="openflux_session_context_help">Пусто — адрес документа, а для cups.online, Авито и MAX — http://#</string>
     <string name="olcrtc_id_label">ID комнаты</string>
     <string name="olcrtc_key_label">Ключ авторизации</string>
+    <string name="olcrtc_token_label">Токен</string>
+    <string name="olcrtc_token_desc_optional">Необязательно: токен аккаунта WB. Пусто — вход гостем</string>
+    <string name="olcrtc_token_desc_max">Ключ сессии или токен звонков MAX</string>
     <string name="olcrtc_dns_label">DNS-сервер</string>
     <string name="olcrtc_dns_desc">Для сигнального сервера до поднятия туннеля. Пусто — общий DNS</string>
     <string name="olcrtc_dns_help">Находит сигнального провайдера до поднятия туннеля, поэтому сервер должен быть доступен при белых списках. Пусто — общий DNS-сервер из «Параметров подключения»</string>
@@ -609,6 +612,12 @@
     <string name="error_invalid_auth_key">Неверный ключ авторизации</string>
     <string name="log_core_slow_network_watchdog">* [Core] МЕДЛЕННАЯ СЕТЬ — увеличение задержки перезапуска</string>
     <string name="error_room_not_found">Комната не найдена</string>
+    <string name="error_olcrtc_room_link">Неверная ссылка на комнату</string>
+    <string name="error_olcrtc_guests_refused">Комната не пускает гостей</string>
+    <string name="error_olcrtc_token_required">Нужен токен</string>
+    <string name="error_olcrtc_token_rejected">Токен не принят</string>
+    <string name="error_vk_anon_blocked">ВК запретил анонимный вход</string>
+    <string name="error_vk_captcha">ВК просит капчу</string>
     <string name="yandex_check_title">Проверка Яндекса</string>
     <string name="yandex_check_hint">Пройдите проверку - окно закроется само</string>
     <string name="error_turnable_legacy_config">Старый формат Turnable — нужна новая ссылка</string>
@@ -1189,8 +1198,6 @@
     <string name="profile_import_link_hint">Поддерживаются ссылки, JSON или текст конфига</string>
     <string name="profile_import_name_title">Название профиля</string>
     <string name="guide_wt_panel">WT Panel — создание и управление серверами</string>
-    <string name="guide_turnable">Инструкция по настройке сервера Turnable</string>
-    <string name="guide_olcrtc">Инструкция по настройке сервера olcRTC</string>
     <string name="vpn_settings_title">Настройки VPN</string>
     <string name="vpn_settings_desc">MTU, IPv6, ICMP и маршрутизация приложений</string>
     <string name="vpn_settings_mtu_label">MTU</string>

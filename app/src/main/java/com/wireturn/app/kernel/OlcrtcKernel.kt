@@ -47,12 +47,30 @@ object OlcrtcKernel : Kernel {
     }
 
     override fun iconRes(cfg: KernelConfig, outlined: Boolean): Int =
-        when ((cfg as KernelConfig.Olcrtc).config.provider) {
-            "wbstream" -> R.drawable.ic_wbstream
-            "telemost" -> R.drawable.ic_telemost
-            "jitsi" -> R.drawable.ic_jitsi
-            else -> if (outlined) R.drawable.mobile_outlined_24px else R.drawable.mobile_24px
-        }
+        providerIconRes((cfg as KernelConfig.Olcrtc).config.provider)
+            ?: if (outlined) R.drawable.mobile_outlined_24px else R.drawable.mobile_24px
+
+    /** The carrier's own icon, or null for one without. */
+    fun providerIconRes(provider: String): Int? = when (provider) {
+        "wbstream" -> R.drawable.ic_wbstream
+        "telemost" -> R.drawable.ic_telemost
+        "jitsi" -> R.drawable.ic_jitsi
+        "salutejazz" -> R.drawable.ic_salutejazz
+        "vkcalls" -> R.drawable.ic_vk
+        "mtslink" -> R.drawable.ic_mts_link
+        "dion" -> R.drawable.ic_dion
+        "ktalk" -> R.drawable.ic_ktalk
+        "max" -> R.drawable.ic_max
+        else -> null
+    }
+
+    // The link carries no token, so an update keeps the one entered here - for the same carrier.
+    override fun mergeSubscriptionUpdate(old: KernelConfig, new: KernelConfig): KernelConfig {
+        val o = (old as KernelConfig.Olcrtc).config
+        val n = (new as KernelConfig.Olcrtc).config
+        if (n.token.isNotBlank() || n.provider != o.provider) return new
+        return KernelConfig.Olcrtc(n.copy(token = o.token))
+    }
 
     override val defaultProfileName: String = "Olcrtc Server"
 
@@ -80,6 +98,7 @@ object OlcrtcKernel : Kernel {
             appendLine("mode: cnc")
             appendLine("auth:")
             appendLine("  provider: ${o.provider}")
+            if (o.token.isNotBlank()) appendLine("  token: ${yamlQuoted(o.token)}")
             appendLine("room:")
             appendLine("  id: \"${o.id}\"")
             appendLine("crypto:")
@@ -133,6 +152,9 @@ object OlcrtcKernel : Kernel {
             }
         }
     }
+
+    private fun yamlQuoted(value: String): String =
+        "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
     // olcrtc's own Debugf lines carry no level prefix, so they can't be told apart from Info ones
     // (pion's "[scope] DEBUG:" lines can, see LogLevels). The one worth catching is the periodic
@@ -198,6 +220,12 @@ object OlcrtcKernel : Kernel {
             return true
         }
 
+        if (stopOnVkAnonymousBlocked(line, lower, state, ctx, R.string.error_vk_anon_blocked)) return true
+        providerFailure(lower, olcrtcConfig)?.let {
+            failRun(ctx.getString(it), state, ctx)
+            return true
+        }
+
         if (lower.contains("failed to connect link") || lower.contains("failed to create link")) {
             if (ctx.getNetworkQuality() == NetworkQuality.FAST) {
                 // Быстрая сеть, но ошибка линка — платформа недоступна
@@ -235,4 +263,39 @@ object OlcrtcKernel : Kernel {
 
         return false
     }
+
+    /**
+     * A carrier's refusal that a restart won't fix (the fork's auth/<provider> errors, wrapped in
+     * "failed to create/connect link: auth provider rejected the request: ...") - or null.
+     */
+    internal fun providerFailure(lower: String, config: OlcrtcConfig): Int? = when {
+        "dion: room gone" in lower || "mtslink: the service has no such room" in lower ||
+            "mtslink: the event has no session" in lower || "ktalk: space unknown" in lower ->
+            R.string.error_room_not_found
+
+        "invalid room url" in lower || "invalid room link" in lower ||
+            "mtslink: room must be" in lower || "vkcalls: room url" in lower ||
+            "maxcalls: a join link" in lower -> R.string.error_olcrtc_room_link
+
+        "ktalk: guests refused" in lower || "mtslink: the service did not accept the guest" in lower ->
+            R.string.error_olcrtc_guests_refused
+
+        "maxcalls: a calls session key or token" in lower -> R.string.error_olcrtc_token_required
+
+        // The token is the session (auth.anonymLogin), or an OK-API session error on the join:
+        // 102 expired, 103 invalid, 401 login.
+        "maxcalls: auth.anonymlogin: api error" in lower ||
+            MAX_SESSION_ERROR.containsMatchIn(lower) -> R.string.error_olcrtc_token_rejected
+
+        // WB Stream with an account token: a 401 on it means the token, not the room.
+        config.token.isNotBlank() && WB_UNAUTHORIZED.containsMatchIn(lower) ->
+            R.string.error_olcrtc_token_rejected
+
+        "vkcalls:" in lower && "api error 14 " in lower -> R.string.error_vk_captcha
+
+        else -> null
+    }
+
+    private val MAX_SESSION_ERROR = Regex("""maxcalls: [\w.]+: api error (102|103|401) """)
+    private val WB_UNAUTHORIZED = Regex("""(join room|get token) failed: status 401""")
 }

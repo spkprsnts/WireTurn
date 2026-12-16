@@ -1,0 +1,25 @@
+<!--
+  ~ Monochrome mark for the Kontur Talk olcRTC carrier: the leading "K" of Kontur's own wordmark
+  ~ (s.kontur.ru logo-kontur-32.svg), the last subpath of its single path, without the rest of
+  ~ the word. Path data is the source's.
+  ~
+  ~ Fit into Material's 24x24 box with 2 units of padding: the group's scale/translate map the
+  ~ path's bounds onto the central 20x20, centered, like every other platform mark, so they all
+  ~ render the same size.
+  -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?attr/colorControlNormal">
+    <group
+        android:scaleX="1.01656"
+        android:scaleY="1.01656"
+        android:translateX="1.63379"
+        android:translateY="-4.43069">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M15.5453 6.3259H19.5356L12.6912 15.6365L19.8681 26H15.8501L9.67079 17.1605H6.70582V26H3.18665V9.62339H0.52649L2.29993 6.3259H6.70582V14.1124H9.67079L15.5453 6.3259Z" />
+    </group>
+</vector>

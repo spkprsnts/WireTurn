@@ -8,6 +8,9 @@ data class OlcrtcConfig(
     @SerializedName("transport") val transport: String = "datachannel",
     @SerializedName("id") val id: String = "",
     @SerializedName("key") val key: String = "",
+    // auth.token: the provider's own account token - optional for WB Stream (a guest without it),
+    // required for MAX (a calls session key or token). Never part of the olcrtc:// link.
+    @SerializedName("token") val token: String = "",
     // Resolves the signaling provider's domain before the tunnel is even up. Blank means "fall
     // back to the global DNS server" (ConnectionSettingsScreen/ClientConfig.dns) - unlike WebDAV,
     // olcRTC's binary hard-fails startup on a truly empty dns, so that global setting always has
@@ -31,12 +34,7 @@ data class OlcrtcConfig(
     @SerializedName("restart_on_connection_errors") val restartOnConnectionErrors: Boolean = true
 ) {
     val providerDisplayName: String
-        get() = when (provider) {
-            "wbstream" -> "WB Stream"
-            "telemost" -> "Telemost"
-            "jitsi" -> "Jitsi"
-            else -> provider
-        }
+        get() = PROVIDERS[provider] ?: provider
 
     val transportDisplayName: String
         get() = getTransportDisplayName(transport)
@@ -47,6 +45,7 @@ data class OlcrtcConfig(
             transport = (transport as Any?)?.toString()?.take(100) ?: "datachannel",
             id = (id as Any?)?.toString()?.take(200) ?: "",
             key = (key as Any?)?.toString()?.take(1000) ?: "",
+            token = (token as Any?)?.toString()?.trim()?.take(4000) ?: "",
             dns = (dns as Any?)?.toString()?.take(200) ?: "",
             mimo = (mimo as Any?)?.toString()?.take(500) ?: "",
             videoW = if (videoW <= 0) 1080 else videoW,
@@ -56,6 +55,7 @@ data class OlcrtcConfig(
 
     fun isValid(): Boolean {
         if (id.isBlank() || key.isBlank()) return false
+        if (provider in TOKEN_REQUIRED && token.isBlank()) return false
         if (transport == "videochannel") {
             if (videoW !in VIDEO_MIN_DIMENSION..VIDEO_MAX_DIMENSION) return false
             if (videoH !in VIDEO_MIN_DIMENSION..VIDEO_MAX_DIMENSION) return false
@@ -116,6 +116,23 @@ data class OlcrtcConfig(
     }
 
     companion object {
+        // The carriers olcrtc (ghostlane-project's fork, docs/providers.md) joins, by name.
+        val PROVIDERS = linkedMapOf(
+            "wbstream" to "WB Stream",
+            "telemost" to "Telemost",
+            "jitsi" to "Jitsi",
+            "salutejazz" to "SaluteJazz",
+            "vkcalls" to "VK Calls",
+            "mtslink" to "MTS Link",
+            "dion" to "DION",
+            "ktalk" to "Kontur Talk",
+            "max" to "MAX"
+        )
+
+        /** Carriers that take an auth.token: optional for one, required for the other. */
+        val TOKEN_OPTIONAL = setOf("wbstream")
+        val TOKEN_REQUIRED = setOf("max")
+
         // Значения, которые понимает визуальный кодек olcrtc; всё остальное отклоняется при старте.
         val VIDEO_QR_RECOVERY_LEVELS = listOf("low", "medium", "high", "highest")
         const val VIDEO_MIN_DIMENSION = 16
