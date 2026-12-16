@@ -4,7 +4,7 @@ import android.net.Uri
 import com.google.gson.annotations.SerializedName
 
 data class OlcrtcConfig(
-    @SerializedName("provider", alternate = ["carrier"]) val provider: String = "wbstream",
+    @SerializedName("provider", alternate = ["carrier"]) val provider: String = DEFAULT_PROVIDER,
     @SerializedName("transport") val transport: String = "datachannel",
     @SerializedName("id") val id: String = "",
     @SerializedName("key") val key: String = "",
@@ -41,7 +41,7 @@ data class OlcrtcConfig(
 
     fun sanitize(): OlcrtcConfig {
         return copy(
-            provider = (provider as Any?)?.toString()?.take(100) ?: "wbstream",
+            provider = (provider as Any?)?.toString()?.take(100) ?: DEFAULT_PROVIDER,
             transport = (transport as Any?)?.toString()?.take(100) ?: "datachannel",
             id = (id as Any?)?.toString()?.take(200) ?: "",
             key = (key as Any?)?.toString()?.take(1000) ?: "",
@@ -116,6 +116,12 @@ data class OlcrtcConfig(
     }
 
     companion object {
+        // A new profile's carrier: Jitsi joins as a guest with no account and carries every
+        // transport. WB Stream, the old default, has refused every join since 2026-10 (the
+        // fork's docs/gate.md); a subscription entry naming no carrier still means it, see
+        // SubscriptionParser.
+        const val DEFAULT_PROVIDER = "jitsi"
+
         // The carriers olcrtc (ghostlane-project's fork, docs/providers.md) joins, by name.
         val PROVIDERS = linkedMapOf(
             "wbstream" to "WB Stream",
