@@ -220,6 +220,17 @@ object OlcrtcKernel : Kernel {
             return true
         }
 
+        // Telemost's relay throttles the published tracks to nearly nothing (ghostlane-project
+        // /olcrtc#58): the tunnel comes up and the control stream lives, but the data lane goes
+        // dark for 20s+ at a time - "Connected" with no traffic, which no restart fixes. A slow
+        // but working carrier (Jitsi VP8 on a phone) stays under ~8s, so two long darks it is.
+        if (olcrtcConfig.provider == "telemost" && isLongDark(lower) &&
+            ++state.olcrtcLongDarks >= LONG_DARKS_TO_FAIL
+        ) {
+            failRun(ctx.getString(R.string.error_platform_no_data), state, ctx)
+            return true
+        }
+
         if (stopOnVkAnonymousBlocked(line, lower, state, ctx, R.string.error_vk_anon_blocked)) return true
         providerFailure(lower, olcrtcConfig)?.let {
             failRun(ctx.getString(it), state, ctx)
@@ -296,6 +307,16 @@ object OlcrtcKernel : Kernel {
         else -> null
     }
 
+    /** "vp8channel: data: the peer answers again after 26.565s dark" - at least LONG_DARK_SECONDS. */
+    internal fun isLongDark(lower: String): Boolean {
+        if (!lower.contains("the peer answers again after")) return false
+        val seconds = DARK_SECONDS.find(lower)?.groupValues?.get(1)?.toDoubleOrNull() ?: return false
+        return seconds >= LONG_DARK_SECONDS
+    }
+
+    private const val LONG_DARK_SECONDS = 15.0
+    private const val LONG_DARKS_TO_FAIL = 2
+    private val DARK_SECONDS = Regex("""answers again after ([\d.]+)s dark""")
     private val MAX_SESSION_ERROR = Regex("""maxcalls: [\w.]+: api error (102|103|401) """)
     private val WB_UNAUTHORIZED = Regex("""(join room|get token) failed: status 401""")
 }

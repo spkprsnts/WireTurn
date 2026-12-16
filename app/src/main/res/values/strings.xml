@@ -709,6 +709,7 @@
     <string name="error_critical_format">* CRITICAL ERROR: %1$s</string>
     <string name="error_connecting">Connection error</string>
     <string name="error_platform_unavailable">Platform unavailable</string>
+    <string name="error_platform_no_data">The platform passes no data</string>
     <string name="error_kernel_or_settings">Problem with core or settings</string>
     <string name="error_webdav_backend_unreachable">WebDAV backend is unreachable</string>
     <string name="error_webdav_server_unavailable">WebDAV tunnel server is unavailable</string>

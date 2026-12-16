@@ -99,6 +99,20 @@ class OlcrtcKernelTest {
     }
 
     @Test
+    fun longDark_isAStallOf15sOrMore() {
+        // Lines from the 2026-12-16 phone run: Telemost's stalls, then a slow Jitsi VP8's.
+        assertTrue(OlcrtcKernel.isLongDark("vp8channel: data: the peer answers again after 26.565s dark"))
+        assertTrue(OlcrtcKernel.isLongDark("vp8channel: data: the peer answers again after 15s dark"))
+        assertFalse(OlcrtcKernel.isLongDark("vp8channel: data: the peer answers again after 7.982s dark"))
+        assertFalse(OlcrtcKernel.isLongDark("vp8channel: data: the peer answers again after 128ms dark"))
+        assertFalse(
+            OlcrtcKernel.isLongDark(
+                "vp8channel: data: nothing acknowledged for 30.0s, holding pushes back until the peer answers"
+            )
+        )
+    }
+
+    @Test
     fun genericLinkFailures_areLeftToTheWatchdog() {
         assertNull(failure("failed to connect link: dial tcp: i/o timeout"))
         assertNull(failure("maxcalls: vchat.joinConversationByLink: api error 300 (NOT_FOUND)"))
