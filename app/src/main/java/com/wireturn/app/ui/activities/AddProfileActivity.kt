@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -674,26 +675,21 @@ class AddProfileActivity : ComponentActivity() {
 }
 
 /** Where a server comes from: WT Panel, then each kernel author's own setup guide. */
-private data class ServerGuide(val name: Int, val description: Int, val url: Int?, val fixedUrl: String? = null)
+private data class ServerGuide(
+    @StringRes val name: Int,
+    @StringRes val description: Int,
+    @StringRes val url: Int
+)
 
 private val SERVER_GUIDES = listOf(
-    ServerGuide(R.string.guide_wt_panel, R.string.guide_wt_panel_desc, null, "https://github.com/spkprsnts/wt-panel"),
+    ServerGuide(R.string.guide_wt_panel, R.string.guide_wt_panel_desc, R.string.guide_url_wt_panel),
     ServerGuide(R.string.kernel_turnable, R.string.guide_server_setup, R.string.guide_url_turnable),
     ServerGuide(R.string.kernel_olcrtc, R.string.guide_quick_start, R.string.guide_url_olcrtc),
-    ServerGuide(
-        R.string.kernel_freeturn, R.string.guide_server_deploy, null,
-        "https://github.com/hackdiaz-dev/free-turn-proxy/blob/master/docs/deploy.md"
-    ),
-    ServerGuide(
-        R.string.kernel_qwdtt, R.string.guide_server_from_app, null,
-        "https://github.com/SpaceNeuroX/proxy-turn-vk-android"
-    ),
-    ServerGuide(R.string.kernel_csqtt, R.string.guide_server_from_app, null, "https://github.com/Afteroid/csqttr"),
+    ServerGuide(R.string.kernel_freeturn, R.string.guide_server_deploy, R.string.guide_url_freeturn),
+    ServerGuide(R.string.kernel_qwdtt, R.string.guide_server_from_app, R.string.guide_url_qwdtt),
+    ServerGuide(R.string.kernel_csqtt, R.string.guide_server_from_app, R.string.guide_url_csqtt),
     ServerGuide(R.string.kernel_openflux, R.string.guide_quick_start, R.string.guide_url_openflux),
-    ServerGuide(
-        R.string.kernel_webdav, R.string.guide_quick_start, null,
-        "https://github.com/spkprsnts/webdav-tunnel#quick-start"
-    )
+    ServerGuide(R.string.kernel_webdav, R.string.guide_quick_start, R.string.guide_url_webdav)
 )
 
 @Composable
@@ -702,7 +698,7 @@ private fun ServerGuides() {
     val uriHandler = LocalUriHandler.current
     SectionGroup(title = stringResource(R.string.server_guides_title)) {
         SERVER_GUIDES.forEachIndexed { i, guide ->
-            val url = guide.fixedUrl ?: stringResource(guide.url!!)
+            val url = stringResource(guide.url)
             SectionItem(
                 position = when (i) {
                     0 -> ItemPosition.Top

@@ -64,39 +64,38 @@ object WebdavKernel : Kernel {
 
     private fun buildWebdavYaml(cfg: ClientConfig): String {
         val o = (cfg.kernelConfig as KernelConfig.Webdav).config
-        fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"")
         return buildString {
             appendLine("mode: client")
-            appendLine("socks-listen: \"${esc(cfg.socksAddr.ifBlank { ClientConfig.DEFAULT_SOCKS_ADDR })}\"")
+            appendLine("socks-listen: ${yamlQuoted(cfg.socksAddr.ifBlank { ClientConfig.DEFAULT_SOCKS_ADDR })}")
             if (cfg.isSocksAuthEnabled) {
-                appendLine("socks-user: \"${esc(cfg.socksUser)}\"")
-                appendLine("socks-pass: \"${esc(cfg.socksPass)}\"")
+                appendLine("socks-user: ${yamlQuoted(cfg.socksUser)}")
+                appendLine("socks-pass: ${yamlQuoted(cfg.socksPass)}")
             }
             if (o.encrypt) appendLine("enc: true")
             appendLine("tls-fingerprint: \"${if (o.tlsChrome) "chrome" else "go"}\"")
-            if (o.userAgent.isNotBlank()) appendLine("user-agent: \"${esc(o.userAgent)}\"")
-            appendLine("timeout: \"${esc(o.timeout)}\"")
+            if (o.userAgent.isNotBlank()) appendLine("user-agent: ${yamlQuoted(o.userAgent)}")
+            appendLine("timeout: ${yamlQuoted(o.timeout)}")
             // Purely per-profile - unlike olcRTC's dns, this never falls back to the global
             // ConnectionSettingsScreen default (WebDAV's own binary tolerates a blank -dns fine).
-            if (o.dns.isNotBlank()) appendLine("dns: \"${esc(o.dns)}\"")
+            if (o.dns.isNotBlank()) appendLine("dns: ${yamlQuoted(o.dns)}")
 
             appendLine("backends:")
-            appendLine("  - url: \"${esc(o.webdav)}\"")
-            appendLine("    login: \"${esc(o.login)}\"")
-            appendLine("    password: \"${esc(o.password)}\"")
+            appendLine("  - url: ${yamlQuoted(o.webdav)}")
+            appendLine("    login: ${yamlQuoted(o.login)}")
+            appendLine("    password: ${yamlQuoted(o.password)}")
             for ((_, url, login, password) in o.backends) {
                 // BackendConfig (external/webdav-tunnel config.go) only has url/login/password -
                 // the label is purely a local display name, not sent to the tunnel binary.
-                appendLine("  - url: \"${esc(url)}\"")
-                appendLine("    login: \"${esc(login)}\"")
-                appendLine("    password: \"${esc(password)}\"")
+                appendLine("  - url: ${yamlQuoted(url)}")
+                appendLine("    login: ${yamlQuoted(login)}")
+                appendLine("    password: ${yamlQuoted(password)}")
             }
 
             appendLine("tuning:")
-            appendLine("  poll-min: \"${esc(o.pollMin)}\"")
-            appendLine("  poll-max: \"${esc(o.pollMax)}\"")
-            appendLine("  poll-idle: \"${esc(o.pollIdle)}\"")
-            appendLine("  coalesce: \"${esc(o.coalesce)}\"")
+            appendLine("  poll-min: ${yamlQuoted(o.pollMin)}")
+            appendLine("  poll-max: ${yamlQuoted(o.pollMax)}")
+            appendLine("  poll-idle: ${yamlQuoted(o.pollIdle)}")
+            appendLine("  coalesce: ${yamlQuoted(o.coalesce)}")
             appendLine("  chunk-size: ${o.chunkSize.toIntOrNull() ?: 131071}")
             appendLine("  puts: ${o.puts.toIntOrNull() ?: WebdavConfig.DEFAULT_PUTS}")
             appendLine("  read-min: ${o.readMin.toIntOrNull() ?: 3}")

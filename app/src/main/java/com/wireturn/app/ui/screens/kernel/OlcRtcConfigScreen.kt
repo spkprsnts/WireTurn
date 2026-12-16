@@ -399,18 +399,18 @@ fun OlcRtcConfigScreen(
                             Spacer(Modifier.height(LabelGroupDefaults.SupportingGap))
                             SupportingText(currentLabel)
                         }
-                        if (getCompatibility(
+                        if (OlcrtcConfig.compatibility(
                                 config.provider,
                                 config.transport
-                            ) != Compatibility.SUPPORTED
+                            ) != OlcrtcConfig.Compatibility.SUPPORTED
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.info_fill_24px),
                                 contentDescription = null,
-                                tint = if (getCompatibility(
+                                tint = if (OlcrtcConfig.compatibility(
                                         config.provider,
                                         config.transport
-                                    ) == Compatibility.UNSUPPORTED
+                                    ) == OlcrtcConfig.Compatibility.UNSUPPORTED
                                 )
                                     MaterialTheme.colorScheme.error
                                 else
@@ -763,41 +763,6 @@ fun OlcRtcConfigScreen(
     }
 }
 
-private enum class Compatibility {
-    SUPPORTED, UNSTABLE, UNSUPPORTED
-}
-
-private fun getCompatibility(provider: String, transport: String): Compatibility {
-    return when (provider) {
-        "telemost" -> when (transport) {
-            "vp8channel" -> Compatibility.SUPPORTED
-            "videochannel" -> Compatibility.UNSTABLE
-            else -> Compatibility.UNSUPPORTED
-        }
-
-        // WB guests can't publish data.
-        "wbstream" -> if (transport == "datachannel") Compatibility.UNSUPPORTED else Compatibility.SUPPORTED
-
-        "jitsi" -> when (transport) {
-            "datachannel" -> Compatibility.SUPPORTED
-            else -> Compatibility.UNSTABLE
-        }
-
-        // What each carries, per the fork's docs/gate.md "Pairs".
-        "vkcalls" -> when (transport) {
-            "vp8channel", "videochannel" -> Compatibility.SUPPORTED
-            else -> Compatibility.UNSUPPORTED
-        }
-
-        "mtslink", "dion" ->
-            if (transport == "vp8channel") Compatibility.SUPPORTED else Compatibility.UNSUPPORTED
-
-        "ktalk", "max", "salutejazz" -> if (transport == "datachannel") Compatibility.SUPPORTED else Compatibility.UNSUPPORTED
-
-        else -> Compatibility.SUPPORTED
-    }
-}
-
 private fun getProviderIcon(provider: String): Int =
     OlcrtcKernel.providerIconRes(provider) ?: R.drawable.call_quality_24px
 
@@ -877,14 +842,14 @@ fun OlcrtcTransportDialog(
                 text = OlcrtcConfig.getTransportDisplayName(value),
                 modifier = Modifier.weight(1f)
             )
-            if (getCompatibility(currentProvider, value) != Compatibility.SUPPORTED) {
+            if (OlcrtcConfig.compatibility(currentProvider, value) != OlcrtcConfig.Compatibility.SUPPORTED) {
                 Icon(
                     painter = painterResource(R.drawable.info_fill_24px),
                     contentDescription = null,
-                    tint = if (getCompatibility(
+                    tint = if (OlcrtcConfig.compatibility(
                             currentProvider,
                             value
-                        ) == Compatibility.UNSUPPORTED
+                        ) == OlcrtcConfig.Compatibility.UNSUPPORTED
                     )
                         MaterialTheme.colorScheme.error
                     else

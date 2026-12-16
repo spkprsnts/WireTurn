@@ -38,9 +38,9 @@ sealed class CoreStatus {
     data object Connecting : CoreStatus()
     data object Connected : CoreStatus()
     data object Suppressed : CoreStatus()
-    /** [byUser]: the tunnel is being turned off, not stopped to come straight back (a profile
-     *  or network switch, a planned restart). */
-    data class Stopping(val byUser: Boolean = false) : CoreStatus()
+    /** [turningOff]: the tunnel is being turned off, not stopped to come straight back (a
+     *  profile or network switch, a planned restart). */
+    data class Stopping(val turningOff: Boolean = false) : CoreStatus()
     data object WaitingForNetwork : CoreStatus()
     data class CaptchaRequired(val session: CaptchaSession) : CoreStatus()
     data class Error(val message: String) : CoreStatus()
@@ -124,8 +124,11 @@ object CoreServiceState {
             .stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
 
     fun setStatus(newStatus: CoreStatus) {
+        // A watchdog attempt ends with any final status - turning off mid-backoff included, or
+        // the button would read "Restarting" over Stopping until the service is gone.
         if (newStatus is CoreStatus.Idle || newStatus is CoreStatus.Error ||
-            newStatus is CoreStatus.Connected || newStatus is CoreStatus.Suppressed
+            newStatus is CoreStatus.Connected || newStatus is CoreStatus.Suppressed ||
+            (newStatus is CoreStatus.Stopping && newStatus.turningOff)
         ) {
             _restartAttempt.value = null
         }

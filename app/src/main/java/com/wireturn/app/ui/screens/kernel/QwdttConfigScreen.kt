@@ -362,36 +362,22 @@ fun QwdttConfigScreen(
                         )
                     )
                 }
-                SectionItem {
-                    // The button group's items aren't composable: their labels, read here.
-                    val labels = mapOf(
-                        VkMode.TEAMS to stringResource(R.string.qwdtt_vk_mode_teams),
-                        VkMode.ANONYMOUS to stringResource(R.string.qwdtt_vk_mode_anonymous),
-                        VkMode.ACCOUNT to stringResource(R.string.csqtt_vk_mode_account)
-                    )
-                    LabeledButtonGroup(
-                        label = stringResource(R.string.qwdtt_vk_mode_label),
-                        supportingText = stringResource(
-                            when (config.vkMode()) {
-                                VkMode.TEAMS -> R.string.qwdtt_vk_mode_teams_desc
-                                VkMode.ANONYMOUS -> R.string.qwdtt_vk_mode_anonymous_desc
-                                VkMode.ACCOUNT -> R.string.qwdtt_vk_mode_account_desc
-                            }
-                        ),
-                        isModified = isEditMode && config.vkMode() != initialConfig.vkMode()
-                    ) {
-                        val options = VkMode.entries
-                        options.forEachIndexed { index, mode ->
-                            selectableButtonItem(
-                                selected = config.vkMode() == mode,
-                                onSelect = { config = config.withVkMode(mode) },
-                                label = labels.getValue(mode),
-                                index = index,
-                                count = options.size
-                            )
-                        }
-                    }
-                }
+                VkModeItem(
+                    label = R.string.qwdtt_vk_mode_label,
+                    mode = config.vkMode(),
+                    isModified = isEditMode && config.vkMode() != initialConfig.vkMode(),
+                    optionLabels = mapOf(
+                        VkMode.TEAMS to R.string.qwdtt_vk_mode_teams,
+                        VkMode.ANONYMOUS to R.string.qwdtt_vk_mode_anonymous,
+                        VkMode.ACCOUNT to R.string.csqtt_vk_mode_account
+                    ),
+                    descriptions = mapOf(
+                        VkMode.TEAMS to R.string.qwdtt_vk_mode_teams_desc,
+                        VkMode.ANONYMOUS to R.string.qwdtt_vk_mode_anonymous_desc,
+                        VkMode.ACCOUNT to R.string.qwdtt_vk_mode_account_desc
+                    ),
+                    onSelect = { config = config.withVkMode(it) }
+                )
                 // VK Teams starts calls of its own: no call IDs. A credentials service gives them,
                 // these are its profile's calls for when it can't be reached.
                 if (config.vkMode() != VkMode.TEAMS) SectionItem {

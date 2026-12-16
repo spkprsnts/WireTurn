@@ -1282,6 +1282,11 @@
     <string name="guide_url_turnable">https://github.com/TheAirBlow/Turnable/blob/main/docs/server/SETUP.md</string>
     <string name="guide_url_olcrtc">https://github.com/ghostlane-project/olcrtc/blob/proofkit/docs/fast.md</string>
     <string name="guide_url_openflux">https://github.com/OpenFluxTeam/OpenFlux/blob/main/README.md#quickstart</string>
+    <string name="guide_url_wt_panel" translatable="false">https://github.com/spkprsnts/wt-panel</string>
+    <string name="guide_url_freeturn" translatable="false">https://github.com/hackdiaz-dev/free-turn-proxy/blob/master/docs/deploy.md</string>
+    <string name="guide_url_qwdtt" translatable="false">https://github.com/SpaceNeuroX/proxy-turn-vk-android</string>
+    <string name="guide_url_csqtt" translatable="false">https://github.com/Afteroid/csqttr</string>
+    <string name="guide_url_webdav" translatable="false">https://github.com/spkprsnts/webdav-tunnel#quick-start</string>
     <string name="vpn_settings_title">VPN Settings</string>
     <string name="vpn_settings_desc">MTU, IPv6, ICMP and app routing</string>
     <string name="vpn_settings_mtu_label">MTU</string>

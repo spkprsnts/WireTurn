@@ -115,6 +115,8 @@ data class OlcrtcConfig(
         return sb.toString()
     }
 
+    enum class Compatibility { SUPPORTED, UNSTABLE, UNSUPPORTED }
+
     companion object {
         // A new profile's carrier: Jitsi joins as a guest with no account and carries every
         // transport. WB Stream, the old default, has refused every join since 2026-10 (the
@@ -134,6 +136,33 @@ data class OlcrtcConfig(
             "ktalk" to "Kontur Talk",
             "max" to "MAX"
         )
+
+        /** How well [provider] carries [transport], per the fork's docs/gate.md "Pairs". */
+        fun compatibility(provider: String, transport: String): Compatibility = when (provider) {
+            "telemost" -> when (transport) {
+                "vp8channel" -> Compatibility.SUPPORTED
+                "videochannel" -> Compatibility.UNSTABLE
+                else -> Compatibility.UNSUPPORTED
+            }
+
+            // WB guests can't publish data.
+            "wbstream" -> if (transport == "datachannel") Compatibility.UNSUPPORTED else Compatibility.SUPPORTED
+
+            "jitsi" -> if (transport == "datachannel") Compatibility.SUPPORTED else Compatibility.UNSTABLE
+
+            "vkcalls" -> when (transport) {
+                "vp8channel", "videochannel" -> Compatibility.SUPPORTED
+                else -> Compatibility.UNSUPPORTED
+            }
+
+            "mtslink", "dion" ->
+                if (transport == "vp8channel") Compatibility.SUPPORTED else Compatibility.UNSUPPORTED
+
+            "ktalk", "max", "salutejazz" ->
+                if (transport == "datachannel") Compatibility.SUPPORTED else Compatibility.UNSUPPORTED
+
+            else -> Compatibility.SUPPORTED
+        }
 
         /** Carriers that take an auth.token: optional for one, required for the other. */
         val TOKEN_OPTIONAL = setOf("wbstream")

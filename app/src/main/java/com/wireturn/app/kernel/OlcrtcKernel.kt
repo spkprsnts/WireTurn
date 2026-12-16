@@ -97,28 +97,24 @@ object OlcrtcKernel : Kernel {
             appendLine("debug: true")
             appendLine("mode: cnc")
             appendLine("auth:")
-            appendLine("  provider: ${o.provider}")
+            appendLine("  provider: ${yamlQuoted(o.provider)}")
             if (o.token.isNotBlank()) appendLine("  token: ${yamlQuoted(o.token)}")
             appendLine("room:")
-            appendLine("  id: \"${o.id}\"")
+            appendLine("  id: ${yamlQuoted(o.id)}")
             appendLine("crypto:")
-            appendLine("  key: \"${o.key}\"")
+            appendLine("  key: ${yamlQuoted(o.key)}")
             appendLine("net:")
-            appendLine("  transport: ${o.transport}")
+            appendLine("  transport: ${yamlQuoted(o.transport)}")
             // Per-profile dns first, then the global ConnectionSettingsScreen default, then the
             // hardcoded fallback - unlike WebDAV's -dns, olcRTC hard-fails startup ("dns server
             // required") if this ends up empty, so this chain must never bottom out blank.
-            appendLine(
-                "  dns: \"${
-                    o.dns.ifBlank { cfg.dns }.ifBlank { ClientConfig.DEFAULT_DNS }
-                }\""
-            )
+            appendLine("  dns: ${yamlQuoted(o.dns.ifBlank { cfg.dns }.ifBlank { ClientConfig.DEFAULT_DNS })}")
             appendLine("socks:")
-            appendLine("  host: \"${cfg.socksAddr.substringBefore(':').ifBlank { "127.0.0.1" }}\"")
+            appendLine("  host: ${yamlQuoted(cfg.socksAddr.substringBefore(':').ifBlank { "127.0.0.1" })}")
             appendLine("  port: ${cfg.socksAddr.substringAfter(':', "9001").ifBlank { "9001" }}")
             if (cfg.isSocksAuthEnabled) {
-                appendLine("  user: \"${cfg.socksUser}\"")
-                appendLine("  pass: \"${cfg.socksPass}\"")
+                appendLine("  user: ${yamlQuoted(cfg.socksUser)}")
+                appendLine("  pass: ${yamlQuoted(cfg.socksPass)}")
             }
             when (o.transport) {
                 "vp8channel" -> {
@@ -137,12 +133,12 @@ object OlcrtcKernel : Kernel {
 
                 "videochannel" -> {
                     appendLine("video:")
-                    appendLine("  codec: ${o.videoCodec}")
+                    appendLine("  codec: ${yamlQuoted(o.videoCodec)}")
                     appendLine("  width: ${o.videoW}")
                     appendLine("  height: ${o.videoH}")
                     appendLine("  fps: ${o.videoFps}")
                     if (o.videoCodec == "qrcode") {
-                        appendLine("  qr_recovery: ${o.videoQrRecovery}")
+                        appendLine("  qr_recovery: ${yamlQuoted(o.videoQrRecovery)}")
                         appendLine("  qr_size: ${o.videoQrSize}")
                     } else if (o.videoCodec == "tile") {
                         appendLine("  tile_module: ${o.videoTileModule}")
@@ -152,9 +148,6 @@ object OlcrtcKernel : Kernel {
             }
         }
     }
-
-    private fun yamlQuoted(value: String): String =
-        "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
     // olcrtc's own Debugf lines carry no level prefix, so they can't be told apart from Info ones
     // (pion's "[scope] DEBUG:" lines can, see LogLevels). The one worth catching is the periodic
@@ -179,15 +172,6 @@ object OlcrtcKernel : Kernel {
         cfg: ClientConfig
     ): Boolean {
         val olcrtcConfig = (cfg.kernelConfig as? KernelConfig.Olcrtc)?.config ?: OlcrtcConfig()
-
-        if (lower.contains("join room failed: status 404") || lower.contains("guests cannot create rooms")) {
-            if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
-                CoreServiceState.setStatus(CoreStatus.Error(ctx.getString(R.string.error_room_not_found)))
-                ctx.updateNotification(ctx.getString(R.string.error_connecting))
-            }
-            state.startupFailed = true
-            return true
-        }
 
         if (lower.contains("socks5 server listening on")) {
             if (CoreServiceState.status.value !is CoreStatus.Suppressed) {
@@ -276,31 +260,54 @@ object OlcrtcKernel : Kernel {
      * "failed to create/connect link: auth provider rejected the request: ...") - or null.
      */
     internal fun providerFailure(lower: String, config: OlcrtcConfig): Int? = when {
-        "dion: room gone" in lower || "mtslink: the service has no such room" in lower ||
-            "mtslink: the event has no session" in lower || "ktalk: space unknown" in lower ->
+        "join room failed: status 404" in lower || "guests cannot create rooms" in lower ->
             R.string.error_room_not_found
 
-        "invalid room url" in lower || "invalid room link" in lower ||
-            "mtslink: room must be" in lower || "vkcalls: room url" in lower ||
-            "maxcalls: a join link" in lower -> R.string.error_olcrtc_room_link
+        "invalid room url" in lower || "invalid room link" in lower -> R.string.error_olcrtc_room_link
 
-        "ktalk: guests refused" in lower || "mtslink: the service did not accept the guest" in lower ->
-            R.string.error_olcrtc_guests_refused
+        // The rest name one carrier each, so only the running one's are looked for.
+        else -> when (config.provider) {
+            "dion" -> if ("dion: room gone" in lower) R.string.error_room_not_found else null
 
-        "maxcalls: a calls session key or token" in lower -> R.string.error_olcrtc_token_required
+            "mtslink" -> when {
+                "mtslink: the service has no such room" in lower ||
+                    "mtslink: the event has no session" in lower -> R.string.error_room_not_found
 
-        // The token is the session (auth.anonymLogin), or an OK-API session error on the join:
-        // 102 expired, 103 invalid, 401 login.
-        "maxcalls: auth.anonymlogin: api error" in lower ||
-            MAX_SESSION_ERROR.containsMatchIn(lower) -> R.string.error_olcrtc_token_rejected
+                "mtslink: room must be" in lower -> R.string.error_olcrtc_room_link
+                "mtslink: the service did not accept the guest" in lower -> R.string.error_olcrtc_guests_refused
+                else -> null
+            }
 
-        // WB Stream with an account token: a 401 on it means the token, not the room.
-        config.token.isNotBlank() && WB_UNAUTHORIZED.containsMatchIn(lower) ->
-            R.string.error_olcrtc_token_rejected
+            "ktalk" -> when {
+                "ktalk: space unknown" in lower -> R.string.error_room_not_found
+                "ktalk: guests refused" in lower -> R.string.error_olcrtc_guests_refused
+                else -> null
+            }
 
-        "vkcalls:" in lower && "api error 14 " in lower -> R.string.error_vk_captcha
+            "max" -> when {
+                "maxcalls: a join link" in lower -> R.string.error_olcrtc_room_link
+                "maxcalls: a calls session key or token" in lower -> R.string.error_olcrtc_token_required
+                // The token is the session (auth.anonymLogin), or an OK-API session error on the
+                // join: 102 expired, 103 invalid, 401 login.
+                "maxcalls: auth.anonymlogin: api error" in lower ||
+                    MAX_SESSION_ERROR.containsMatchIn(lower) -> R.string.error_olcrtc_token_rejected
 
-        else -> null
+                else -> null
+            }
+
+            "vkcalls" -> when {
+                "vkcalls: room url" in lower -> R.string.error_olcrtc_room_link
+                "vkcalls:" in lower && "api error 14 " in lower -> R.string.error_vk_captcha
+                else -> null
+            }
+
+            // With an account token a 401 means the token, not the room.
+            "wbstream" -> if (config.token.isNotBlank() && WB_UNAUTHORIZED.containsMatchIn(lower)) {
+                R.string.error_olcrtc_token_rejected
+            } else null
+
+            else -> null
+        }
     }
 
     /**
@@ -309,39 +316,65 @@ object OlcrtcKernel : Kernel {
      * "Connected" with no traffic, which no restart fixes. A slow but working carrier (Jitsi VP8 on
      * a phone, 2026-12-16) stays dark under ~8s. So: two long darks, or the control stream lost
      * (missed pongs, then a liveness reconnect) after one or during one - on the phone the second
-     * long dark is usually cut short that way.
+     * long dark is usually cut short that way. "After one" means within LONG_DARK_WINDOW_MS: a
+     * single stall long ago says nothing about a blip on a network switch now.
      */
     internal fun telemostPassesNoData(lower: String, state: BinaryOutputState, nowMs: Long): Boolean {
+        val recentLongDark = state.olcrtcLongDarkAt?.let { nowMs - it <= LONG_DARK_WINDOW_MS } == true
+        fun controlLostInTheDark(): Boolean =
+            recentLongDark || nowMs - (state.olcrtcDarkSince ?: nowMs) >= LONG_DARK_SECONDS * 1000
+
         when {
-            lower.contains("data: nothing acknowledged for") -> {
-                // Logged 3s into the dark.
-                if (state.olcrtcDarkSince == 0L) state.olcrtcDarkSince = nowMs - DARK_LOGGED_AFTER_MS
+            // Logged 3s into the dark.
+            "data: nothing acknowledged for" in lower ->
+                if (state.olcrtcDarkSince == null) state.olcrtcDarkSince = nowMs - DARK_LOGGED_AFTER_MS
+
+            "the peer answers again after" in lower -> {
+                state.olcrtcDarkSince = null
+                if (isLongDark(lower)) {
+                    if (recentLongDark) return true
+                    state.olcrtcLongDarkAt = nowMs
+                }
             }
 
-            lower.contains("the peer answers again after") -> {
-                state.olcrtcDarkSince = 0L
-                if (isLongDark(lower) && ++state.olcrtcLongDarks >= LONG_DARKS_TO_FAIL) return true
+            "control unhealthy" in lower -> return controlLostInTheDark()
+
+            // A rebuilt session brings a lane of its own: a dark still open doesn't carry over.
+            "client reconnect reason=" in lower -> {
+                if ("reason=liveness" in lower && controlLostInTheDark()) return true
+                state.olcrtcDarkSince = null
             }
 
-            lower.contains("control unhealthy") || lower.contains("client reconnect reason=liveness") -> {
-                val openDarkMs = if (state.olcrtcDarkSince == 0L) 0L else nowMs - state.olcrtcDarkSince
-                return state.olcrtcLongDarks > 0 || openDarkMs >= LONG_DARK_SECONDS * 1000
-            }
+            " reopened (device=" in lower -> state.olcrtcDarkSince = null
         }
         return false
     }
 
     /** "vp8channel: data: the peer answers again after 26.565s dark" - at least LONG_DARK_SECONDS. */
-    internal fun isLongDark(lower: String): Boolean {
-        if (!lower.contains("the peer answers again after")) return false
-        val seconds = DARK_SECONDS.find(lower)?.groupValues?.get(1)?.toDoubleOrNull() ?: return false
-        return seconds >= LONG_DARK_SECONDS
+    internal fun isLongDark(lower: String): Boolean = (darkSeconds(lower) ?: 0.0) >= LONG_DARK_SECONDS
+
+    /** The dark's length: a Go duration ("512ms", "26.565s", "1m12.4s", "1h0m3s"), in seconds. */
+    private fun darkSeconds(lower: String): Double? {
+        val duration = DARK_FOR.find(lower)?.groupValues?.get(1) ?: return null
+        val parts = GO_DURATION_PART.findAll(duration).toList()
+        if (parts.isEmpty()) return null
+        return parts.sumOf { part ->
+            val value = part.groupValues[1].toDouble()
+            when (part.groupValues[2]) {
+                "h" -> value * 3600
+                "m" -> value * 60
+                "s" -> value
+                "ms" -> value / 1_000
+                else -> 0.0 // µs, ns
+            }
+        }
     }
 
     private const val LONG_DARK_SECONDS = 15.0
-    private const val LONG_DARKS_TO_FAIL = 2
+    private const val LONG_DARK_WINDOW_MS = 3 * 60_000L
     private const val DARK_LOGGED_AFTER_MS = 3_000L
-    private val DARK_SECONDS = Regex("""answers again after ([\d.]+)s dark""")
+    private val DARK_FOR = Regex("""answers again after (\S+) dark""")
+    private val GO_DURATION_PART = Regex("""(\d+(?:\.\d+)?)(h|ms|µs|us|ns|m|s)""")
     private val MAX_SESSION_ERROR = Regex("""maxcalls: [\w.]+: api error (102|103|401) """)
     private val WB_UNAUTHORIZED = Regex("""(join room|get token) failed: status 401""")
 }

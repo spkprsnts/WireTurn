@@ -8,6 +8,7 @@ import com.wireturn.app.data.AppPreferences
 import com.wireturn.app.data.VpnSettings
 import com.wireturn.app.data.XraySettings.Companion.DEFAULT_SOCKS_BIND_ADDRESS
 import com.wireturn.app.domain.LanRoutes
+import com.wireturn.app.kernel.yamlQuoted
 import com.wireturn.app.viewmodel.VpnState
 import com.wireturn.app.viewmodel.XrayState
 import kotlinx.coroutines.CoroutineScope
@@ -231,13 +232,6 @@ misc:
   log-level: warn
 """.trimIndent()
     }
-
-    // A YAML single-quoted scalar: the only escape there is a doubled quote. A SOCKS5 login or
-    // password with a ' in it otherwise ended the string early - hev then failed on its config,
-    // and the VPN went into its error-and-retry loop with nothing ever saying why.
-    // Line breaks can't be expressed in this form, so they're dropped.
-    private fun yamlQuoted(value: String): String =
-        "'" + value.replace("\r", "").replace("\n", "").replace("'", "''") + "'"
 
     private fun goForeground() {
         try {

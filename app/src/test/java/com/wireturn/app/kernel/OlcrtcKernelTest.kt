@@ -31,11 +31,13 @@ class OlcrtcKernelTest {
     private fun failure(line: String, c: OlcrtcConfig = base) =
         OlcrtcKernel.providerFailure(line.lowercase(), c)
 
+    private fun failure(line: String, provider: String) = failure(line, base.copy(provider = provider))
+
     @Test
     fun token_goesToAuthQuotedAndOnlyWhenSet() {
         assertFalse(yaml(base).contains("token:"))
         val y = yaml(base.copy(token = "a\"b\\c"))
-        assertTrue(y.contains("auth:\n  provider: wbstream\n  token: \"a\\\"b\\\\c\"\n"))
+        assertTrue(y.contains("auth:\n  provider: \"wbstream\"\n  token: \"a\\\"b\\\\c\"\n"))
     }
 
     @Test
@@ -67,28 +69,31 @@ class OlcrtcKernelTest {
     @Test
     fun providerErrors_mapToShortReasons() {
         val wrap = "failed to create link: auth provider rejected the request: "
-        assertEquals(R.string.error_room_not_found, failure(wrap + "dion: room gone"))
-        assertEquals(R.string.error_room_not_found, failure(wrap + "mtslink: the event has no session"))
-        assertEquals(R.string.error_room_not_found, failure(wrap + "ktalk: space unknown"))
+        assertEquals(R.string.error_room_not_found, failure(wrap + "dion: room gone", "dion"))
+        assertEquals(R.string.error_room_not_found, failure(wrap + "mtslink: the event has no session", "mtslink"))
+        assertEquals(R.string.error_room_not_found, failure(wrap + "ktalk: space unknown", "ktalk"))
         assertEquals(
             R.string.error_olcrtc_room_link,
-            failure(wrap + "vkcalls: room url must be https://vk.ru/call/join/<id>")
+            failure(wrap + "vkcalls: room url must be https://vk.ru/call/join/<id>", "vkcalls")
         )
         assertEquals(R.string.error_olcrtc_room_link, failure(wrap + "jitsi: invalid room URL (x)"))
-        assertEquals(R.string.error_olcrtc_guests_refused, failure(wrap + "ktalk: guests refused"))
+        assertEquals(R.string.error_olcrtc_guests_refused, failure(wrap + "ktalk: guests refused", "ktalk"))
         assertEquals(
             R.string.error_olcrtc_token_required,
-            failure(wrap + "maxcalls: a calls session key or token (auth.token) is required")
+            failure(wrap + "maxcalls: a calls session key or token (auth.token) is required", "max")
         )
         assertEquals(
             R.string.error_olcrtc_token_rejected,
-            failure(wrap + "maxcalls: auth.anonymLogin: api error 401 (AUTH_LOGIN)")
+            failure(wrap + "maxcalls: auth.anonymLogin: api error 401 (AUTH_LOGIN)", "max")
         )
         assertEquals(
             R.string.error_olcrtc_token_rejected,
-            failure(wrap + "maxcalls: vchat.joinConversationByLink: api error 102 (SESSION_EXPIRED)")
+            failure(wrap + "maxcalls: vchat.joinConversationByLink: api error 102 (SESSION_EXPIRED)", "max")
         )
-        assertEquals(R.string.error_vk_captcha, failure(wrap + "vkcalls: login: api error 14 (Captcha needed)"))
+        assertEquals(R.string.error_vk_captcha, failure(wrap + "vkcalls: login: api error 14 (Captcha needed)", "vkcalls"))
+        assertEquals(R.string.error_room_not_found, failure("failed to connect link: join room failed: status 404"))
+        // Another carrier's marker is not looked for.
+        assertNull(failure(wrap + "ktalk: guests refused", "jitsi"))
     }
 
     @Test
@@ -105,6 +110,9 @@ class OlcrtcKernelTest {
         assertTrue(OlcrtcKernel.isLongDark("vp8channel: data: the peer answers again after 15s dark"))
         assertFalse(OlcrtcKernel.isLongDark("vp8channel: data: the peer answers again after 7.982s dark"))
         assertFalse(OlcrtcKernel.isLongDark("vp8channel: data: the peer answers again after 128ms dark"))
+        // Go writes a minute and over with its minutes.
+        assertTrue(OlcrtcKernel.isLongDark("vp8channel: data: the peer answers again after 1m12.4s dark"))
+        assertTrue(OlcrtcKernel.isLongDark("vp8channel: data: the peer answers again after 1h0m3s dark"))
         assertFalse(
             OlcrtcKernel.isLongDark(
                 "vp8channel: data: nothing acknowledged for 30.0s, holding pushes back until the peer answers"
@@ -153,6 +161,38 @@ class OlcrtcKernelTest {
                 80.0 to "client reconnect reason=liveness - tearing down smux session"
             )
         )
+    }
+
+    @Test
+    fun telemost_aLongDarkLongAgo_isForgotten() {
+        // One stall, then minutes of traffic: a later blip or a second stall is not the relay.
+        assertNull(
+            telemostVerdict(
+                4.0 to ack, 30.0 to back("26.565s"),
+                400.0 to "control unhealthy role=client session=x missed=4",
+                800.0 to ack, 830.0 to back("27s")
+            )
+        )
+    }
+
+    @Test
+    fun telemost_aDarkOpenWhenTheSessionIsRebuilt_isNotCarriedOver() {
+        // Dark, then a carrier reconnect and a new session that never logs "answers again".
+        assertNull(
+            telemostVerdict(
+                3.5 to ack,
+                10.0 to "client reconnect reason=carrier - tearing down smux session",
+                12.0 to "session 2 reopened (device=x)",
+                3600.0 to "control unhealthy role=client session=x missed=4"
+            )
+        )
+    }
+
+    @Test
+    fun yaml_keepsLineBreaksAndControlCharacters() {
+        assertEquals("\"a\\\\b\\\"c\\nd\\r\\te\\x01\"", yamlQuoted("a\\b\"c\nd\r\te\u0001"))
+        // A carrier from a subscription can't add keys of its own.
+        assertTrue(yaml(base.copy(provider = "jitsi\ndebug: false")).contains("  provider: \"jitsi\\ndebug: false\"\n"))
     }
 
     @Test

@@ -161,10 +161,10 @@ class BinaryOutputState {
 
     // olcrtc: the local SOCKS5 listener is up, i.e. the first session came up - see OlcrtcKernel.
     var olcrtcSocksReady = false
-    // olcrtc's data lane gone dark: how many times for long, and since when it is now (elapsed
-    // ms, 0 when it answers) - see OlcrtcKernel.telemostPassesNoData.
-    var olcrtcLongDarks = 0
-    var olcrtcDarkSince = 0L
+    // olcrtc's data lane gone dark: when the last long dark ended, and since when it is dark now
+    // (elapsed ms, null when it answers) - see OlcrtcKernel.telemostPassesNoData.
+    var olcrtcLongDarkAt: Long? = null
+    var olcrtcDarkSince: Long? = null
 
     // qWDTT "-mode rawtun": its "RAW Конфиг" box, gathered line by line - see QwdttKernel.
     var rawConfigOpen = false
@@ -310,6 +310,24 @@ fun stopOnVkAnonymousBlocked(
     if (CoreServiceState.status.value is CoreStatus.Connected) return false
     failRun(ctx.getString(messageRes), state, ctx)
     return true
+}
+
+/**
+ * A double-quoted YAML scalar for the config files the kernels and hev read: the value comes back
+ * exactly as given. Raw, a line break would fold into a space and a control character would break
+ * the file, so those go in as escapes.
+ */
+fun yamlQuoted(value: String): String = buildString(value.length + 2) {
+    append('"')
+    for (c in value) when (c) {
+        '\\' -> append("\\\\")
+        '"' -> append("\\\"")
+        '\n' -> append("\\n")
+        '\r' -> append("\\r")
+        '\t' -> append("\\t")
+        else -> if (c < ' ' || c == '\u007f') append("\\x%02x".format(c.code)) else append(c)
+    }
+    append('"')
 }
 
 /** A run that can't get anywhere until the user does something - a restart wouldn't help. */

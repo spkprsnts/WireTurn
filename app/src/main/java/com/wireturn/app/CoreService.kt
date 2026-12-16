@@ -1375,10 +1375,7 @@ class CoreService : Service() {
         xraySupervisor.stop()
         vpnSupervisor.stop()
         NotificationHelper.cancelErrorNotification(this)
-        // Stopped mid-backoff, the watchdog's attempt is over too: left set, the button would
-        // read "Restarting" over Stopping until the service is gone.
-        CoreServiceState.setRestartAttempt(null)
-        CoreServiceState.setStatus(CoreStatus.Stopping(byUser = true))
+        CoreServiceState.setStatus(CoreStatus.Stopping(turningOff = true))
         NotificationHelper.updateNotification(this)
         serviceScope.launch {
             // Kill the process before cancelAndJoin(), not after: coreJob's runBinary() blocks on
