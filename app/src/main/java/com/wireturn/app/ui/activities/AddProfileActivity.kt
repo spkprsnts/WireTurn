@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -476,6 +479,7 @@ class AddProfileActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        ServerGuides()
                     }
                 }
 
@@ -662,6 +666,68 @@ class AddProfileActivity : ComponentActivity() {
                             }
                             detectedKernelConfig.value = null
                         }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Where a server comes from: WT Panel, then each kernel author's own setup guide. */
+private data class ServerGuide(val name: Int, val description: Int, val url: Int?, val fixedUrl: String? = null)
+
+private val SERVER_GUIDES = listOf(
+    ServerGuide(R.string.guide_wt_panel, R.string.guide_wt_panel_desc, null, "https://github.com/spkprsnts/wt-panel"),
+    ServerGuide(R.string.kernel_turnable, R.string.guide_server_setup, R.string.guide_url_turnable),
+    ServerGuide(R.string.kernel_olcrtc, R.string.guide_quick_start, R.string.guide_url_olcrtc),
+    ServerGuide(
+        R.string.kernel_freeturn, R.string.guide_server_deploy, null,
+        "https://github.com/hackdiaz-dev/free-turn-proxy/blob/master/docs/deploy.md"
+    ),
+    ServerGuide(
+        R.string.kernel_qwdtt, R.string.guide_server_from_app, null,
+        "https://github.com/SpaceNeuroX/proxy-turn-vk-android"
+    ),
+    ServerGuide(R.string.kernel_csqtt, R.string.guide_server_from_app, null, "https://github.com/Afteroid/csqttr"),
+    ServerGuide(R.string.kernel_openflux, R.string.guide_quick_start, R.string.guide_url_openflux),
+    ServerGuide(
+        R.string.kernel_webdav, R.string.guide_quick_start, null,
+        "https://github.com/spkprsnts/webdav-tunnel#quick-start"
+    )
+)
+
+@Composable
+private fun ServerGuides() {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    SectionGroup(title = stringResource(R.string.server_guides_title)) {
+        SERVER_GUIDES.forEachIndexed { i, guide ->
+            val url = guide.fixedUrl ?: stringResource(guide.url!!)
+            SectionItem(
+                position = when (i) {
+                    0 -> ItemPosition.Top
+                    SERVER_GUIDES.lastIndex -> ItemPosition.Bottom
+                    else -> ItemPosition.Middle
+                },
+                onClick = {
+                    HapticUtil.perform(context, HapticUtil.Pattern.CLICK)
+                    uriHandler.openUri(url)
+                }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LabelGroup(
+                        label = stringResource(guide.name),
+                        supportingText = stringResource(guide.description),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        painterResource(R.drawable.open_in_new_24px),
+                        contentDescription = stringResource(R.string.btn_open),
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
             }

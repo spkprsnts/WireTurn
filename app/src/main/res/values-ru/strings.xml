@@ -1198,7 +1198,16 @@
     <string name="profile_import_link">Вставить ссылку</string>
     <string name="profile_import_link_hint">Поддерживаются ссылки, JSON или текст конфига</string>
     <string name="profile_import_name_title">Название профиля</string>
-    <string name="guide_wt_panel">WT Panel — создание и управление серверами</string>
+    <string name="server_guides_title">Серверы</string>
+    <string name="guide_wt_panel">WT Panel</string>
+    <string name="guide_wt_panel_desc">Создание и управление серверами</string>
+    <string name="guide_server_setup">Гайд по настройке сервера</string>
+    <string name="guide_quick_start">Быстрый старт</string>
+    <string name="guide_server_deploy">Развёртывание сервера</string>
+    <string name="guide_server_from_app">Сервер ставится из его собственного приложения</string>
+    <string name="guide_url_turnable">https://github.com/TheAirBlow/Turnable/blob/main/docs/server/SETUP_RU.md</string>
+    <string name="guide_url_olcrtc">https://github.com/ghostlane-project/olcrtc/blob/proofkit/docs/fast.ru.md</string>
+    <string name="guide_url_openflux">https://github.com/OpenFluxTeam/OpenFlux/blob/main/docs/CONNECT.ru.md</string>
     <string name="vpn_settings_title">Настройки VPN</string>
     <string name="vpn_settings_desc">MTU, IPv6, ICMP и маршрутизация приложений</string>
     <string name="vpn_settings_mtu_label">MTU</string>

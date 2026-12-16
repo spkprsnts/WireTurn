@@ -76,6 +76,16 @@ WireTurn упаковывает трафик в стандартные прот�
 - **[Спецификация подписок и профилей](docs/subscriptions.md)**
 - **[Многокадровый QR для длинных конфигов](docs/qr-transfer.md)**
 
+### Серверная часть: гайды авторов ядер
+Сервер для каждого ядра настраивается по документации его авторов:
+- **Turnable** — [гайд по настройке сервера](https://github.com/TheAirBlow/Turnable/blob/main/docs/server/SETUP_RU.md)
+- **olcRTC** — [быстрый старт](https://github.com/ghostlane-project/olcrtc/blob/proofkit/docs/fast.ru.md) (форк ghostlane-project; со старыми серверами olcRTC несовместим)
+- **FreeTurn** — [развёртывание сервера](https://github.com/hackdiaz-dev/free-turn-proxy/blob/master/docs/deploy.md)
+- **qWDTT** — [сервер ставится из приложения qWDTT](https://github.com/SpaceNeuroX/proxy-turn-vk-android)
+- **CSQTT** — [сервер ставится из приложения CSQTT](https://github.com/Afteroid/csqttr)
+- **OpenFlux** — [подключение через Яндекс Документы](https://github.com/OpenFluxTeam/OpenFlux/blob/main/docs/CONNECT.ru.md)
+- **WebDAV** — [быстрый старт](https://github.com/spkprsnts/webdav-tunnel#quick-start)
+
 ## Стек технологий
 
 **Kotlin** + **Jetpack Compose** (Material 3 Expressive). Нативные компоненты (C/Go/Rust) собираются из исходников через Git-субмодули:

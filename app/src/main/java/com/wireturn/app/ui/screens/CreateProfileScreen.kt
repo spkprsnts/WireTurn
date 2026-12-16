@@ -23,12 +23,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.wireturn.app.R
 import com.wireturn.app.ui.AppTopAppBar
-import com.wireturn.app.ui.IconTextButton
 import com.wireturn.app.ui.ItemPosition
 import com.wireturn.app.ui.RowLabel
 import com.wireturn.app.ui.SectionGroup
@@ -81,7 +79,7 @@ fun CreateProfileScreen(
                 .imePadding()
                 .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp)
-                .padding(top = 14.dp),
+                .padding(top = 14.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(19.dp)
         ) {
             SectionItem(position = ItemPosition.Single) {
@@ -155,29 +153,6 @@ fun CreateProfileScreen(
                     RowLabel(text = stringResource(R.string.kernel_xray))
                 }
             }
-
-            // Guide Links
-            Column(
-                modifier = Modifier
-                    .padding(top = 8.dp, bottom = 24.dp)
-            ) {
-                val uriHandler = LocalUriHandler.current
-
-                GuideLinkItem(
-                    text = stringResource(R.string.guide_wt_panel),
-                    onClick = {
-                        uriHandler.openUri("https://github.com/spkprsnts/wt-panel")
-                    }
-                )
-            }
         }
     }
-}
-
-@Composable
-private fun GuideLinkItem(
-    text: String,
-    onClick: () -> Unit
-) {
-    IconTextButton(text = text, icon = R.drawable.open_in_new_24px, onClick = onClick)
 }
