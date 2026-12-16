@@ -161,8 +161,10 @@ class BinaryOutputState {
 
     // olcrtc: the local SOCKS5 listener is up, i.e. the first session came up - see OlcrtcKernel.
     var olcrtcSocksReady = false
-    // olcrtc's data lane gone dark for long - see OlcrtcKernel.LONG_DARK_SECONDS.
+    // olcrtc's data lane gone dark: how many times for long, and since when it is now (elapsed
+    // ms, 0 when it answers) - see OlcrtcKernel.telemostPassesNoData.
     var olcrtcLongDarks = 0
+    var olcrtcDarkSince = 0L
 
     // qWDTT "-mode rawtun": its "RAW Конфиг" box, gathered line by line - see QwdttKernel.
     var rawConfigOpen = false

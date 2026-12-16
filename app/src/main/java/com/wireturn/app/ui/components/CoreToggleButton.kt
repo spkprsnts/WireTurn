@@ -41,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,6 +79,7 @@ import com.wireturn.app.viewmodel.MainViewModel
 import com.wireturn.app.viewmodel.XrayState
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.sqrt
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
@@ -110,10 +112,11 @@ fun CoreToggleButton(
 
     val toggleState = remember(coreState, xrayState, actuallyRestarting, xrayConfig.enabled) {
         when {
-            actuallyRestarting ||
-                    coreState is CoreState.Starting ||
-                    coreState is CoreState.Connecting ||
+            actuallyRestarting -> "loading"
+            (coreState as? CoreState.Stopping)?.byUser == true -> "stopping"
+            coreState is CoreState.Starting ||
                     coreState is CoreState.Stopping ||
+                    coreState is CoreState.Connecting ||
                     coreState is CoreState.CaptchaRequired ||
                     coreState is CoreState.WaitingForNetwork ||
                     (coreState is CoreState.Suppressed && !isXrayWorking) -> "loading"
@@ -190,7 +193,7 @@ fun CoreToggleButton(
     val statusColor by animateColorAsState(
         targetValue = when (toggleState) {
             "active" -> MaterialTheme.colorScheme.primary
-            "loading" -> MaterialTheme.colorScheme.tertiary
+            "loading", "stopping" -> MaterialTheme.colorScheme.tertiary
             "error" -> MaterialTheme.colorScheme.error
             else -> if (autoLaunchSettings.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground.copy(
                 alpha = ContentAlpha.secondary
@@ -327,6 +330,21 @@ private val LOADING_POLYGONS by lazy {
     )
 }
 
+/**
+ * Shapes cycled while the tunnel is being turned off (not a stop on the way to a restart, which
+ * reads as loading): rounder, lobed ones none of the other states use, turning the other way -
+ * winding down rather than connecting
+ */
+private val STOPPING_POLYGONS by lazy {
+    listOf(
+        MaterialShapes.Clover4Leaf,
+        MaterialShapes.Cookie12Sided,
+        MaterialShapes.Flower,
+        MaterialShapes.Cookie6Sided,
+        MaterialShapes.Clover8Leaf
+    )
+}
+
 /** The least a shape turns on a morph before it comes to rest */
 private const val MIN_MORPH_TURN = 60f
 
@@ -392,12 +410,18 @@ private class MorphShape(
     }
 }
 
-/** A button shape and the turn mapping it onto itself */
+/**
+ * A button shape and the turn mapping it onto itself - or, with [cycle], the shapes it morphs
+ * through while spinning, clockwise or not
+ */
 private data class ButtonShape(
     val polygon: RoundedPolygon,
     val restStep: Float,
-    val spins: Boolean = false
-)
+    val cycle: List<RoundedPolygon>? = null,
+    val clockwise: Boolean = true
+) {
+    val spins: Boolean get() = cycle != null
+}
 
 @Composable
 private fun CoreToggleButtonInternal(
@@ -418,39 +442,48 @@ private fun CoreToggleButtonInternal(
                 if (xrayState == XrayState.DirectRoute) MaterialShapes.VerySunny else MaterialShapes.Sunny,
                 restStep = 45f
             )
-            "loading" -> ButtonShape(LOADING_POLYGONS[0], restStep = 0f, spins = true)
+            "loading" -> ButtonShape(LOADING_POLYGONS[0], restStep = 0f, cycle = LOADING_POLYGONS)
+            "stopping" -> ButtonShape(
+                STOPPING_POLYGONS[0], restStep = 0f, cycle = STOPPING_POLYGONS, clockwise = false
+            )
             "error" -> ButtonShape(MaterialShapes.Triangle, restStep = 120f)
             else -> ButtonShape(MaterialShapes.Cookie7Sided, restStep = 360f / 7)
         }
     }
-    // Each connection starts the cycle at a random shape. Keyed remembers reset in the same
-    // composition the state changes, so the morph never heads for a stale shape first
-    val loadingStart = remember(target.spins) { Random.nextInt(LOADING_POLYGONS.size) }
-    var loadingStep by remember(target.spins) { mutableIntStateOf(0) }
-    LaunchedEffect(target.spins) {
-        while (target.spins) {
+    // Each cycle starts at a random shape. Keyed remembers reset in the same composition the
+    // state changes, so the morph never heads for a stale shape first
+    val cycle = target.cycle
+    val cycleStart = remember(cycle) { cycle?.let { Random.nextInt(it.size) } ?: 0 }
+    var cycleStep by remember(cycle) { mutableIntStateOf(0) }
+    LaunchedEffect(cycle) {
+        while (cycle != null) {
             delay(LOADING_SHAPE_MS)
-            loadingStep++
+            cycleStep++
         }
     }
-    val targetPolygon =
-        if (target.spins) LOADING_POLYGONS[(loadingStart + loadingStep) % LOADING_POLYGONS.size]
-        else target.polygon
+    val targetPolygon = cycle?.let { it[(cycleStart + cycleStep) % it.size] } ?: target.polygon
 
     // The shape turns along with every morph and keeps turning while connecting. Off a spin it
     // carries its speed into a spring that stops on a turn mapping the new shape onto itself, so
     // at rest every shape sits as drawn
     val rotation = remember { Animatable(0f) }
+    // Which way it last spun: coming to rest it carries on that way rather than swinging back
+    var spinSign by remember { mutableFloatStateOf(1f) }
     LaunchedEffect(target) {
         if (target.spins) {
+            spinSign = if (target.clockwise) 1f else -1f
             while (true) {
                 rotation.animateTo(
-                    rotation.value + 360f,
+                    rotation.value + 360f * spinSign,
                     tween(LOADING_TURN_MS, easing = LinearEasing)
                 )
             }
         } else {
-            val restAngle = ceil((rotation.value + MIN_MORPH_TURN) / target.restStep) * target.restStep
+            val restAngle = if (spinSign > 0) {
+                ceil((rotation.value + MIN_MORPH_TURN) / target.restStep) * target.restStep
+            } else {
+                floor((rotation.value - MIN_MORPH_TURN) / target.restStep) * target.restStep
+            }
             rotation.animateTo(
                 restAngle,
                 spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow)
@@ -507,7 +540,7 @@ private fun CoreToggleButtonInternal(
     val containerColor by animateColorAsState(
         targetValue = when (toggleState) {
             "active" -> if (xrayState == XrayState.DirectRoute) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
-            "loading" -> MaterialTheme.colorScheme.tertiary
+            "loading", "stopping" -> MaterialTheme.colorScheme.tertiary
             "error" -> MaterialTheme.colorScheme.errorContainer
             else -> MaterialTheme.colorScheme.surfaceVariant
         },
@@ -518,7 +551,7 @@ private fun CoreToggleButtonInternal(
     val contentColor by animateColorAsState(
         targetValue = when (toggleState) {
             "active" -> if (xrayState == XrayState.DirectRoute) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onPrimary
-            "loading" -> MaterialTheme.colorScheme.onTertiary
+            "loading", "stopping" -> MaterialTheme.colorScheme.onTertiary
             "error" -> MaterialTheme.colorScheme.onErrorContainer
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
@@ -552,7 +585,7 @@ private fun CoreToggleButtonInternal(
         val elevation by animateDpAsState(
             targetValue = when {
                 isPressed -> 0.dp
-                toggleState == "loading" -> 4.dp
+                toggleState == "loading" || toggleState == "stopping" -> 4.dp
                 toggleState == "active" || toggleState == "error" -> 12.dp
                 else -> 22.dp
             } * (size / 160.dp),
@@ -600,7 +633,7 @@ private fun CoreToggleButtonInternal(
                         label = "btn_icon"
                     ) { key ->
                         when (key) {
-                            "loading" -> CircularWavyProgressIndicator(
+                            "loading", "stopping" -> CircularWavyProgressIndicator(
                                 modifier = Modifier.size(spinnerSize),
                                 color = contentColor
                             )

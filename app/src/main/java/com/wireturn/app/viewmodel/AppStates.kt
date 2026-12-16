@@ -27,7 +27,7 @@ sealed class CoreState {
     object Connecting : CoreState()
     object Connected : CoreState()
     object Suppressed : CoreState()
-    object Stopping : CoreState()
+    data class Stopping(val byUser: Boolean = false) : CoreState()
     object WaitingForNetwork : CoreState()
     data class Error(val message: String) : CoreState()
     data class CaptchaRequired(val url: String, val sessionId: Long = 0L) : CoreState()

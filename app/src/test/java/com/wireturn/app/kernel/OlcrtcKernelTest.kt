@@ -112,6 +112,49 @@ class OlcrtcKernelTest {
         )
     }
 
+    /** Feeds (seconds since start, line) pairs; the second at which it decides, or null. */
+    private fun telemostVerdict(vararg lines: Pair<Double, String>): Double? {
+        val state = BinaryOutputState()
+        return lines.firstOrNull { (t, line) ->
+            OlcrtcKernel.telemostPassesNoData(line.lowercase(), state, (t * 1000).toLong())
+        }?.first
+    }
+
+    private val ack = "vp8channel: data: nothing acknowledged for 3.0s, holding pushes back until the peer answers"
+    private fun back(s: String) = "vp8channel: data: the peer answers again after $s dark"
+
+    @Test
+    fun telemost_controlLostAfterALongDark_passesNoData() {
+        // The 2026-12-16 phone run (05:59:48 = 0): 11.2s, 3.7s, 36.9s dark, then the control dies.
+        val verdict = telemostVerdict(
+            3.5 to ack, 14.7 to back("11.2s"), 18.0 to ack, 21.7 to back("3.716s"),
+            32.1 to ack, 69.1 to back("36.951s"), 73.1 to ack,
+            90.0 to "control unhealthy role=client session=x missed=4"
+        )
+        assertEquals(90.0, verdict!!, 0.0)
+    }
+
+    @Test
+    fun telemost_twoLongDarks_passNoData() {
+        assertEquals(
+            60.0,
+            telemostVerdict(4.0 to ack, 30.0 to back("26.565s"), 38.0 to ack, 60.0 to back("22.097s"))!!,
+            0.0
+        )
+    }
+
+    @Test
+    fun slowButWorkingVp8_isNotFlagged() {
+        // Jitsi VP8 on the phone: darks of 5-8s, and a reconnect after short ones only.
+        assertNull(
+            telemostVerdict(
+                31.0 to ack, 36.0 to back("5.3s"), 41.0 to ack, 49.0 to back("7.982s"),
+                56.0 to ack, 63.0 to back("7.866s"), 70.0 to ack, 72.0 to back("2.1s"),
+                80.0 to "client reconnect reason=liveness - tearing down smux session"
+            )
+        )
+    }
+
     @Test
     fun genericLinkFailures_areLeftToTheWatchdog() {
         assertNull(failure("failed to connect link: dial tcp: i/o timeout"))

@@ -84,7 +84,7 @@ class CoreManager(private val context: Context) {
             is CoreStatus.Connecting -> CoreState.Connecting
             is CoreStatus.Connected -> CoreState.Connected
             is CoreStatus.Suppressed -> CoreState.Suppressed
-            is CoreStatus.Stopping -> CoreState.Stopping
+            is CoreStatus.Stopping -> CoreState.Stopping(status.byUser)
             is CoreStatus.WaitingForNetwork -> CoreState.WaitingForNetwork
             is CoreStatus.CaptchaRequired -> CoreState.CaptchaRequired(
                 status.session.url,

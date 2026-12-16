@@ -614,7 +614,7 @@ class CoreService : Service() {
                         } else {
                             AppLogsState.addLog(getString(R.string.log_core_config_changed))
                             CoreServiceState.setStatusText(null)
-                            CoreServiceState.setStatus(CoreStatus.Stopping)
+                            CoreServiceState.setStatus(CoreStatus.Stopping())
                             if (process.get() != null) plannedRestart.set(true)
                             stopBinaryProcessGracefully()
                         }
@@ -1090,7 +1090,7 @@ class CoreService : Service() {
         AppLogsState.addLog(logLine)
         restartCount = 0
         CoreServiceState.setStatusText(null)
-        CoreServiceState.setStatus(CoreStatus.Stopping)
+        CoreServiceState.setStatus(CoreStatus.Stopping())
         plannedRestart.set(true)
         stopBinaryProcessGracefully()
     }
@@ -1375,7 +1375,10 @@ class CoreService : Service() {
         xraySupervisor.stop()
         vpnSupervisor.stop()
         NotificationHelper.cancelErrorNotification(this)
-        CoreServiceState.setStatus(CoreStatus.Stopping)
+        // Stopped mid-backoff, the watchdog's attempt is over too: left set, the button would
+        // read "Restarting" over Stopping until the service is gone.
+        CoreServiceState.setRestartAttempt(null)
+        CoreServiceState.setStatus(CoreStatus.Stopping(byUser = true))
         NotificationHelper.updateNotification(this)
         serviceScope.launch {
             // Kill the process before cancelAndJoin(), not after: coreJob's runBinary() blocks on

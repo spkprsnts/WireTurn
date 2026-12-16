@@ -38,7 +38,9 @@ sealed class CoreStatus {
     data object Connecting : CoreStatus()
     data object Connected : CoreStatus()
     data object Suppressed : CoreStatus()
-    data object Stopping : CoreStatus()
+    /** [byUser]: the tunnel is being turned off, not stopped to come straight back (a profile
+     *  or network switch, a planned restart). */
+    data class Stopping(val byUser: Boolean = false) : CoreStatus()
     data object WaitingForNetwork : CoreStatus()
     data class CaptchaRequired(val session: CaptchaSession) : CoreStatus()
     data class Error(val message: String) : CoreStatus()

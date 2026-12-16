@@ -220,12 +220,8 @@ object OlcrtcKernel : Kernel {
             return true
         }
 
-        // Telemost's relay throttles the published tracks to nearly nothing (ghostlane-project
-        // /olcrtc#58): the tunnel comes up and the control stream lives, but the data lane goes
-        // dark for 20s+ at a time - "Connected" with no traffic, which no restart fixes. A slow
-        // but working carrier (Jitsi VP8 on a phone) stays under ~8s, so two long darks it is.
-        if (olcrtcConfig.provider == "telemost" && isLongDark(lower) &&
-            ++state.olcrtcLongDarks >= LONG_DARKS_TO_FAIL
+        if (olcrtcConfig.provider == "telemost" &&
+            telemostPassesNoData(lower, state, android.os.SystemClock.elapsedRealtime())
         ) {
             failRun(ctx.getString(R.string.error_platform_no_data), state, ctx)
             return true
@@ -307,6 +303,34 @@ object OlcrtcKernel : Kernel {
         else -> null
     }
 
+    /**
+     * Telemost's relay throttles the published tracks to nearly nothing (ghostlane-project
+     * /olcrtc#58): the tunnel comes up, but its data lane goes dark for 20-40s at a time -
+     * "Connected" with no traffic, which no restart fixes. A slow but working carrier (Jitsi VP8 on
+     * a phone, 2026-12-16) stays dark under ~8s. So: two long darks, or the control stream lost
+     * (missed pongs, then a liveness reconnect) after one or during one - on the phone the second
+     * long dark is usually cut short that way.
+     */
+    internal fun telemostPassesNoData(lower: String, state: BinaryOutputState, nowMs: Long): Boolean {
+        when {
+            lower.contains("data: nothing acknowledged for") -> {
+                // Logged 3s into the dark.
+                if (state.olcrtcDarkSince == 0L) state.olcrtcDarkSince = nowMs - DARK_LOGGED_AFTER_MS
+            }
+
+            lower.contains("the peer answers again after") -> {
+                state.olcrtcDarkSince = 0L
+                if (isLongDark(lower) && ++state.olcrtcLongDarks >= LONG_DARKS_TO_FAIL) return true
+            }
+
+            lower.contains("control unhealthy") || lower.contains("client reconnect reason=liveness") -> {
+                val openDarkMs = if (state.olcrtcDarkSince == 0L) 0L else nowMs - state.olcrtcDarkSince
+                return state.olcrtcLongDarks > 0 || openDarkMs >= LONG_DARK_SECONDS * 1000
+            }
+        }
+        return false
+    }
+
     /** "vp8channel: data: the peer answers again after 26.565s dark" - at least LONG_DARK_SECONDS. */
     internal fun isLongDark(lower: String): Boolean {
         if (!lower.contains("the peer answers again after")) return false
@@ -316,6 +340,7 @@ object OlcrtcKernel : Kernel {
 
     private const val LONG_DARK_SECONDS = 15.0
     private const val LONG_DARKS_TO_FAIL = 2
+    private const val DARK_LOGGED_AFTER_MS = 3_000L
     private val DARK_SECONDS = Regex("""answers again after ([\d.]+)s dark""")
     private val MAX_SESSION_ERROR = Regex("""maxcalls: [\w.]+: api error (102|103|401) """)
     private val WB_UNAUTHORIZED = Regex("""(join room|get token) failed: status 401""")
