@@ -775,21 +775,24 @@ private fun getCompatibility(provider: String, transport: String): Compatibility
             else -> Compatibility.UNSUPPORTED
         }
 
-        "wbstream" -> when (transport) {
-            "datachannel" -> Compatibility.UNSTABLE
-            else -> Compatibility.SUPPORTED
-        }
+        // WB guests can't publish data.
+        "wbstream" -> if (transport == "datachannel") Compatibility.UNSUPPORTED else Compatibility.SUPPORTED
 
         "jitsi" -> when (transport) {
             "datachannel" -> Compatibility.SUPPORTED
             else -> Compatibility.UNSTABLE
         }
 
-        // One transport each (docs/providers.md).
-        "vkcalls", "mtslink", "dion" ->
+        // What each carries, per the fork's docs/gate.md "Pairs".
+        "vkcalls" -> when (transport) {
+            "vp8channel", "videochannel" -> Compatibility.SUPPORTED
+            else -> Compatibility.UNSUPPORTED
+        }
+
+        "mtslink", "dion" ->
             if (transport == "vp8channel") Compatibility.SUPPORTED else Compatibility.UNSUPPORTED
 
-        "ktalk", "max" -> if (transport == "datachannel") Compatibility.SUPPORTED else Compatibility.UNSUPPORTED
+        "ktalk", "max", "salutejazz" -> if (transport == "datachannel") Compatibility.SUPPORTED else Compatibility.UNSUPPORTED
 
         else -> Compatibility.SUPPORTED
     }
