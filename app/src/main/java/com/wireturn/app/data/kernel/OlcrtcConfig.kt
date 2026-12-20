@@ -8,7 +8,8 @@ data class OlcrtcConfig(
     @SerializedName("transport") val transport: String = "datachannel",
     @SerializedName("id") val id: String = "",
     @SerializedName("key") val key: String = "",
-    // auth.token: the provider's own account token - optional for WB Stream (a guest without it),
+    // auth.token: the provider's own account token - optional for WB Stream (a guest without it,
+    // which WB has turned away since 2026-10),
     // required for MAX (a calls session key or token). Never part of the olcrtc:// link.
     @SerializedName("token") val token: String = "",
     // Resolves the signaling provider's domain before the tunnel is even up. Blank means "fall
@@ -41,7 +42,7 @@ data class OlcrtcConfig(
 
     fun sanitize(): OlcrtcConfig {
         return copy(
-            provider = (provider as Any?)?.toString()?.take(100) ?: DEFAULT_PROVIDER,
+            provider = (provider as Any?)?.toString()?.take(100)?.let(::canonicalProvider) ?: DEFAULT_PROVIDER,
             transport = (transport as Any?)?.toString()?.take(100) ?: "datachannel",
             id = (id as Any?)?.toString()?.take(200) ?: "",
             key = (key as Any?)?.toString()?.take(1000) ?: "",
@@ -130,12 +131,16 @@ data class OlcrtcConfig(
             "telemost" to "Telemost",
             "jitsi" to "Jitsi",
             "salutejazz" to "SaluteJazz",
+            "vkteams" to "VK Teams",
             "vkcalls" to "VK Calls",
             "mtslink" to "MTS Link",
             "dion" to "DION",
             "ktalk" to "Kontur Talk",
             "max" to "MAX"
         )
+
+        /** The core also takes VK Teams under the name its Rust counterpart uses. */
+        fun canonicalProvider(name: String): String = if (name == "myteam") "vkteams" else name
 
         /** How well [provider] carries [transport], per the fork's docs/gate.md "Pairs". */
         fun compatibility(provider: String, transport: String): Compatibility = when (provider) {
@@ -150,7 +155,7 @@ data class OlcrtcConfig(
 
             "jitsi" -> if (transport == "datachannel") Compatibility.SUPPORTED else Compatibility.UNSTABLE
 
-            "vkcalls" -> when (transport) {
+            "vkteams", "vkcalls" -> when (transport) {
                 "vp8channel", "videochannel" -> Compatibility.SUPPORTED
                 else -> Compatibility.UNSUPPORTED
             }
@@ -219,7 +224,7 @@ data class OlcrtcConfig(
                     if (rest.contains("#")) rest.substringAfter("#").substringBefore("$") else ""
                 val mimo = if (rest.contains("$")) rest.substringAfter("$") else ""
                 var cfg = current.copy(
-                    provider = provider,
+                    provider = canonicalProvider(provider),
                     transport = transport,
                     id = id,
                     key = key,
@@ -299,7 +304,7 @@ data class OlcrtcConfig(
                 } else emptyMap()
 
                 current.copy(
-                    provider = provider,
+                    provider = canonicalProvider(provider),
                     id = Uri.decode(idEncoded),
                     key = params["key"] ?: params["k"] ?: current.key,
                     transport = params["transport"] ?: params["t"] ?: current.transport,

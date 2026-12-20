@@ -150,7 +150,7 @@ olcrtc://[provider]?[transport]<[params]>@[id]#[key]$[mimo]
 
 | Часть | Описание |
 | :--- | :--- |
-| `provider` | `wbstream`, `telemost`, `jitsi`, ... |
+| `provider` | `jitsi`, `telemost`, `wbstream`, `salutejazz`, `vkteams` (или `myteam`), `vkcalls`, `mtslink`, `dion`, `ktalk`, `max`. |
 | `transport` | `datachannel`, `vp8channel`, `seichannel`, `videochannel`. |
 | `<params>` | Зависят от `transport` (см. ниже). Опускаются вместе с `<>`, если пусты. |
 | `id` | ID комнаты/сессии. |

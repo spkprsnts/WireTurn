@@ -56,11 +56,19 @@ object OlcrtcKernel : Kernel {
         "telemost" -> R.drawable.ic_telemost
         "jitsi" -> R.drawable.ic_jitsi
         "salutejazz" -> R.drawable.ic_salutejazz
-        "vkcalls" -> R.drawable.ic_vk
+        "vkteams", "vkcalls" -> R.drawable.ic_vk
         "mtslink" -> R.drawable.ic_mts_link
         "dion" -> R.drawable.ic_dion
         "ktalk" -> R.drawable.ic_ktalk
         "max" -> R.drawable.ic_max
+        else -> null
+    }
+
+    /** Why a carrier may not let anyone in right now (the fork's docs/gate.md), or null. */
+    fun providerNoteRes(provider: String): Int? = when (provider) {
+        "wbstream" -> R.string.olcrtc_note_wbstream // 401 to every join since 2026-10-10
+        "vkcalls" -> R.string.olcrtc_note_vkcalls // error 960 to every guest since 2026-12-02
+        "salutejazz" -> R.string.olcrtc_note_salutejazz // no anonymous rooms since 2026-11-29
         else -> null
     }
 
@@ -98,7 +106,9 @@ object OlcrtcKernel : Kernel {
             appendLine("mode: cnc")
             appendLine("auth:")
             appendLine("  provider: ${yamlQuoted(o.provider)}")
-            if (o.token.isNotBlank()) appendLine("  token: ${yamlQuoted(o.token)}")
+            // One left over from another carrier stays out: VK Teams refuses to start with a token.
+            val takesToken = o.provider in OlcrtcConfig.TOKEN_OPTIONAL || o.provider in OlcrtcConfig.TOKEN_REQUIRED
+            if (takesToken && o.token.isNotBlank()) appendLine("  token: ${yamlQuoted(o.token)}")
             appendLine("room:")
             appendLine("  id: ${yamlQuoted(o.id)}")
             appendLine("crypto:")
@@ -298,6 +308,16 @@ object OlcrtcKernel : Kernel {
             "vkcalls" -> when {
                 "vkcalls: room url" in lower -> R.string.error_olcrtc_room_link
                 "vkcalls:" in lower && "api error 14 " in lower -> R.string.error_vk_captcha
+                "vkcalls:" in lower && "api error 960 " in lower -> R.string.error_vk_anon_blocked
+                else -> null
+            }
+
+            "vkteams" -> when {
+                "vkteams: room link is not" in lower -> R.string.error_olcrtc_room_link
+                "vkteams: the link is unknown" in lower ||
+                    "vkteams: call link outside" in lower -> R.string.error_room_not_found
+
+                "vkteams: guests refused" in lower -> R.string.error_olcrtc_guests_refused
                 else -> null
             }
 

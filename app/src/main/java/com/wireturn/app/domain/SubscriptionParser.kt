@@ -188,8 +188,12 @@ internal class SubscriptionParser(private val gson: Gson) {
             ?: metadataName?.takeIf { it.isNotBlank() }
             ?: roomId
 
-        var config =
-            OlcrtcConfig(provider = provider, transport = transport, id = roomId, key = key)
+        var config = OlcrtcConfig(
+            provider = OlcrtcConfig.canonicalProvider(provider),
+            transport = transport,
+            id = roomId,
+            key = key
+        )
         vp8Fps?.let { config = config.copy(vp8Fps = it) }
         vp8Batch?.let { config = config.copy(vp8Batch = it) }
         dns?.takeIf { it.isNotBlank() }?.let { config = config.copy(dns = it) }

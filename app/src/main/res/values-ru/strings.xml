@@ -203,7 +203,10 @@
     <string name="olcrtc_id_label">ID комнаты</string>
     <string name="olcrtc_key_label">Ключ авторизации</string>
     <string name="olcrtc_token_label">Токен</string>
-    <string name="olcrtc_token_desc_optional">Необязательно: токен аккаунта WB. Пусто — вход гостем</string>
+    <string name="olcrtc_token_desc_optional">Необязательно: токен аккаунта WB. Гостей WB сейчас не пускает</string>
+    <string name="olcrtc_note_wbstream">WB не пускает посторонних</string>
+    <string name="olcrtc_note_vkcalls">ВК не пускает гостей</string>
+    <string name="olcrtc_note_salutejazz">Без аккаунта новую комнату не создать</string>
     <string name="olcrtc_token_desc_max">Ключ сессии или токен звонков MAX</string>
     <string name="olcrtc_dns_label">DNS-сервер</string>
     <string name="olcrtc_dns_desc">Для сигнального сервера до поднятия туннеля. Пусто — общий DNS</string>

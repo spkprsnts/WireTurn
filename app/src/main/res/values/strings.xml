@@ -289,7 +289,10 @@
     <string name="olcrtc_id_label">Room ID</string>
     <string name="olcrtc_key_label">Auth Key</string>
     <string name="olcrtc_token_label">Token</string>
-    <string name="olcrtc_token_desc_optional">Optional: WB account token. Blank: join as a guest</string>
+    <string name="olcrtc_token_desc_optional">Optional: WB account token. WB currently turns guests away</string>
+    <string name="olcrtc_note_wbstream">WB turns outsiders away</string>
+    <string name="olcrtc_note_vkcalls">VK turns guests away</string>
+    <string name="olcrtc_note_salutejazz">No new rooms without an account</string>
     <string name="olcrtc_token_desc_max">MAX calls session key or token</string>
     <string name="olcrtc_dns_label">DNS Server</string>
     <string name="olcrtc_dns_desc">For the signaling server before the tunnel is up. Blank: the shared DNS</string>

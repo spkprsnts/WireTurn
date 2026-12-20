@@ -367,6 +367,9 @@ fun OlcRtcConfigScreen(
                             val currentLabel = config.providerDisplayName
                             Spacer(Modifier.height(LabelGroupDefaults.SupportingGap))
                             SupportingText(currentLabel)
+                            OlcrtcKernel.providerNoteRes(config.provider)?.let {
+                                SupportingText(stringResource(it))
+                            }
                         }
                     }
                 }
@@ -799,10 +802,10 @@ fun OlcrtcProviderDialog(
                     contentDescription = null
                 )
             }
-            Text(
-                text = label,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label)
+                OlcrtcKernel.providerNoteRes(value)?.let { SupportingText(stringResource(it)) }
+            }
         }
     }
 }

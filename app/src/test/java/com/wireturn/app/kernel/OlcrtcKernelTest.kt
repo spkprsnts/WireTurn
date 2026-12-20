@@ -92,8 +92,44 @@ class OlcrtcKernelTest {
         )
         assertEquals(R.string.error_vk_captcha, failure(wrap + "vkcalls: login: api error 14 (Captcha needed)", "vkcalls"))
         assertEquals(R.string.error_room_not_found, failure("failed to connect link: join room failed: status 404"))
+        assertEquals(
+            R.string.error_vk_anon_blocked,
+            failure(wrap + "vkcalls: login: api error 960 (Call requires auth)", "vkcalls")
+        )
         // Another carrier's marker is not looked for.
         assertNull(failure(wrap + "ktalk: guests refused", "jitsi"))
+    }
+
+    @Test
+    fun vkteamsErrors_mapToShortReasons() {
+        val wrap = "failed to create link: auth provider rejected the request: "
+        fun vkteams(error: String) = failure(wrap + error, "vkteams")
+        assertEquals(R.string.error_olcrtc_room_link, vkteams("vkteams: room link is not a vkteams calls link"))
+        assertEquals(
+            R.string.error_room_not_found,
+            vkteams("vkteams: the link is unknown: vchat.joinConversationByLink answered fb.do error 1114")
+        )
+        assertEquals(
+            R.string.error_room_not_found,
+            vkteams("vkteams: call link outside the guest's scope: rapi/okcalls/callLinkInfo answered 40300")
+        )
+        assertEquals(
+            R.string.error_olcrtc_guests_refused,
+            vkteams("vkteams: guests refused: auth.anonymLogin answered fb.do error 960")
+        )
+        // Logged on the way to every join, not a refusal.
+        assertNull(failure("vkteams: vkteams: call link info forbidden: rapi/okcalls/callLinkInfo answered 40003", "vkteams"))
+    }
+
+    @Test
+    fun vkteams_parsesUnderBothNamesAndTakesNoToken() {
+        val room = "https://calls.myteam.mail.ru/join/abc"
+        for (name in listOf("vkteams", "myteam")) {
+            val c = OlcrtcConfig.parse("olcrtc://$name?vp8channel@$room#key")!!
+            assertEquals("vkteams", c.provider)
+            assertEquals(room, c.id)
+        }
+        assertFalse(yaml(base.copy(provider = "vkteams", token = "left over")).contains("token:"))
     }
 
     @Test
